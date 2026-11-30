@@ -1,0 +1,29 @@
+<!--meta {"private":true,"title":"Your Wishlist | FindYogaRetreats","description":"Retreats you’ve saved. Compare them, share the list with a friend, or get a price alert.","css":["pages"],"js":["pages"]} -->
+<main>
+<section class="page-hero" style="padding-bottom:28px">
+  <div class="wrap">
+    <div class="pane-head" style="margin:0">
+      <div>
+        <p class="eyebrow">Wishlist</p>
+        <h1>Saved retreats</h1>
+        <p class="lede"><span data-count>4</span> retreats saved. We’ll email you if a price drops or dates are about to sell out, and nothing else.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-outline btn-sm" id="shareList"><svg class="icon" style="width:16px"><use href="#i-share"/></svg> <span>Share list</span></button>
+        <a class="btn btn-dark btn-sm" href="compare.html"><svg class="icon" style="width:16px"><use href="#i-compare"/></svg> Compare all</a>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="wrap" style="padding-bottom:96px">
+  <div class="cards" id="cards" data-wishlist>
+{{cards:bali-jungle,kandy-hill,algarve-ocean,nosara-surf}}
+  </div>
+  <div class="empty" id="noResults" hidden>
+    <div class="ico-circle"><svg class="icon"><use href="#i-heart"/></svg></div>
+    <h3>Your wishlist is empty</h3>
+    <p>Tap the heart on any retreat to save it here. Your list syncs across devices when you sign in.</p>
+    <a class="btn btn-primary" href="search.html">Find retreats</a>
+  </div>
+</div>
+</main>

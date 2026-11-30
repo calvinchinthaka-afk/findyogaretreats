@@ -1,0 +1,174 @@
+<!--meta {"priority":"0.9","title":"Yoga Retreats Worldwide: Compare Prices & Reviews | FindYogaRetreats","description":"Browse and compare yoga retreats worldwide. Filter by destination, budget, dates, style and level. See full prices, deposits and cancellation terms up front.","css":["pages"],"js":["pages"],"nav":"search"} -->
+<main>
+<div class="search-top">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">›</span><span>Yoga retreats</span></nav>
+    <h1>Yoga retreats worldwide</h1>
+    <form class="search-mini" role="search" onsubmit="event.preventDefault()">
+      <div class="field"><label for="s-where">Where</label><input id="s-where" type="text" placeholder="Anywhere"></div>
+      <div class="field"><label for="s-type">Retreat type</label><select id="s-type"><option>Any type</option><option>Beginner friendly</option><option>Women only</option><option>Meditation &amp; silent</option><option>Detox &amp; wellness</option><option>Surf &amp; yoga</option><option>Luxury</option></select></div>
+      <div class="field"><label for="s-when">When</label><select id="s-when"><option>I’m flexible</option><option>December 2026</option><option>January 2027</option><option>February 2027</option><option>March 2027</option><option>April 2027</option></select></div>
+      <div class="field"><label for="s-guests">Guests</label><select id="s-guests"><option>1 guest</option><option>2 guests</option><option>3 guests</option><option>4+ guests</option></select></div>
+      <button class="btn btn-primary" type="submit"><svg class="icon"><use href="#i-search"/></svg> Search</button>
+    </form>
+  </div>
+</div>
+
+<div class="wrap results-layout">
+  <!-- FILTERS -->
+  <aside class="filters" id="filters" aria-label="Filters">
+    <div class="filters-head"><h2>Filters</h2><button type="button" id="clearFilters">Clear all</button></div>
+
+    <details class="fgroup" open>
+      <summary>Budget per person <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody chips" data-budget-group>
+        <button type="button" class="chip" aria-pressed="true" data-budget="0-99999">Any</button>
+        <button type="button" class="chip" aria-pressed="false" data-budget="0-500">Under £500</button>
+        <button type="button" class="chip" aria-pressed="false" data-budget="500-1000">£500–1,000</button>
+        <button type="button" class="chip" aria-pressed="false" data-budget="1000-2000">£1,000–2,000</button>
+        <button type="button" class="chip" aria-pressed="false" data-budget="2000-99999">£2,000+</button>
+      </div>
+    </details>
+
+    <details class="fgroup" open>
+      <summary>Region <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody">
+        <label class="check"><input type="checkbox" data-f="asia"> Asia &amp; Oceania <span class="count">7</span></label>
+        <label class="check"><input type="checkbox" data-f="europe"> Europe <span class="count">4</span></label>
+        <label class="check"><input type="checkbox" data-f="americas"> Central &amp; South America <span class="count">2</span></label>
+        <label class="check"><input type="checkbox" data-f="africa"> Africa &amp; Middle East <span class="count">1</span></label>
+      </div>
+    </details>
+
+    <details class="fgroup" open>
+      <summary>Good for <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody">
+        <label class="check"><input type="checkbox" data-f="beginner"> Beginners</label>
+        <label class="check"><input type="checkbox" data-f="solo"> Solo travellers</label>
+        <label class="check"><input type="checkbox" data-f="women"> Women only</label>
+        <label class="check"><input type="checkbox" data-f="winter"> Winter sun</label>
+      </div>
+    </details>
+
+    <details class="fgroup" open>
+      <summary>Retreat type <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody">
+        <label class="check"><input type="checkbox" data-f="meditation"> Meditation &amp; silent</label>
+        <label class="check"><input type="checkbox" data-f="detox"> Detox &amp; wellness</label>
+        <label class="check"><input type="checkbox" data-f="surf"> Surf &amp; yoga</label>
+        <label class="check"><input type="checkbox" data-f="luxury"> Luxury</label>
+      </div>
+    </details>
+
+    <details class="fgroup">
+      <summary>Duration <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody chips">
+        <button type="button" class="chip" aria-pressed="false">2–4 days</button>
+        <button type="button" class="chip" aria-pressed="false">5–7 days</button>
+        <button type="button" class="chip" aria-pressed="false">8–14 days</button>
+        <button type="button" class="chip" aria-pressed="false">15+ days</button>
+      </div>
+    </details>
+
+    <details class="fgroup">
+      <summary>Yoga style <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody">
+        <label class="check"><input type="checkbox"> Hatha</label>
+        <label class="check"><input type="checkbox"> Vinyasa</label>
+        <label class="check"><input type="checkbox"> Yin</label>
+        <label class="check"><input type="checkbox"> Kundalini</label>
+        <label class="check"><input type="checkbox"> Ashtanga</label>
+      </div>
+    </details>
+
+    <details class="fgroup">
+      <summary>Food &amp; rooms <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody">
+        <label class="check"><input type="checkbox" data-f="meals"> All meals included</label>
+        <label class="check"><input type="checkbox"> Vegan options</label>
+        <label class="check"><input type="checkbox"> Private room available</label>
+        <label class="check"><input type="checkbox"> Airport pickup</label>
+      </div>
+    </details>
+
+    <details class="fgroup" open>
+      <summary>Booking terms <svg class="icon"><use href="#i-chevron"/></svg></summary>
+      <div class="fbody">
+        <label class="check"><input type="checkbox" id="freeOnly"> Free cancellation</label>
+        <label class="check"><input type="checkbox" id="topRated"> Rated 4.8 or higher</label>
+      </div>
+    </details>
+
+    <button type="button" class="btn btn-dark apply filter-open-btn" id="applyFilters">Show <span data-count>14</span> retreats</button>
+  </aside>
+
+  <!-- RESULTS -->
+  <div class="results" id="results">
+    <div class="results-bar">
+      <h2><span data-count>14</span> retreats <span class="muted">· prices per person, all-in</span></h2>
+      <div class="results-tools">
+        <button type="button" class="btn btn-outline btn-sm filter-open-btn" id="openFilters"><svg class="icon" style="width:16px"><use href="#i-filter"/></svg> Filters</button>
+        <label class="visually-hidden" for="sort">Sort by</label>
+        <select class="sort" id="sort">
+          <option value="rec">Recommended</option>
+          <option value="price-asc">Price: low to high</option>
+          <option value="price-desc">Price: high to low</option>
+          <option value="rating">Highest rated</option>
+        </select>
+        <div class="view-toggle" role="group" aria-label="View">
+          <button type="button" aria-pressed="true" data-view="list"><svg class="icon"><use href="#i-list"/></svg> List</button>
+          <button type="button" aria-pressed="false" data-view="map"><svg class="icon"><use href="#i-map"/></svg> Map</button>
+        </div>
+      </div>
+    </div>
+    <div class="active-filters" id="activeFilters"></div>
+
+    <div class="list-note"><svg class="icon"><use href="#i-info"/></svg><span>“Recommended” is based on reviews, value and how well hosts look after guests. Hosts can’t pay to rank higher.</span><a href="how-it-works.html">How we rank</a></div>
+
+    <div class="cards" id="cards">
+{{cards:bali-jungle,taghazout-surf,algarve-ocean,rishikesh-hatha,nosara-surf,phangan-detox,corfu-women,kandy-hill,canggu-beginners,tulum-cenote,weligama-ayurveda,mallorca-luxury,naxos-hike,uluwatu-flow|compare}}
+    </div>
+    <div class="empty" id="noResults" hidden>
+      <div class="ico-circle"><svg class="icon"><use href="#i-search"/></svg></div>
+      <h3>No retreats match all of those filters</h3>
+      <p>Try removing a filter or widening your budget. Or let us help: our team can suggest retreats that fit.</p>
+      <button type="button" class="btn btn-dark" id="clearFilters2">Clear filters</button>
+    </div>
+
+    <div class="map-panel" id="mapPanel" aria-label="Map of retreats">
+      <svg viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="1000" height="640" fill="#cfe0f0"/>
+        <g fill="#e3ebdc" stroke="#c9d8bf" stroke-width="2" stroke-linejoin="round">
+          <path d="M120 120 L190 85 L270 95 L305 150 L300 230 L260 300 L240 380 L250 460 L215 560 L190 600 L160 520 L160 440 L105 360 L90 280 L85 180 Z"/>
+          <path d="M430 110 L490 80 L560 90 L595 130 L570 215 L520 225 L495 265 L520 330 L560 420 L540 500 L500 560 L465 515 L445 440 L410 380 L420 300 L400 220 Z"/>
+          <path d="M600 120 L690 80 L820 90 L885 150 L875 250 L840 300 L760 290 L740 330 L700 360 L690 300 L640 260 L610 200 Z"/>
+          <path d="M800 420 L850 400 L905 415 L920 455 L895 515 L855 520 L805 480 Z"/>
+          <path d="M740 380 L765 370 L795 382 L790 410 L755 412 Z"/>
+        </g>
+      </svg>
+      <button type="button" class="price-pin" style="left:79%;top:63%">£890</button>
+      <button type="button" class="price-pin" style="left:77%;top:67%">£340</button>
+      <button type="button" class="price-pin" style="left:81%;top:66%">£610</button>
+      <button type="button" class="price-pin" style="left:69%;top:44%">£420</button>
+      <button type="button" class="price-pin" style="left:72%;top:55%">£365</button>
+      <button type="button" class="price-pin" style="left:76%;top:50%">£540</button>
+      <button type="button" class="price-pin" style="left:44%;top:27%">£645</button>
+      <button type="button" class="price-pin" style="left:49%;top:28%">£1,290</button>
+      <button type="button" class="price-pin" style="left:54%;top:30%">£1,140</button>
+      <button type="button" class="price-pin" style="left:43%;top:38%">£495</button>
+      <button type="button" class="price-pin" style="left:22%;top:47%">£1,350</button>
+      <button type="button" class="price-pin" style="left:20%;top:37%">£780</button>
+      <span class="map-note">Illustrative map. The live site would use an interactive map.</span>
+    </div>
+
+    <nav class="pagination" aria-label="Pages">
+      <span class="cur" aria-current="page">1</span><a href="#">2</a><a href="#">3</a><span class="gap">…</span><a href="#">146</a><a href="#">Next →</a>
+    </nav>
+  </div>
+</div>
+
+<div class="compare-bar" id="compareBar" role="status">
+  <span><b id="cmpCount">0</b> selected to compare</span>
+  <a class="btn btn-primary btn-sm" href="compare.html">Compare now</a>
+</div>
+</main>

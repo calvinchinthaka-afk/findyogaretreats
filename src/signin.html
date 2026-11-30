@@ -1,0 +1,28 @@
+<!--meta {"private":true,"title":"Sign in or create an account | FindYogaRetreats","description":"Sign in to see your trips, messages and saved retreats.","css":["pages"],"js":["pages"],"footer":false} -->
+<main class="auth">
+  <div class="auth-img">
+    <img src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=1400&q=70" alt="Person meditating at sunrise">
+    <blockquote>“The price was exactly what I saw on the site. No surprises, just a week I’ll never forget.”<small>Sample guest quote</small></blockquote>
+  </div>
+  <div class="auth-form">
+    <div class="auth-box">
+      <h1 id="authTitle">Welcome back</h1>
+      <p class="muted" style="margin:0">Sign in to see your trips, messages and wishlist.</p>
+      <div class="seg" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-auth="in">Sign in</button>
+        <button type="button" role="tab" aria-selected="false" data-auth="up">Create account</button>
+      </div>
+      <button type="button" class="btn btn-outline social-btn">Continue with Google</button>
+      <button type="button" class="btn btn-outline social-btn">Continue with Apple</button>
+      <div class="or">or with email</div>
+      <form id="authForm" onsubmit="event.preventDefault();location.href='account.html'">
+        <div class="fld" data-up hidden><label for="aName">First name</label><input id="aName" autocomplete="given-name"></div>
+        <div class="fld"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required></div>
+        <div class="fld"><label for="aPw">Password</label><input id="aPw" type="password" autocomplete="current-password" required><span class="hint" data-in><a href="#" style="text-decoration:underline">Forgot your password?</a></span><span class="hint" data-up hidden>At least 10 characters.</span></div>
+        <label class="check" data-up hidden><input type="checkbox"> Send me the newsletter (twice a month, no spam)</label>
+        <button class="btn btn-primary" type="submit" id="authBtn">Sign in</button>
+      </form>
+      <p class="small muted mt-2">By continuing you agree to our <a href="legal.html#terms" style="text-decoration:underline">terms</a> and <a href="legal.html#privacy" style="text-decoration:underline">privacy policy</a>. Are you a host? <a href="host-dashboard.html" style="text-decoration:underline">Host sign in</a></p>
+    </div>
+  </div>
+</main>

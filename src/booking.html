@@ -1,0 +1,106 @@
+<!--meta {"private":true,"title":"Book: 7-Day Jungle Reset, Ubud | FindYogaRetreats","description":"Secure your place with a deposit. No booking or card fees.","css":["pages"],"js":["pages"]} -->
+<main>
+<div class="wrap" id="bookingFlow">
+  <div class="checkout">
+    <div>
+      <a class="link-arrow small" href="retreat.html" style="margin-top:8px">← Back to retreat</a>
+      <h1 style="font-size:clamp(30px,3.4vw,42px);margin:14px 0 20px">Confirm and pay your deposit</h1>
+      <div class="steps-bar" aria-label="Booking steps">
+        <span class="on" data-stepper="1"><b>1</b> Your details</span><i></i>
+        <span data-stepper="2"><b>2</b> Payment</span><i></i>
+        <span data-stepper="3"><b>3</b> Done</span>
+      </div>
+
+      <form id="stepDetails" class="co-step" novalidate>
+        <div class="co-section">
+          <h2>Who’s coming?</h2>
+          <p>We’ll share these details with the host only after you book.</p>
+          <div class="form-grid">
+            <div class="fld"><label for="fn">First name</label><input id="fn" autocomplete="given-name" required></div>
+            <div class="fld"><label for="ln">Last name</label><input id="ln" autocomplete="family-name" required></div>
+            <div class="fld"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required><span class="hint">Your confirmation goes here</span></div>
+            <div class="fld"><label for="ph">Mobile</label><input id="ph" type="tel" autocomplete="tel"><span class="hint">Only used by the host for arrival day</span></div>
+          </div>
+        </div>
+        <div class="co-section">
+          <h2>Anything the host should know?</h2>
+          <p>Optional, but it helps the host prepare for you.</p>
+          <div class="form-grid">
+            <div class="fld"><label for="lvl">Your yoga experience</label><select id="lvl"><option>Never tried it</option><option>A few classes</option><option>I practise regularly</option><option>I teach</option></select></div>
+            <div class="fld"><label for="diet">Diet or allergies</label><input id="diet" placeholder="e.g. nut allergy, gluten-free"></div>
+            <div class="fld full"><label for="note">Message to the host</label><textarea id="note" placeholder="Arrival time, injuries, questions…"></textarea></div>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;padding:16px">Continue to payment</button>
+      </form>
+
+      <form id="stepPay" class="co-step" hidden novalidate>
+        <div class="co-section">
+          <h2>Pay your deposit</h2>
+          <p>You pay <b data-sum="deposit">£180</b> today. The rest, <b data-sum="arrival">£710</b>, is paid to the host on arrival.</p>
+          <div class="radio-cards" style="margin-bottom:18px">
+            <label class="radio-card"><input type="radio" name="pm" checked><b>Card</b><small>Visa, Mastercard, Amex</small></label>
+            <label class="radio-card"><input type="radio" name="pm"><b>Apple / Google Pay</b><small>Fast checkout</small></label>
+            <label class="radio-card"><input type="radio" name="pm"><b>PayPal</b><small>Pay with your account</small></label>
+          </div>
+          <div class="fld"><span class="lbl">Card details</span>
+            <div class="card-field"><svg class="icon"><use href="#i-lock"/></svg> Secure card form loads here (handled by the payment provider)</div>
+            <span class="hint">We never see or store your full card number.</span>
+          </div>
+          <label class="check mt-2"><input type="checkbox" id="agree" required> I’ve read the cancellation terms shown on the right and agree to the <a href="legal.html#terms" style="text-decoration:underline">booking terms</a>.</label>
+          <p class="small" id="agreeErr" style="color:#a3431f;display:none;margin:6px 0 0">Please tick the box to continue.</p>
+          <div class="secure-note"><svg class="icon"><use href="#i-shield"/></svg> Deposit held securely until your retreat starts. No booking or card fees.</div>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-outline" type="button" id="backToDetails">Back</button>
+          <button class="btn btn-primary" type="submit" style="flex:1;padding:16px" id="payBtn">Pay £180 deposit</button>
+        </div>
+        <p class="small muted mt-1">This is a design prototype: no payment is taken.</p>
+      </form>
+    </div>
+
+    <aside class="summary" aria-label="Booking summary">
+      <img src="https://images.unsplash.com/photo-1721989519334-40923a0ee1c0?auto=format&fit=crop&w=800&q=70" alt="Jungle pool at the retreat">
+      <div class="summary-body">
+        <h3>7-Day Jungle Reset: Yoga, Breathwork &amp; Balinese Healing</h3>
+        <div class="small muted">Sari Wellness House · Ubud, Bali · <span class="rating" style="font-size:13px"><svg class="icon"><use href="#i-star"/></svg> 4.9</span></div>
+        <hr class="divider" style="margin:16px 0">
+        <div class="summary-row"><span>Dates</span><b data-sum="dates">11 – 17 Jan 2027</b></div>
+        <div class="summary-row"><span>Room</span><b data-sum="room">Shared twin room</b></div>
+        <div class="summary-row"><span>Guests</span><b data-sum="guests">1</b></div>
+        <div class="summary-row"><span data-sum="line">£890 × 1 guest</span><span data-sum="total">£890</span></div>
+        <div class="summary-row"><span>Booking fee</span><span>£0</span></div>
+        <div class="summary-row total"><span>Total</span><span data-sum="total">£890</span></div>
+        <div class="summary-row today"><span>Pay today</span><span data-sum="deposit">£180</span></div>
+        <div class="summary-row"><span>Pay on arrival</span><span data-sum="arrival">£710</span></div>
+        <div class="refund-mini"><b>Free cancellation until <span data-sum="free">12 December 2026</span>.</b> Cancel by then and you get your <span data-sum="deposit">£180</span> back. After that, you lose the deposit but owe nothing more.</div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="confirm" id="stepDone" hidden>
+    <div class="ico-circle"><svg class="icon"><use href="#i-check"/></svg></div>
+    <p class="eyebrow">Booking confirmed</p>
+    <h1>You’re going to Bali, <span id="doneName">friend</span>!</h1>
+    <p class="lede" style="margin:14px auto 0">We’ve emailed your confirmation. Sari Wellness House will message you within a day to say hello and arrange your airport pickup.</p>
+    <div class="panel">
+      <div class="summary-row"><span>Booking reference</span><b>FYR-27-4K9T</b></div>
+      <div class="summary-row"><span>Dates</span><b data-sum="dates">11 – 17 Jan 2027</b></div>
+      <div class="summary-row"><span>Paid today</span><b data-sum="deposit">£180</b></div>
+      <div class="summary-row"><span>Pay on arrival</span><b data-sum="arrival">£710</b></div>
+      <div class="summary-row"><span>Free cancellation until</span><b data-sum="free">12 December 2026</b></div>
+      <hr class="divider" style="margin:18px 0">
+      <h3 style="font-size:19px;margin-bottom:10px">What happens next</h3>
+      <ul class="cred-list">
+        <li><svg class="icon"><use href="#i-mail"/></svg><span>Check your inbox for the confirmation and a packing list.</span></li>
+        <li><svg class="icon"><use href="#i-chat"/></svg><span>Your host will message you through your account.</span></li>
+        <li><svg class="icon"><use href="#i-calendar"/></svg><span>Add the dates to your calendar and book flights to Denpasar (DPS).</span></li>
+      </ul>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;margin-top:28px;flex-wrap:wrap">
+      <a class="btn btn-dark" href="account.html">View my trips</a>
+      <a class="btn btn-outline" href="index.html">Back to home</a>
+    </div>
+  </div>
+</div>
+</main>

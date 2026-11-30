@@ -1,0 +1,38 @@
+<!-- ============ HEADER ============ -->
+<header class="site-header{{header_class}}" id="header">
+  <div class="wrap nav">
+    <a href="index.html" class="logo" aria-label="Find Yoga Retreats home">
+      <span class="logo-mark"><svg class="icon"><use href="#i-leaf"/></svg></span>
+      <span>findyoga<em>retreats</em></span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="search.html"{{cur_search}}>Find a retreat</a>
+      <a href="destinations.html"{{cur_destinations}}>Destinations</a>
+      <a href="teacher-training.html"{{cur_teacher-training}}>Teacher training</a>
+      <a href="journal.html"{{cur_journal}}>Journal</a>
+    </nav>
+    <div class="nav-right">
+      <button class="nav-pill hide-sm" aria-label="Currency and language"><svg class="icon"><use href="#i-globe"/></svg> GBP £</button>
+      <a class="nav-pill hide-sm" href="wishlist.html" aria-label="Wishlist"><svg class="icon"><use href="#i-heart"/></svg></a>
+      <a class="nav-pill nav-host hide-sm" href="list-your-retreat.html">List your retreat</a>
+      <a class="nav-pill hide-sm" href="signin.html"><svg class="icon"><use href="#i-user"/></svg> Sign in</a>
+      <button class="menu-btn" id="menuOpen" aria-label="Open menu"><svg class="icon" style="width:26px;height:26px"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-top">
+    <a href="index.html" class="logo"><span class="logo-mark"><svg class="icon"><use href="#i-leaf"/></svg></span><span>findyoga<em>retreats</em></span></a>
+    <button class="menu-btn" id="menuClose" aria-label="Close menu" style="display:inline-flex"><svg class="icon" style="width:26px;height:26px"><use href="#i-x"/></svg></button>
+  </div>
+  <nav>
+    <a href="search.html">Find a retreat</a>
+    <a href="destinations.html">Destinations</a>
+    <a href="teacher-training.html">Teacher training</a>
+    <a href="journal.html">Journal</a>
+    <a href="wishlist.html">Wishlist</a>
+    <a href="signin.html">Sign in</a>
+  </nav>
+  <a class="btn btn-dark" href="list-your-retreat.html">List your retreat</a>
+</div>

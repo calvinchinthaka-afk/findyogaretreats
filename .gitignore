@@ -1,0 +1,11 @@
+# Build output in the project root (the published copy lives in docs/)
+/*.html
+/sitemap.xml
+/robots.txt
+/findyogaretreats-upload.zip
+
+# Private business planning notes: kept out of the public repo
+/BRIEF.md
+
+.DS_Store
+.claude/

@@ -1,0 +1,33 @@
+<!--meta {"title":"Find Your Retreat Match in 60 Seconds | FindYogaRetreats","description":"Answer five quick questions and get a shortlist of yoga retreats that fit your level, budget, travel style and dates.","css":["pages"],"js":["pages"]} -->
+<main>
+<div class="wrap">
+  <div class="quiz-page" id="quizPage">
+    <div class="quiz-shell" id="quizShell">
+      <div class="quiz-step"><span id="qStep">Question 1 of 5</span><span>About 1 minute</span></div>
+      <div class="quiz-progress"><i id="qBar"></i></div>
+      <h2 id="qTitle">How much yoga have you done?</h2>
+      <p class="q-help" id="qHelp">Be honest: there are great retreats for every level.</p>
+      <div class="q-options" id="qOpts"></div>
+      <div class="q-nav">
+        <button type="button" class="back" id="qBack" disabled>← Back</button>
+        <span class="small muted">Your answers aren’t stored or shared.</span>
+      </div>
+    </div>
+
+    <div class="match-results" id="matchResults">
+      <p class="eyebrow">Your matches</p>
+      <h1 style="font-size:clamp(32px,4vw,46px)">We found 3 retreats that fit you well</h1>
+      <div class="match-summary" id="matchSummary"></div>
+      <div class="cards cols-3" id="cards">
+{{cards:canggu-beginners,kandy-hill,bali-jungle}}
+      </div>
+      <div class="panel mt-3" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+        <div class="avatars"><span>AN</span><span>JO</span><span>MI</span></div>
+        <div style="flex:1;min-width:220px"><strong>Want a second opinion?</strong><br><span class="muted small">Our team has been on these retreats. Tell us what matters and we’ll reply within a day.</span></div>
+        <a class="btn btn-dark" href="contact.html">Talk to a real person</a>
+        <button type="button" class="btn btn-outline" id="qRestart">Start again</button>
+      </div>
+    </div>
+  </div>
+</div>
+</main>

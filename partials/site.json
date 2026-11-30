@@ -1,0 +1,11 @@
+{
+  "_help": "Site-wide settings used by build.py. Fill in the two Google values (see SETUP-GOOGLE.md), then run: python3 build.py",
+  "site_url": "https://findyogaretreats.com",
+  "site_name": "FindYogaRetreats",
+  "ga_measurement_id": "",
+  "search_console_verification": "",
+  "default_share_image": "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1200&h=630&q=75",
+  "preview_mode": true,
+  "_preview_help": "While preview_mode is true every page shows a 'Preview' bar and asks search engines not to index it. Set to false when real retreats and reviews are in, then run: python3 build.py --package",
+  "custom_domain": "findyogaretreats.com"
+}
