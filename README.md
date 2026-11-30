@@ -30,6 +30,34 @@ python3 -m http.server 8765 --bind 127.0.0.1
 
 Then open http://127.0.0.1:8765
 
+## Publishing (GitHub Pages)
+
+The live site is served by GitHub Pages from the `docs/` folder of the `main` branch, at **findyogaretreats.com**. To publish changes:
+
+```bash
+python3 build.py --package
+```
+
+```bash
+git add -A && git commit -m "Describe the change" && git push
+```
+
+GitHub redeploys in about a minute. `build.py --package` also writes `findyogaretreats-upload.zip` (not committed) in case you ever move to other hosting.
+
+**Preview mode** is on (`"preview_mode": true` in `partials/site.json`): every page shows a "Preview" bar and asks search engines not to index it. Turn it off only when the sample content has been replaced with real retreats and reviews.
+
+### DNS for findyogaretreats.com (set at one.com)
+
+| Type | Host | Value |
+|---|---|---|
+| A | @ | 185.199.108.153 |
+| A | @ | 185.199.109.153 |
+| A | @ | 185.199.110.153 |
+| A | @ | 185.199.111.153 |
+| CNAME | www | calvinchinthaka-afk.github.io |
+
+Once the domain loads, tick **Enforce HTTPS** under the repository's Settings → Pages.
+
 ## Pages
 
 Home · Search results · Destinations · Destination guide (Bali) · Teacher training · Retreat detail · Booking & checkout · Match quiz · Compare · Wishlist · Account (trips, messages, reviews, settings) · Sign in · Journal · Article · About · How it works · Cancellation policies · How reviews work · Help centre · Contact · Gift cards · Group retreats · List your retreat · Host dashboard · Host profile · Teacher profile · Legal · 404
