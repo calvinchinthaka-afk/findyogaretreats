@@ -17,6 +17,31 @@ Not built yet (need outside services or later phases): WhatsApp and push notific
 
 ---
 
+## Where things stand (1 December 2026)
+
+- **Supabase: done.** Project `findyogaretreats` (ref `tizrwgmwddykqxcyoogp`, London) has migrations 0001–0003 applied. The free plan allows two projects, so **ratedfixers was paused** to make room. Restore it from the Supabase dashboard when you need it (it holds 2 of your free slots).
+- **Vercel: not done yet.** Pick one way:
+  - **From GitHub (redeploys on every push):**
+    1. GitHub → Settings → Applications → Vercel → Configure → add the `findyogaretreats` repository.
+    2. Vercel → Add New Project → import it with Root Directory `web`.
+  - **From this Mac:** run `npx vercel login`, then `npx vercel --prod` inside `web/`.
+- **Vercel environment variables** to add:
+
+  | Name | Value |
+  |---|---|
+  | `NEXT_PUBLIC_SUPABASE_URL` | `https://tizrwgmwddykqxcyoogp.supabase.co` |
+  | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the publishable key from Supabase → Project Settings → API Keys |
+  | `SUPABASE_SERVICE_ROLE_KEY` | the secret key from the same page. **Keep it private.** Or connect the Supabase integration in Vercel, which adds these for you. |
+  | `NEXT_PUBLIC_SITE_URL` | your Vercel address, later `https://findyogaretreats.com` |
+  | `DEMO_LOGINS` | `true` |
+  | `NEXT_PUBLIC_PREVIEW_MODE` | `true` |
+
+- **After the first deploy:**
+  1. **Sign-in links:** Supabase → Authentication → URL Configuration. Set Site URL to the Vercel address and add `<address>/auth/callback` to Redirect URLs.
+  2. **Load the sample retreats and demo accounts (once):** `curl -X POST https://<address>/api/demo/load`. It only works while `DEMO_LOGINS=true`, and after the first run only an admin can re-run it.
+  3. **Hourly jobs:** in the Supabase SQL editor, run `supabase/migrations/0009_scheduled_jobs.sql`, changing `https://findyogaretreats.com` to your address if the domain hasn't moved yet. The cron secret is generated inside the database, so there's nothing to copy.
+  4. **Domain:** add `findyogaretreats.com` in Vercel → Domains and change the records at one.com (section 7).
+
 ## 1. Supabase
 
 1. Create a project at supabase.com (region **London**).
@@ -37,7 +62,7 @@ Not built yet (need outside services or later phases): WhatsApp and push notific
 
 1. vercel.com → sign in with GitHub → **Add New → Project** → `findyogaretreats` → **Root Directory: `web`**.
 2. Add the variables from `.env.example`. For a **demo preview**:
-   - Set `DEMO_LOGINS=true` and a `DEMO_PASSWORD`.
+   - Set `DEMO_LOGINS=true`.
    - Leave the Stripe keys empty, so payments are simulated.
 3. Deploy. Try the `….vercel.app` address first.
 
@@ -51,7 +76,7 @@ npm install
 npm run demo
 ```
 
-This creates the accounts below. They all use `DEMO_PASSWORD`. It also adds bookings, payments, payouts, reviews, a schedule, messages (including one blocked message), community posts, five magazine articles and merch. With `DEMO_LOGINS=true`, `/signin` shows one-click **Guest / Host / Moderator / Admin** buttons.
+Or, on the deployed site, POST to `/api/demo/load`. This creates the accounts below. Demo accounts have no password: sign in with the one-click demo buttons. Setting `DEMO_PASSWORD` before `npm run demo` gives them one. It also adds bookings, payments, payouts, reviews, a schedule, messages (including one blocked message), community posts, five magazine articles and merch. With `DEMO_LOGINS=true`, `/signin` shows one-click **Guest / Host / Moderator / Admin** buttons.
 
 | Role | Email |
 |---|---|
