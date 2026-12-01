@@ -2,43 +2,56 @@ import "server-only";
 import { admin } from "./supabase/server";
 import { isConfigured } from "./env";
 import { today } from "./format";
-import type { Host, Retreat, RetreatDate, Room } from "./types";
+import type { Host, Retreat, RetreatDate, RoomOption, Venue } from "./types";
 
-export interface RetreatWithParts extends Retreat { host: Host; rooms: Room[]; dates: RetreatDate[] }
+export interface RetreatWithParts extends Retreat { host: Host; venue: Venue | null; room_options: RoomOption[]; dates: RetreatDate[] }
 
-const SELECT = "*, host:hosts(*), rooms:retreat_rooms(*), dates:retreat_dates(*)";
+const SELECT = "*, host:hosts(*), venue:venues(*), room_options:retreat_room_options(*), dates:retreat_dates(*)";
 
-function tidy(r: RetreatWithParts): RetreatWithParts {
-  r.rooms.sort((a, b) => a.sort - b.sort || a.price - b.price);
-  r.dates = r.dates.filter((d) => d.start_date >= today()).sort((a, b) => a.start_date.localeCompare(b.start_date));
+export const TYPE_LABEL: Record<string, string> = {
+  beginner: "Beginner friendly", women_only: "Women only", meditation_silent: "Meditation & silent", detox_wellness: "Detox & wellness",
+  surf_yoga: "Surf & yoga", luxury: "Luxury", teacher_training: "Teacher training",
+};
+
+function tidy(r: RetreatWithParts, upcomingOnly = true): RetreatWithParts {
+  r.room_options = (r.room_options ?? []).filter((o) => o.active).sort((a, b) => a.sort - b.sort);
+  r.dates = (r.dates ?? []).filter((d) => !upcomingOnly || (d.start_date > today() && d.status === "open")).sort((a, b) => a.start_date.localeCompare(b.start_date));
   return r;
 }
 
+/** Guests can see it: live, and the host is verified (or it's a preview sample). */
+export const isPublic = (r: Pick<Retreat, "status"> & { host: Pick<Host, "verification_status" | "is_sample"> }) =>
+  r.status === "live" && (r.host.verification_status === "verified" || r.host.is_sample);
+
+/** Bookable: public, a real host whose Stripe payouts are set up, with an open date. */
+export const isBookable = (r: RetreatWithParts) => isPublic(r) && !r.is_sample && !r.host.is_sample && r.host.payouts_enabled;
+
 export function fromPrice(r: RetreatWithParts): number | null {
-  return r.rooms.length ? Math.min(...r.rooms.map((x) => x.price)) : null;
+  const prices = r.dates.map((d) => d.price_pp_pence);
+  return prices.length ? Math.min(...prices) : null;
 }
 
-export interface SearchFilters { q?: string; country?: string; style?: string; level?: string; maxPrice?: number; month?: string; sort?: string }
+export interface SearchFilters { q?: string; type?: string; month?: string; maxPrice?: number; level?: string; sort?: string; ids?: string[]; hostId?: string }
 
-/** Live retreats for search and listings. Only approved retreats from approved hosts. */
 export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise<RetreatWithParts[]> {
   if (!isConfigured.supabase()) return [];
-  let q = admin().from("retreats").select(SELECT).eq("status", "approved").limit(200);
-  if (f.country) q = q.ilike("country", f.country);
+  let q = admin().from("retreats").select(SELECT).eq("status", "live").limit(300);
+  if (f.ids?.length) q = q.in("id", f.ids);
+  if (f.hostId) q = q.eq("host_id", f.hostId);
+  if (f.type) q = q.contains("types", [f.type]);
   if (f.level && f.level !== "all") q = q.in("level", [f.level, "all"]);
-  if (f.style) q = q.contains("styles", [f.style]);
   if (f.q) {
-    const term = f.q.replace(/[%,()]/g, " ").trim();
-    if (term) q = q.or(`title.ilike.%${term}%,location.ilike.%${term}%,country.ilike.%${term}%,summary.ilike.%${term}%`);
+    const t = f.q.replace(/[%,().:]/g, " ").trim();
+    if (t) q = q.or(`title.ilike.%${t}%,location.ilike.%${t}%,country.ilike.%${t}%,summary.ilike.%${t}%`);
   }
   const { data, error } = await q;
   if (error) { console.error(error); return []; }
-  let list = (data as RetreatWithParts[]).filter((r) => r.host?.status === "approved").map(tidy);
-  if (f.maxPrice) list = list.filter((r) => (fromPrice(r) ?? Infinity) <= f.maxPrice! * 100);
+  let list = (data as RetreatWithParts[]).filter(isPublic).map((r) => tidy(r));
   if (f.month) list = list.filter((r) => r.dates.some((d) => d.start_date.startsWith(f.month!)));
+  if (f.maxPrice) list = list.filter((r) => r.dates.some((d) => d.price_pp_pence <= f.maxPrice! * 100));
   if (f.sort === "price") list.sort((a, b) => (fromPrice(a) ?? 1e12) - (fromPrice(b) ?? 1e12));
   else if (f.sort === "soonest") list.sort((a, b) => (a.dates[0]?.start_date ?? "9").localeCompare(b.dates[0]?.start_date ?? "9"));
-  else list.sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+  else list.sort((a, b) => Number(a.is_sample) - Number(b.is_sample) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));
   return list.slice(0, limit);
 }
 
@@ -48,20 +61,8 @@ export async function getRetreatBySlug(slug: string): Promise<RetreatWithParts |
   return data ? tidy(data as RetreatWithParts) : null;
 }
 
+/** For the host editor and moderators: all dates, including past ones. */
 export async function getRetreatById(id: string): Promise<RetreatWithParts | null> {
   const { data } = await admin().from("retreats").select(SELECT).eq("id", id).maybeSingle();
-  if (!data) return null;
-  const r = data as RetreatWithParts;
-  r.rooms.sort((a, b) => a.sort - b.sort);
-  r.dates.sort((a, b) => a.start_date.localeCompare(b.start_date));
-  return r;
-}
-
-export async function spacesLeft(dateIds: string[]): Promise<Record<string, number>> {
-  const out: Record<string, number> = {};
-  await Promise.all(dateIds.map(async (id) => {
-    const { data } = await admin().rpc("spaces_left", { p_date: id });
-    out[id] = typeof data === "number" ? data : 0;
-  }));
-  return out;
+  return data ? tidy(data as RetreatWithParts, false) : null;
 }

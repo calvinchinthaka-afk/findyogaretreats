@@ -8,9 +8,9 @@ export interface ContentPage {
 
 /** Marketing/content pages exported from ../src by `python3 build.py --web`. */
 export const CONTENT_PAGES = [
-  "about", "article", "cancellation-policies", "compare", "destination", "destinations", "gift-cards",
-  "group-retreats", "help", "host", "how-it-works", "journal", "legal", "list-your-retreat", "match",
-  "retreat", "reviews-policy", "teacher", "teacher-training", "wishlist",
+  "about", "cancellation-policies", "destination", "destinations", "gift-cards",
+  "group-retreats", "help", "how-it-works", "legal", "list-your-retreat", "match",
+  "retreat", "reviews-policy", "teacher-training",
 ] as const;
 
 export function readContent(name: string): ContentPage | null {

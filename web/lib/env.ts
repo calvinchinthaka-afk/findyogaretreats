@@ -1,5 +1,9 @@
 // All settings come from environment variables (Vercel → Project → Settings → Environment Variables).
 // See .env.example for the full list.
+import { clampRates } from "./money.ts";
+
+const num = (v: string | undefined, d: number) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
+
 export const env = {
   siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -11,10 +15,19 @@ export const env = {
   emailFrom: process.env.EMAIL_FROM || "FindYogaRetreats <hello@findyogaretreats.com>",
   supportEmail: process.env.SUPPORT_EMAIL || "",
   moderatorEmails: (process.env.MODERATOR_EMAILS || "").split(",").map((s) => s.trim()).filter(Boolean),
-  commissionRate: Number(process.env.PLATFORM_COMMISSION_RATE || "0.12"),
-  releaseDelayDays: Number(process.env.ESCROW_RELEASE_DELAY_DAYS || "1"),
+  rates: clampRates({
+    commission: num(process.env.COMMISSION_RATE, 0.12),
+    intlCardFee: num(process.env.INTL_CARD_FEE_RATE, 0.02),
+    holdbackPct: num(process.env.PAYOUT_HOLDBACK_PCT, 0.15),
+    maxHoldDays: num(process.env.MAX_HOLD_DAYS, 85),
+    complaintWindowDays: 2,
+  }),
+  referralCommissionRate: num(process.env.REFERRAL_COMMISSION_RATE, 0.06),
   cronSecret: process.env.CRON_SECRET || "",
   previewMode: process.env.NEXT_PUBLIC_PREVIEW_MODE !== "false",
+  // Demo logins: one-click sign-in as the demo guest/host/moderator/admin. Preview deployments only.
+  demoLogins: process.env.DEMO_LOGINS === "true",
+  demoPassword: process.env.DEMO_PASSWORD || "",
   gaId: process.env.NEXT_PUBLIC_GA_ID || "",
 };
 

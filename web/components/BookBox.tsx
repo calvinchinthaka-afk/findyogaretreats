@@ -1,48 +1,47 @@
 "use client";
 import { useMemo, useState } from "react";
-import { priceFor } from "@/lib/pricing";
+import { quote } from "@/lib/pricing.ts";
+import { refundLine, bookedWithin14Days, type Policy } from "@/lib/policy.ts";
 import { money, shortDate, longDate } from "@/lib/format";
-import { refundLine } from "@/lib/policy";
-import type { Policy } from "@/lib/types";
 
 interface Props {
-  slug: string; currency: string; depositPercent: number; balanceDueDays: number; mode: "instant" | "request";
-  policy: Policy; freeDays: number; bookable: boolean;
-  rooms: { id: string; name: string; price: number }[];
-  dates: { id: string; start: string; left: number }[];
+  slug: string; balanceRule: "30_days_before" | "on_arrival"; policy: Policy; bookable: boolean; sample: boolean;
+  options: { id: string; name: string; supplement: number }[];
+  dates: { id: string; start: string; left: number; price: number; deposit: number }[];
 }
 
 export function BookBox(p: Props) {
   const firstOpen = p.dates.find((d) => d.left > 0);
   const [dateId, setDate] = useState(firstOpen?.id ?? "");
-  const [roomId, setRoom] = useState(p.rooms[0]?.id ?? "");
+  const [optId, setOpt] = useState(p.options[0]?.id ?? "");
   const [guests, setGuests] = useState(1);
   const date = p.dates.find((d) => d.id === dateId);
-  const room = p.rooms.find((r) => r.id === roomId);
+  const opt = p.options.find((o) => o.id === optId);
   const maxGuests = Math.min(8, date?.left ?? 1);
-  const calc = useMemo(() => (date && room ? priceFor({ deposit_percent: p.depositPercent, balance_due_days: p.balanceDueDays }, room.price, date.start, guests) : null), [date, room, guests, p.depositPercent, p.balanceDueDays]);
-  const from = p.rooms.length ? Math.min(...p.rooms.map((r) => r.price)) : 0;
-  const href = date && room ? `/book/${p.slug}?date=${date.id}&room=${room.id}&guests=${guests}` : "#";
-  const verb = p.mode === "request" ? "Request to book" : "Book now";
+  const q = useMemo(() => (date ? quote({ pricePp: date.price, depositPp: date.deposit, supplementPp: opt?.supplement ?? 0, guests, startDate: date.start, balanceRule: p.balanceRule }) : null), [date, opt, guests, p.balanceRule]);
+  const from = p.dates.length ? Math.min(...p.dates.map((d) => d.price)) : 0;
+  const href = date ? `/book/${p.slug}?date=${date.id}&room=${optId}&guests=${guests}` : "#";
 
   return (
     <div className="book-card">
-      <div className="book-price"><div><span>from</span> <strong>{money(from, p.currency)}</strong> <span>/ person</span></div></div>
-      {!p.dates.length ? <p className="muted">No dates are open right now. Ask the host about the next one.</p> : (
+      <div className="book-price"><div><span>from</span> <strong>{money(from)}</strong> <span>/ person</span></div></div>
+      {!p.dates.length ? <p className="muted">No dates are open right now. Follow the host to hear about new dates.</p> : (
         <>
           <span className="book-label">Choose a start date</span>
           <div className="dates">
             {p.dates.map((d) => (
               <button key={d.id} type="button" className="date-opt" aria-pressed={d.id === dateId} disabled={d.left <= 0} onClick={() => { setDate(d.id); setGuests(1); }}>
                 <b>{shortDate(d.start)}</b>
-                <small className={d.left > 0 && d.left <= 3 ? "low" : undefined}>{d.left <= 0 ? "Fully booked" : `${d.left} place${d.left === 1 ? "" : "s"} left`}</small>
+                <small className={d.left > 0 && d.left <= 3 ? "low" : undefined}>{d.left <= 0 ? "Fully booked" : `${money(d.price)} · ${d.left} place${d.left === 1 ? "" : "s"}`}</small>
               </button>
             ))}
           </div>
-          <label className="book-label" htmlFor="roomSelect">Room</label>
-          <select id="roomSelect" value={roomId} onChange={(e) => setRoom(e.target.value)}>
-            {p.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} · {money(r.price, p.currency)} pp</option>)}
-          </select>
+          {p.options.length > 0 && <>
+            <label className="book-label" htmlFor="roomSelect">Room</label>
+            <select id="roomSelect" value={optId} onChange={(e) => setOpt(e.target.value)}>
+              {p.options.map((o) => <option key={o.id} value={o.id}>{o.name}{o.supplement ? ` · +${money(o.supplement)} pp` : ""}</option>)}
+            </select>
+          </>}
           <span className="book-label">Guests</span>
           <div className="guests">
             <span>{guests} guest{guests > 1 ? "s" : ""}</span>
@@ -52,26 +51,28 @@ export function BookBox(p: Props) {
               <button type="button" aria-label="More guests" disabled={guests >= maxGuests} onClick={() => setGuests(guests + 1)}>+</button>
             </div>
           </div>
-          {calc && date && room && (
+          {q && date && (
             <div className="breakdown" aria-live="polite">
-              <div><span>{money(room.price, p.currency)} × {guests} guest{guests > 1 ? "s" : ""}</span><span>{money(calc.total, p.currency)}</span></div>
-              <div><span>Booking fee</span><span>{money(0, p.currency)}</span></div>
-              <div className="total"><span>Total</span><span>{money(calc.total, p.currency)}</span></div>
-              <div className="today"><span>{calc.balance ? "Pay today (deposit)" : "Pay today"}</span><span>{money(calc.deposit, p.currency)}</span></div>
-              {calc.balance > 0 && <div><span>Balance due {longDate(calc.balanceDueDate!)}</span><span>{money(calc.balance, p.currency)}</span></div>}
-              <div><span className="small">{refundLine(p.policy, p.freeDays, date.start)}</span></div>
+              <div><span>{money(date.price + (opt?.supplement ?? 0))} × {guests} guest{guests > 1 ? "s" : ""}</span><span>{money(q.total)}</span></div>
+              <div><span>Booking and card fees</span><span>{money(0)}</span></div>
+              <div className="total"><span>Total</span><span>{money(q.total)}</span></div>
+              <div className="today"><span>{q.payInFull ? "Pay today (in full)" : "Pay today (deposit)"}</span><span>{money(q.payNow)}</span></div>
+              {q.balanceDueDate && <div><span>Balance due {longDate(q.balanceDueDate)}</span><span>{money(q.balance)}</span></div>}
+              {q.balanceOnArrival && <div><span>Paid to the host on arrival</span><span>{money(q.balance)}</span></div>}
+              <div><span className="small">{refundLine(p.policy, date.start)}</span></div>
+              {bookedWithin14Days(date.start) && <div><span className="small" style={{ color: "#a3431f" }}><b>Booked within 14 days: this booking is non-refundable.</b></span></div>}
             </div>
           )}
           {p.bookable
-            ? <a className="btn btn-primary" href={href} aria-disabled={!date}>{verb}, pay {calc ? money(calc.deposit, p.currency) : ""} {p.mode === "request" ? "if accepted" : "today"}</a>
-            : <p className="notice warn">This retreat isn’t taking bookings yet.</p>}
+            ? <a className="btn btn-primary" href={href}>Book now, pay {q ? money(q.payNow) : ""} today</a>
+            : <p className="notice warn">{p.sample ? "This is an example listing for the preview. It can’t be booked." : "This retreat isn’t taking bookings yet."}</p>}
         </>
       )}
       <a className="btn btn-ghost" href="#ask" style={{ color: "var(--forest)" }}>Ask the host a question</a>
       <div className="book-assure">
-        <div>✓ No booking or card fees</div>
-        <div>✓ Payment held by us until your retreat starts</div>
-        <div>✓ {p.mode === "request" ? "Your card is only charged if the host accepts" : "Instant confirmation"}</div>
+        <div>✓ No booking or card fees for guests</div>
+        <div>✓ Your money is held by Stripe until the retreat starts</div>
+        <div>✓ 72-hour cooling-off when you book 14+ days ahead</div>
       </div>
     </div>
   );

@@ -2,32 +2,35 @@ import "server-only";
 import type Stripe from "stripe";
 import { admin } from "./supabase/server";
 import { stripe } from "./stripe";
-import { env } from "./env";
-import { sendEmail, button, rows, p } from "./email";
+import { env, isConfigured } from "./env";
+import { addDays, dateRange, today } from "./format";
+import { cardRegion, splitPayment, payoutSchedule } from "./money.ts";
+import { coolingOffUntil, refundFor } from "./policy.ts";
+import { bookingConfirmed, notify } from "./emails";
 import { moderatorEmails } from "./auth";
-import { addDays, dateRange, esc, longDate, money, today } from "./format";
-import { refundFor, refundLine } from "./policy";
-import type { Booking, Host, Payment, Retreat, RetreatDate, Room } from "./types";
+import type { Booking, Host, Payment, Payout, Retreat, RetreatDate } from "./types";
 
 /*
- * HOW THE MONEY FLOWS ("escrow")
- * 1. The guest pays FindYogaRetreats through Stripe Checkout (deposit, or the full price when the
- *    retreat is close). For "request to book" retreats the card is only authorised; the host has
- *    6 days to accept (we capture) or decline (we release the hold).
- * 2. The money stays in FindYogaRetreats' Stripe balance. Nobody can touch it until the retreat starts.
- * 3. The balance is paid the same way before `balance_due_date` (we email reminders).
- * 4. ESCROW_RELEASE_DELAY_DAYS after the start date, the daily job transfers each payment to the
- *    host's Stripe account minus our commission. Moderators can put a booking on hold to stop this.
- * 5. Cancellations refund the guest by the policy snapshot saved on the booking.
+ * HOW THE MONEY MOVES
+ * 1. The guest pays FindYogaRetreats through Stripe Checkout: the deposit, or everything when the
+ *    retreat starts within 30 days. No card holds: a place is only sold if it's free right now.
+ * 2. Funds stay in our Stripe balance (Stripe holds them; we never touch guest money in our bank).
+ * 3. For each payment we work out commission (12%, or the host's lower rate), the 2% international
+ *    card top-up if the card isn't UK, and schedule the host's share as payouts:
+ *      main     → released when the retreat starts
+ *      holdback → 15% kept until 48 hours after the retreat ends (complaint window)
+ *    Nothing is held longer than MAX_HOLD_DAYS (Stripe's ~90-day limit).
+ * 4. Cancellations refund by the policy snapshot (or in full within the 72-hour cooling-off) and
+ *    payouts are recalculated; money already released is reversed from the host.
+ * 5. Moderators can put a booking on hold: none of its payouts are released while it's held.
  */
 
 export interface FullBooking extends Booking {
-  retreat: Retreat; host: Host; date: RetreatDate; room: Room; payments: Payment[];
+  retreat: Retreat; host: Host; date: RetreatDate; payments: Payment[]; payouts: Payout[];
 }
 
 export async function loadBooking(by: { id?: string; ref?: string }): Promise<FullBooking | null> {
-  const db = admin();
-  let q = db.from("bookings").select("*, retreat:retreats(*), host:hosts(*), date:retreat_dates(*), room:retreat_rooms(*), payments(*)");
+  let q = admin().from("bookings").select("*, retreat:retreats(*), host:hosts(*), date:retreat_dates(*), payments(*), payouts(*)");
   q = by.id ? q.eq("id", by.id) : q.eq("ref", by.ref!);
   const { data } = await q.maybeSingle();
   if (!data) return null;
@@ -37,303 +40,285 @@ export async function loadBooking(by: { id?: string; ref?: string }): Promise<Fu
 
 export function newRef(): string {
   const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  let s = "";
-  for (let i = 0; i < 6; i++) s += abc[Math.floor(Math.random() * abc.length)];
-  return `FYR-${s}`;
+  return "FYR-" + Array.from({ length: 6 }, () => abc[Math.floor(Math.random() * abc.length)]).join("");
 }
 
-export { priceFor } from "./pricing";
+/** Demo deployments without Stripe: payments are simulated so every flow can be tried. */
+export const simulatePayments = () => !isConfigured.stripe() && env.demoLogins;
 
-const statusUrl = (b: Booking) => `${env.siteUrl}/booking/${b.ref}`;
+async function emailOf(userId: string | null): Promise<string> {
+  if (!userId) return "";
+  const { data } = await admin().from("profiles").select("email").eq("id", userId).single();
+  return data?.email ?? "";
+}
 
-/** Starts a Stripe Checkout for the next amount owed. Returns the URL to send the guest to. */
-export async function createCheckout(b: FullBooking, kind: "deposit" | "full" | "balance"): Promise<string> {
-  const amount = kind === "balance" ? b.total - b.amount_paid : b.deposit;
+/** Starts a Stripe Checkout for the deposit, full payment or balance. Returns where to send the guest. */
+export async function startCheckout(b: FullBooking, kind: "deposit" | "full" | "balance"): Promise<string> {
+  const amount = kind === "balance" ? b.total_pence - b.amount_paid_pence : b.deposit_pence;
   if (amount <= 0) throw new Error("Nothing to pay");
   const db = admin();
-  const { data: pay, error } = await db.from("payments")
-    .insert({ booking_id: b.id, kind, amount, currency: b.currency }).select("*").single<Payment>();
+  const { data: pay, error } = await db.from("payments").insert({ booking_id: b.id, kind, amount_pence: amount }).select("*").single<Payment>();
   if (error) throw error;
+  const back = `${env.siteUrl}/booking/${b.ref}`;
 
-  const manual = kind !== "balance" && b.retreat.booking_mode === "request";
+  if (simulatePayments()) {
+    await markPaymentPaid(pay.id, { cardCountry: "GB" });
+    return `${back}?paid=1&demo=1`;
+  }
+
   const label = kind === "balance" ? "Balance" : kind === "full" ? "Full payment" : "Deposit";
+  const guestEmail = await emailOf(b.guest_id);
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
-    customer_email: b.email,
+    customer_email: guestEmail || undefined,
     client_reference_id: b.id,
     line_items: [{
       quantity: 1,
       price_data: {
-        currency: b.currency,
+        currency: "gbp",
         unit_amount: amount,
-        product_data: {
-          name: `${label}: ${b.retreat.title}`,
-          description: `${dateRange(b.date.start_date, b.date.end_date)} · ${b.room.name} · ${b.guests} guest${b.guests > 1 ? "s" : ""} · ${b.ref}`,
-        },
+        product_data: { name: `${label}: ${b.retreat.title}`, description: `${dateRange(b.date.start_date, b.date.end_date)} · ${b.guests_count} guest(s) · ${b.ref}` },
       },
     }],
     payment_intent_data: {
-      capture_method: manual ? "manual" : "automatic",
       description: `${b.ref} ${label.toLowerCase()}`,
       transfer_group: b.ref,
       metadata: { booking_id: b.id, payment_id: pay.id, ref: b.ref },
     },
     metadata: { booking_id: b.id, payment_id: pay.id, ref: b.ref },
-    expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
-    success_url: `${statusUrl(b)}?paid=1`,
-    cancel_url: kind === "balance" ? statusUrl(b) : `${env.siteUrl}/retreats/${b.retreat.slug}?cancelled=1`,
+    expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
+    success_url: `${back}?paid=1`,
+    cancel_url: kind === "balance" ? back : `${env.siteUrl}/retreats/${b.retreat.slug}?cancelled=1`,
   });
   await db.from("payments").update({ stripe_session_id: session.id }).eq("id", pay.id);
   return session.url!;
 }
 
-/** Stripe webhook: checkout.session.completed */
+/** Stripe webhook (or the return page): a Checkout finished. Safe to call twice. */
 export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
   const paymentId = session.metadata?.payment_id;
-  if (!paymentId) return;
-  const db = admin();
-  const { data: pay } = await db.from("payments").select("*").eq("id", paymentId).single<Payment>();
-  if (!pay || pay.status !== "pending") return; // already handled (webhooks can repeat)
+  if (!paymentId || session.payment_status !== "paid") return;
+  const intent = await stripe().paymentIntents.retrieve(session.payment_intent as string, { expand: ["latest_charge"] });
+  const charge = intent.latest_charge as Stripe.Charge | null;
+  await markPaymentPaid(paymentId, { intentId: intent.id, chargeId: charge?.id ?? null, cardCountry: charge?.payment_method_details?.card?.country ?? null });
+}
 
-  const intent = await stripe().paymentIntents.retrieve(session.payment_intent as string);
-  const authorizedOnly = intent.status === "requires_capture";
-  await db.from("payments").update({
-    status: authorizedOnly ? "authorized" : "paid",
-    stripe_payment_intent: intent.id,
-    stripe_charge_id: typeof intent.latest_charge === "string" ? intent.latest_charge : intent.latest_charge?.id ?? null,
-  }).eq("id", pay.id);
+export async function markPaymentPaid(paymentId: string, o: { intentId?: string; chargeId?: string | null; cardCountry: string | null }) {
+  const db = admin();
+  // Only the first caller moves pending → paid, so webhooks arriving twice do nothing.
+  const { data: pay } = await db.from("payments").update({
+    status: "paid", stripe_payment_intent: o.intentId ?? null, stripe_charge_id: o.chargeId ?? null,
+    card_country: o.cardCountry, card_region: cardRegion(o.cardCountry), paid_at: new Date().toISOString(),
+  }).eq("id", paymentId).eq("status", "pending").select("*").maybeSingle<Payment>();
+  if (!pay) return;
 
   const b = (await loadBooking({ id: pay.booking_id }))!;
-  if (authorizedOnly) {
-    await db.from("bookings").update({ status: "requested" }).eq("id", b.id);
-    await emailRequest(b, pay.amount);
+  const first = b.status === "pending_payment" || b.status === "expired";
+  const now = new Date();
+  await db.from("bookings").update({
+    amount_paid_pence: b.amount_paid_pence + pay.amount_pence,
+    status: b.status === "completed" ? "completed" : "confirmed",
+    stripe_payment_intent_ids: o.intentId ? [...b.stripe_payment_intent_ids, o.intentId] : b.stripe_payment_intent_ids,
+    ...(first ? { booked_at: now.toISOString(), cooling_off_until: coolingOffUntil(now, b.date.start_date), card_region: cardRegion(o.cardCountry) } : {}),
+  }).eq("id", b.id);
+  await db.from("booking_guest_info").upsert({ booking_id: b.id }, { onConflict: "booking_id", ignoreDuplicates: true });
+  await rebalancePayouts(b.id);
+
+  const guestEmail = await emailOf(b.guest_id);
+  if (pay.kind === "balance") {
+    await db.from("email_jobs").update({ cancelled_at: now.toISOString() }).eq("booking_id", b.id).like("type", "balance%").is("sent_at", null);
+    await notify.balancePaid(guestEmail, b.retreat.title, b.ref);
     return;
   }
-  const paid = b.amount_paid + pay.amount;
-  const wasConfirmed = b.status === "confirmed";
-  await db.from("bookings").update({ amount_paid: paid, status: b.status === "completed" ? "completed" : "confirmed" }).eq("id", b.id);
-  if (pay.kind === "balance") {
-    await sendEmail(b.email, `Balance paid for ${b.retreat.title}`, p(`Thanks ${esc(b.first_name)}, we’ve received ${money(pay.amount, b.currency)}. Your retreat is now fully paid.`) + button(statusUrl(b), "View booking"));
-  } else if (!wasConfirmed) {
-    await emailConfirmed({ ...b, amount_paid: paid, status: "confirmed" });
+  if (first) {
+    const fresh = (await loadBooking({ id: b.id }))!;
+    await bookingConfirmed({
+      ref: b.ref, retreatTitle: b.retreat.title, startDate: b.date.start_date, endDate: b.date.end_date, total: b.total_pence,
+      paid: fresh.amount_paid_pence, deposit: b.deposit_pence, balanceDueDate: b.balance_due_date, balanceRule: b.balance_rule,
+      policy: b.cancellation_policy, coolingOffUntil: fresh.cooling_off_until, email: guestEmail, hostEmail: await emailOf(b.host.user_id),
+    });
+    await db.from("booking_guest_info").update({ pre_arrival_form_status: "sent" }).eq("booking_id", b.id);
+    await scheduleEmails(fresh);
   }
 }
 
-/** Stripe webhook: checkout.session.expired → the place is released. */
+/** Stripe webhook: the checkout timed out, so the held place is released. */
 export async function onCheckoutExpired(session: Stripe.Checkout.Session): Promise<void> {
   const paymentId = session.metadata?.payment_id;
   if (!paymentId) return;
   const db = admin();
   const { data: pay } = await db.from("payments").update({ status: "cancelled" }).eq("id", paymentId).eq("status", "pending").select("*").maybeSingle<Payment>();
-  if (pay && pay.kind !== "balance") {
-    await db.from("bookings").update({ status: "expired" }).eq("id", pay.booking_id).eq("status", "pending_payment");
+  if (pay && pay.kind !== "balance") await db.from("bookings").update({ status: "expired" }).eq("id", pay.booking_id).eq("status", "pending_payment");
+}
+
+async function scheduleEmails(b: FullBooking) {
+  const at = (d: string) => new Date(d + "T08:00:00Z").toISOString();
+  const jobs: { type: string; when: string }[] = [];
+  const reminder = addDays(b.date.start_date, -21);
+  if (reminder > today()) jobs.push({ type: "pre_arrival_reminder", when: at(reminder) });
+  if (b.balance_due_date && b.total_pence > b.amount_paid_pence) {
+    const soon = addDays(b.balance_due_date, -7);
+    if (soon > today()) jobs.push({ type: "balance_reminder", when: at(soon) });
+    jobs.push({ type: "balance_due", when: at(b.balance_due_date) });
+    jobs.push({ type: "balance_overdue", when: at(addDays(b.balance_due_date, 3)) });
+  }
+  if (jobs.length) await admin().from("email_jobs").upsert(jobs.map((j) => ({ booking_id: b.id, type: j.type, scheduled_for: j.when })), { onConflict: "booking_id,type", ignoreDuplicates: true });
+}
+
+/**
+ * Makes the payouts table match what the host is owed right now. Used after every payment and
+ * refund. Released money that's no longer owed is reversed from the host's Stripe account.
+ */
+export async function rebalancePayouts(bookingId: string): Promise<void> {
+  const db = admin();
+  const b = (await loadBooking({ id: bookingId }))!;
+  const active = b.status === "confirmed" || b.status === "completed";
+  for (const pay of b.payments.filter((x) => ["paid", "partially_refunded", "refunded"].includes(x.status))) {
+    const split = splitPayment({
+      amount: pay.amount_pence, refunded: pay.amount_refunded_pence, kind: pay.kind, bookingTotal: b.total_pence,
+      balanceRule: b.balance_rule, bookingActive: active, commissionRate: Number(b.commission_rate), intlCardFee: env.rates.intlCardFee,
+      region: pay.card_region ?? "uk",
+    });
+    const mine = b.payouts.filter((x) => x.payment_id === pay.id);
+    const released = mine.filter((x) => x.status === "released").reduce((s, x) => s + x.amount_pence - x.reversed_pence, 0);
+    const stale = mine.filter((x) => x.status === "scheduled" || x.status === "failed").map((x) => x.id);
+    if (stale.length) await db.from("payouts").update({ status: "cancelled" }).in("id", stale);
+
+    if (split.host < released) {
+      let back = released - split.host;
+      for (const x of mine.filter((y) => y.status === "released")) {
+        const amt = Math.min(back, x.amount_pence - x.reversed_pence);
+        if (amt <= 0) continue;
+        if (x.stripe_transfer_id && isConfigured.stripe()) {
+          await stripe().transfers.createReversal(x.stripe_transfer_id, { amount: amt }, { idempotencyKey: `rev-${x.id}-${x.reversed_pence + amt}` });
+        }
+        await db.from("payouts").update({ reversed_pence: x.reversed_pence + amt }).eq("id", x.id);
+        back -= amt;
+      }
+      continue;
+    }
+    const remaining = split.host - released;
+    if (remaining <= 0) continue;
+    const rows = payoutSchedule({ host: remaining, start: b.date.start_date, end: b.date.end_date, paidOn: (pay.paid_at ?? pay.created_at).slice(0, 10), rates: env.rates });
+    const part = (n: number, of: number) => (split.host ? Math.round((n / split.host) * of) : 0);
+    await db.from("payouts").insert(rows.map((r) => ({
+      booking_id: b.id, payment_id: pay.id, host_id: b.host_id, kind: r.kind, amount_pence: r.amount,
+      commission_pence: part(r.amount, split.commission), card_fee_pence: part(r.amount, split.cardFee), release_date: r.releaseDate,
+    })));
   }
 }
 
-/** Host accepts a request: capture the authorised card payment. */
-export async function acceptRequest(b: FullBooking): Promise<void> {
-  if (b.status !== "requested") throw new Error("This booking isn’t waiting for an answer");
-  const pay = b.payments.find((x) => x.status === "authorized");
-  if (!pay?.stripe_payment_intent) throw new Error("No card authorisation found");
-  const intent = await stripe().paymentIntents.capture(pay.stripe_payment_intent);
-  const db = admin();
-  await db.from("payments").update({
-    status: "paid",
-    stripe_charge_id: typeof intent.latest_charge === "string" ? intent.latest_charge : intent.latest_charge?.id ?? pay.stripe_charge_id,
-  }).eq("id", pay.id);
-  const paid = b.amount_paid + pay.amount;
-  await db.from("bookings").update({ status: "confirmed", amount_paid: paid }).eq("id", b.id);
-  await emailConfirmed({ ...b, amount_paid: paid, status: "confirmed" });
-}
-
-/** Host declines a request (or it expires): release the card hold. */
-export async function declineRequest(b: FullBooking, reason: "declined" | "expired"): Promise<void> {
-  if (b.status !== "requested") throw new Error("This booking isn’t waiting for an answer");
-  const db = admin();
-  for (const pay of b.payments.filter((x) => x.status === "authorized")) {
-    if (pay.stripe_payment_intent) await stripe().paymentIntents.cancel(pay.stripe_payment_intent).catch((e) => console.error(e));
-    await db.from("payments").update({ status: "cancelled" }).eq("id", pay.id);
-  }
-  await db.from("bookings").update({ status: reason, cancelled_by: reason === "declined" ? "host" : "system", cancelled_at: new Date().toISOString() }).eq("id", b.id);
-  await sendEmail(b.email, `Your request for ${b.retreat.title}`,
-    p(`Hi ${esc(b.first_name)}, unfortunately ${esc(b.host.name)} ${reason === "declined" ? "can’t accept" : "didn’t reply in time to"} your request for ${dateRange(b.date.start_date, b.date.end_date)}.`) +
-    p("We’ve released the hold on your card, so you haven’t been charged. Your bank may take a few days to show this.") +
-    button(`${env.siteUrl}/search`, "Find another retreat"));
-}
-
-/** Cancel a confirmed booking and refund by its policy. Returns the amount refunded. */
+/** Cancel and refund. Returns the amount refunded. */
 export async function cancelBooking(b: FullBooking, by: "guest" | "host" | "moderator", reason?: string): Promise<number> {
-  if (b.status === "requested") {
-    await declineRequest(b, "declined");
-    return 0;
-  }
   if (!["confirmed", "pending_payment"].includes(b.status)) throw new Error("This booking can’t be cancelled");
-  const unreleased = b.payments.filter((x) => (x.status === "paid" || x.status === "partially_refunded") && !x.released_at);
-  const paidHeld = unreleased.reduce((s, x) => s + x.amount - x.amount_refunded, 0);
-  const { refund } = refundFor({
-    policy: b.cancellation_policy, freeDays: b.free_cancel_days, startDate: b.date.start_date,
-    deposit: b.deposit, paid: paidHeld, cancelledBy: by,
-  });
-
-  // Refund newest payments first.
+  if (by === "guest" && b.date.start_date <= today()) throw new Error("The retreat has started. Please contact us instead.");
   const db = admin();
+  const paidList = b.payments.filter((x) => x.status === "paid" || x.status === "partially_refunded");
+  const held = paidList.reduce((s, x) => s + x.amount_pence - x.amount_refunded_pence, 0);
+  const { refund } = refundFor({ policy: b.cancellation_policy, startDate: b.date.start_date, paid: held, cancelledBy: by, coolingOffUntil: b.cooling_off_until });
+
   let left = refund;
-  for (const pay of [...unreleased].reverse()) {
+  for (const pay of [...paidList].reverse()) {
     if (left <= 0) break;
-    const amt = Math.min(left, pay.amount - pay.amount_refunded);
-    if (amt <= 0 || !pay.stripe_payment_intent) continue;
-    await stripe().refunds.create({ payment_intent: pay.stripe_payment_intent, amount: amt, metadata: { booking_id: b.id, ref: b.ref } });
-    const newRefunded = pay.amount_refunded + amt;
-    await db.from("payments").update({ amount_refunded: newRefunded, status: newRefunded >= pay.amount ? "refunded" : "partially_refunded" }).eq("id", pay.id);
+    const amt = Math.min(left, pay.amount_pence - pay.amount_refunded_pence);
+    if (amt <= 0) continue;
+    if (pay.stripe_payment_intent) {
+      await stripe().refunds.create({ payment_intent: pay.stripe_payment_intent, amount: amt, metadata: { ref: b.ref } }, { idempotencyKey: `refund-${pay.id}-${pay.amount_refunded_pence + amt}` });
+    }
+    const total = pay.amount_refunded_pence + amt;
+    await db.from("payments").update({ amount_refunded_pence: total, status: total >= pay.amount_pence ? "refunded" : "partially_refunded" }).eq("id", pay.id);
     left -= amt;
   }
-  // Unpaid checkouts can't be completed any more.
-  for (const pay of b.payments.filter((x) => x.status === "pending" && x.stripe_session_id)) {
-    await stripe().checkout.sessions.expire(pay.stripe_session_id!).catch(() => undefined);
+  for (const pay of b.payments.filter((x) => x.status === "pending")) {
+    if (pay.stripe_session_id) await stripe().checkout.sessions.expire(pay.stripe_session_id).catch(() => undefined);
+    await db.from("payments").update({ status: "cancelled" }).eq("id", pay.id);
   }
   await db.from("bookings").update({
-    status: "cancelled", cancelled_by: by, cancelled_at: new Date().toISOString(), amount_refunded: b.amount_refunded + refund,
-    hold_reason: reason ?? b.hold_reason,
+    status: "cancelled", cancelled_by: by, cancelled_at: new Date().toISOString(), cancel_reason: reason ?? null,
+    amount_refunded_pence: b.amount_refunded_pence + refund,
   }).eq("id", b.id);
+  await db.from("email_jobs").update({ cancelled_at: new Date().toISOString() }).eq("booking_id", b.id).is("sent_at", null);
+  await rebalancePayouts(b.id);
 
-  const who = by === "guest" ? "You cancelled" : by === "host" ? `${esc(b.host.name)} cancelled` : "Our team cancelled";
-  await sendEmail(b.email, `Booking cancelled: ${b.retreat.title}`,
-    p(`${who} booking ${b.ref} (${dateRange(b.date.start_date, b.date.end_date)}).`) +
-    rows([["Paid", money(paidHeld, b.currency)], ["Refund", money(refund, b.currency)]]) +
-    p(refund ? "Refunds reach your card in 5–10 working days." : "Under the cancellation policy you agreed to, no refund is due.") +
-    (reason ? p(`Reason: ${esc(reason)}`) : ""));
-  const hostEmail = await hostEmailFor(b.host);
-  await sendEmail(hostEmail, `Booking ${b.ref} cancelled`,
-    p(`${who === "You cancelled" ? `${esc(b.first_name)} ${esc(b.last_name)} cancelled` : who} booking ${b.ref} for ${esc(b.retreat.title)}, ${dateRange(b.date.start_date, b.date.end_date)}, ${b.guests} guest(s).`) +
-    p(`The place is available again. ${money(paidHeld - refund, b.currency)} stays with the booking and will be paid to you (minus commission) after the start date.`));
+  await notify.guestCancelled(await emailOf(b.guest_id), b.retreat.title, b.ref, refund, by === "guest" ? undefined : reason);
+  await notify.hostCancelled(await emailOf(b.host.user_id), b.retreat.title, b.ref);
   return refund;
 }
 
-/** Daily job: pay hosts for retreats that have started. */
-export async function releaseDuePayments(): Promise<{ released: number; skipped: string[] }> {
+/** Hourly job: send the host their share for payouts that are due. */
+export async function releaseDuePayouts(): Promise<{ released: number; problems: string[] }> {
   const db = admin();
-  const cutoff = addDays(today(), -env.releaseDelayDays);
-  const { data } = await db.from("bookings")
-    .select("id, ref, status, on_hold, date:retreat_dates!inner(start_date)")
-    .in("status", ["confirmed", "cancelled"])
-    .eq("on_hold", false)
-    .lte("date.start_date", cutoff);
+  const { data } = await db.from("payouts").select("*, booking:bookings(ref, on_hold, status), host:hosts(name, stripe_account_id, payouts_enabled), payment:payments(stripe_charge_id)")
+    .eq("status", "scheduled").lte("release_date", today()).limit(200);
   let released = 0;
-  const skipped: string[] = [];
+  const problems: string[] = [];
   for (const row of data ?? []) {
-    const b = (await loadBooking({ id: row.id }))!;
-    const due = b.payments.filter((x) => (x.status === "paid" || x.status === "partially_refunded") && !x.released_at && x.amount > x.amount_refunded);
-    if (!due.length) {
-      if (b.status === "confirmed") await db.from("bookings").update({ status: "completed" }).eq("id", b.id);
-      continue;
-    }
-    if (!b.host.stripe_account_id || !b.host.payouts_enabled) {
-      skipped.push(`${b.ref}: ${b.host.name} has not finished payout setup`);
-      continue;
-    }
-    for (const pay of due) {
-      const net = pay.amount - pay.amount_refunded;
-      const commission = Math.round(net * Number(b.commission_rate));
-      const hostAmount = net - commission;
-      try {
-        const transfer = await stripe().transfers.create({
-          amount: hostAmount,
-          currency: pay.currency,
-          destination: b.host.stripe_account_id,
-          transfer_group: b.ref,
-          ...(pay.stripe_charge_id ? { source_transaction: pay.stripe_charge_id } : {}),
-          description: `${b.ref} ${b.retreat.title}`,
-          metadata: { booking_id: b.id, payment_id: pay.id },
-        }, { idempotencyKey: `release-${pay.id}` });
-        await db.from("payments").update({ commission, host_amount: hostAmount, stripe_transfer_id: transfer.id, released_at: new Date().toISOString() }).eq("id", pay.id);
+    const x = row as Payout & { booking: { ref: string; on_hold: boolean }; host: { name: string; stripe_account_id: string | null; payouts_enabled: boolean }; payment: { stripe_charge_id: string | null } };
+    if (x.booking.on_hold) continue;
+    if (!isConfigured.stripe()) {
+      if (simulatePayments()) {
+        await db.from("payouts").update({ status: "released", released_at: new Date().toISOString(), error: "Demo: simulated, no Stripe" }).eq("id", x.id);
         released++;
-      } catch (e) {
-        skipped.push(`${b.ref}: ${(e as Error).message}`);
       }
+      continue;
     }
-    if (b.status === "confirmed") await db.from("bookings").update({ status: "completed" }).eq("id", b.id);
+    if (!x.host.stripe_account_id || !x.host.payouts_enabled) { problems.push(`${x.booking.ref}: ${x.host.name} hasn’t finished payout set-up`); continue; }
+    try {
+      const t = await stripe().transfers.create({
+        amount: x.amount_pence, currency: "gbp", destination: x.host.stripe_account_id, transfer_group: x.booking.ref,
+        ...(x.payment.stripe_charge_id ? { source_transaction: x.payment.stripe_charge_id } : {}),
+        metadata: { payout_id: x.id, kind: x.kind },
+      }, { idempotencyKey: `payout-${x.id}` });
+      await db.from("payouts").update({ status: "released", stripe_transfer_id: t.id, released_at: new Date().toISOString(), error: null }).eq("id", x.id);
+      released++;
+    } catch (e) {
+      const msg = (e as Error).message;
+      await db.from("payouts").update({ error: msg }).eq("id", x.id);
+      problems.push(`${x.booking.ref}: ${msg}`);
+    }
   }
-  if (skipped.length) {
-    await sendEmail(await moderatorEmails(), "Payouts that need attention",
-      p("These payouts couldn’t be released today:") + `<ul>${skipped.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` + button(`${env.siteUrl}/moderate/bookings`, "Open bookings"));
+  // Bookings whose retreat has ended become completed.
+  const { data: ended } = await db.from("bookings").select("id, date:retreat_dates!inner(end_date)").eq("status", "confirmed").lt("date.end_date", today());
+  if (ended?.length) await db.from("bookings").update({ status: "completed" }).in("id", ended.map((r) => r.id));
+  if (problems.length) {
+    await notify.moderators(await moderatorEmails(), "Payouts need attention", "/moderate/bookings", `${problems.length} payout(s) couldn’t be released. Open the bookings page for details.`);
   }
-  return { released, skipped };
+  return { released, problems };
 }
 
-/** Daily job: remind guests about balances, expire unanswered requests. */
-export async function dailyHousekeeping(): Promise<{ reminders: number; expired: number }> {
+/** Hourly job: send scheduled emails. */
+export async function runEmailJobs(): Promise<number> {
   const db = admin();
-  let reminders = 0, expired = 0;
-
-  const soon = addDays(today(), 7);
-  const { data: owing } = await db.from("bookings").select("id, total, amount_paid, balance_due_date, balance_reminded_at")
-    .eq("status", "confirmed").not("balance_due_date", "is", null).lte("balance_due_date", soon);
-  for (const row of owing ?? []) {
-    if (row.amount_paid >= row.total) continue;
-    if (row.balance_reminded_at && row.balance_reminded_at > addDays(today(), -5)) continue;
-    const b = (await loadBooking({ id: row.id }))!;
-    const owed = b.total - b.amount_paid;
-    const overdue = b.balance_due_date! < today();
-    await sendEmail(b.email, overdue ? `Your balance is overdue: ${b.retreat.title}` : `Your balance is due on ${longDate(b.balance_due_date!)}`,
-      p(`Hi ${esc(b.first_name)}, the balance of ${money(owed, b.currency)} for ${esc(b.retreat.title)} (${dateRange(b.date.start_date, b.date.end_date)}) is ${overdue ? "overdue" : `due on ${longDate(b.balance_due_date!)}`}.`) +
-      button(statusUrl(b), `Pay ${money(owed, b.currency)}`));
-    await db.from("bookings").update({ balance_reminded_at: new Date().toISOString() }).eq("id", b.id);
-    reminders++;
+  const { data } = await db.from("email_jobs").select("*").is("sent_at", null).is("cancelled_at", null).lte("scheduled_for", new Date().toISOString()).limit(100);
+  let sent = 0;
+  for (const job of data ?? []) {
+    const b = await loadBooking({ id: job.booking_id });
+    if (!b || b.status !== "confirmed") { await db.from("email_jobs").update({ cancelled_at: new Date().toISOString() }).eq("id", job.id); continue; }
+    const to = await emailOf(b.guest_id);
+    const owed = b.total_pence - b.amount_paid_pence;
+    try {
+      if (job.type === "pre_arrival_reminder") {
+        const { data: info } = await db.from("booking_guest_info").select("pre_arrival_form_status").eq("booking_id", b.id).maybeSingle();
+        if (info?.pre_arrival_form_status !== "completed") await notify.preArrival(to, b.retreat.title, b.ref);
+      } else if (job.type.startsWith("balance") && owed > 0 && b.balance_due_date) {
+        const due = new Date(b.balance_due_date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+        await notify.balanceReminder(to, b.retreat.title, b.ref, owed, due, job.type === "balance_overdue");
+        if (job.type === "balance_overdue") {
+          await notify.moderators(await moderatorEmails(), `Balance overdue: ${b.ref}`, "/moderate/bookings?tab=overdue", "A guest's balance is 3 days overdue.");
+        }
+      }
+      await db.from("email_jobs").update({ sent_at: new Date().toISOString() }).eq("id", job.id);
+      sent++;
+    } catch (e) {
+      await db.from("email_jobs").update({ error: (e as Error).message }).eq("id", job.id);
+    }
   }
-
-  const { data: stale } = await db.from("bookings").select("id").eq("status", "requested").lt("created_at", new Date(Date.now() - 6 * 86400000).toISOString());
-  for (const row of stale ?? []) {
-    const b = (await loadBooking({ id: row.id }))!;
-    await declineRequest(b, "expired").catch((e) => console.error(e));
-    expired++;
-  }
-  await db.from("bookings").update({ status: "expired" }).eq("status", "pending_payment").lt("created_at", new Date(Date.now() - 86400000).toISOString());
-  return { reminders, expired };
+  return sent;
 }
 
-// ---------------------------------------------------------------------------
-// Emails
-// ---------------------------------------------------------------------------
-export async function hostEmailFor(host: Host): Promise<string> {
-  const { data } = await admin().from("profiles").select("email").eq("id", host.user_id).single();
-  return data?.email ?? "";
-}
-
-function bookingRows(b: FullBooking, paidNow: number): [string, string][] {
-  const list: [string, string][] = [
-    ["Booking reference", b.ref],
-    ["Dates", dateRange(b.date.start_date, b.date.end_date)],
-    ["Room", b.room.name],
-    ["Guests", String(b.guests)],
-    ["Total", money(b.total, b.currency)],
-    ["Paid", money(paidNow, b.currency)],
-  ];
-  if (b.total > paidNow && b.balance_due_date) list.push([`Balance due ${longDate(b.balance_due_date)}`, money(b.total - paidNow, b.currency)]);
-  list.push(["Cancellation", refundLine(b.cancellation_policy, b.free_cancel_days, b.date.start_date, b.created_at.slice(0, 10))]);
-  return list;
-}
-
-async function emailConfirmed(b: FullBooking): Promise<void> {
-  await sendEmail(b.email, `You’re booked: ${b.retreat.title}`,
-    p(`Hi ${esc(b.first_name)}, your place is confirmed. ${esc(b.host.name)} will be in touch before you arrive.`) +
-    rows(bookingRows(b, b.amount_paid)) +
-    p("Your payment is held safely by FindYogaRetreats and only passed to the host after your retreat starts.") +
-    button(statusUrl(b), "View your booking"));
-  await sendEmail(await hostEmailFor(b.host), `New booking: ${b.first_name} ${b.last_name}, ${dateRange(b.date.start_date, b.date.end_date)}`,
-    p(`${esc(b.first_name)} ${esc(b.last_name)} booked ${esc(b.retreat.title)}.`) +
-    rows([["Reference", b.ref], ["Dates", dateRange(b.date.start_date, b.date.end_date)], ["Room", b.room.name], ["Guests", String(b.guests)], ["Total", money(b.total, b.currency)]]) +
-    (b.note ? p(`Their note: “${esc(b.note)}”`) : "") +
-    button(`${env.siteUrl}/host/bookings`, "Open your bookings"));
-}
-
-async function emailRequest(b: FullBooking, amount: number): Promise<void> {
-  await sendEmail(b.email, `Request sent: ${b.retreat.title}`,
-    p(`Hi ${esc(b.first_name)}, we’ve sent your request to ${esc(b.host.name)}. They have up to 6 days to reply, usually much less.`) +
-    p(`We’ve put a hold of ${money(amount, b.currency)} on your card. You’re only charged if the host accepts.`) +
-    button(statusUrl(b), "View your request"));
-  await sendEmail(await hostEmailFor(b.host), `Booking request: ${b.first_name} ${b.last_name}, ${dateRange(b.date.start_date, b.date.end_date)}`,
-    p(`${esc(b.first_name)} ${esc(b.last_name)} would like to book ${esc(b.retreat.title)} (${esc(b.room.name)}, ${b.guests} guest(s)).`) +
-    (b.note ? p(`Their note: “${esc(b.note)}”`) : "") +
-    p("Please accept or decline within 6 days, or the request expires and the guest’s card hold is released.") +
-    button(`${env.siteUrl}/host/bookings`, "Answer the request"));
+/** Hourly job: release places from checkouts that were never paid. */
+export async function expireStaleCheckouts(): Promise<number> {
+  const { data } = await admin().from("bookings").update({ status: "expired" }).eq("status", "pending_payment")
+    .lt("created_at", new Date(Date.now() - 65 * 60_000).toISOString()).select("id");
+  return data?.length ?? 0;
 }

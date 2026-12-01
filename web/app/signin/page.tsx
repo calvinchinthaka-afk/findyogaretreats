@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
-import { signIn, signUp, signInWithGoogle, sendReset } from "@/app/actions/auth";
+import { signIn, signUp, signInWithGoogle, sendReset, demoSignIn } from "@/app/actions/auth";
+import { env } from "@/lib/env";
+import { COUNTRIES } from "@/lib/countries";
 
 export const metadata: Metadata = { title: "Sign in or create an account | FindYogaRetreats", robots: { index: false } };
 
@@ -45,12 +47,29 @@ export default async function SignIn({ searchParams }: Props) {
                 <div className="or">or with email</div>
                 <form action={mode === "up" ? signUp : signIn} className="stack">
                   <input type="hidden" name="next" value={next} />
-                  {mode === "up" && <div className="fld"><label htmlFor="nm">Full name</label><input id="nm" name="name" autoComplete="name" required /></div>}
+                  {mode === "up" && <>
+                    <div className="form-grid">
+                      <div className="fld"><label htmlFor="fn">First name</label><input id="fn" name="first_name" autoComplete="given-name" required /></div>
+                      <div className="fld"><label htmlFor="ln">Last name</label><input id="ln" name="last_name" autoComplete="family-name" required /></div>
+                      <div className="fld"><label htmlFor="ct">Country you live in</label><select id="ct" name="country" defaultValue="GB">{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></div>
+                      <div className="fld"><label htmlFor="lg">Language</label><select id="lg" name="language" defaultValue="en"><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option></select></div>
+                    </div>
+                    <span className="hint">Hosts see your first name and country when you book.</span>
+                  </>}
                   <div className="fld"><label htmlFor="em">Email</label><input id="em" name="email" type="email" autoComplete="email" required /></div>
                   <div className="fld"><label htmlFor="pw">Password</label><input id="pw" name="password" type="password" autoComplete={mode === "up" ? "new-password" : "current-password"} minLength={mode === "up" ? 10 : undefined} required />
                     {mode === "up" ? <span className="hint">At least 10 characters.</span> : <span className="hint"><a href="/signin?mode=forgot" style={{ textDecoration: "underline" }}>Forgot your password?</a></span>}</div>
                   <button className="btn btn-primary" type="submit">{mode === "up" ? "Create account" : "Sign in"}</button>
                 </form>
+                {env.demoLogins && (
+                  <div className="panel demo-box mt-2">
+                    <b>Try the demo</b>
+                    <p className="small muted" style={{ margin: "4px 0 10px" }}>Sign in as one of the demo accounts. Demo data only, payments are simulated.</p>
+                    <div className="row">{["guest", "host", "moderator", "admin"].map((r) => (
+                      <form key={r} action={demoSignIn}><input type="hidden" name="role" value={r} /><button className="btn btn-outline btn-sm" type="submit">{r.charAt(0).toUpperCase() + r.slice(1)}</button></form>
+                    ))}</div>
+                  </div>
+                )}
                 <p className="small muted mt-2">By continuing you agree to our <a href="/legal#terms" style={{ textDecoration: "underline" }}>terms</a> and <a href="/legal#privacy" style={{ textDecoration: "underline" }}>privacy policy</a>. Hosts sign in here too.</p>
               </>
             )}

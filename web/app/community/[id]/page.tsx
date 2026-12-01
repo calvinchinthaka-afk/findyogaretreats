@@ -1,0 +1,91 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Shell } from "@/components/Shell";
+import { admin } from "@/lib/supabase/server";
+import { isConfigured } from "@/lib/env";
+import { getViewer, isModerator } from "@/lib/auth";
+import { answer, vote, accept, report } from "@/app/actions/community";
+import { TOPICS } from "@/lib/community";
+import { env } from "@/lib/env";
+
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
+type Post = { id: string; title: string; body: string; topic: string; status: string; author_id: string; accepted_answer_id: string | null; created_at: string; retreat: { slug: string; title: string; host_id: string } | null };
+
+async function load(id: string) {
+  if (!isConfigured.supabase()) return null;
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const { data } = await admin().from("community_posts").select("*, retreat:retreats(slug, title, host_id)").eq("id", id).maybeSingle<Post>();
+  return data;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const p = await load((await params).id);
+  return p ? { title: `${p.title} | FindYogaRetreats community`, description: p.body.slice(0, 160) || p.title, alternates: { canonical: `/community/${p.id}` } } : {};
+}
+
+/** Each answered question is its own indexable page (QAPage structured data). */
+export default async function PostPage({ params, searchParams }: Props) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const p = await load(id);
+  if (!p) notFound();
+  const v = await getViewer();
+  if (p.status !== "live" && p.author_id !== v?.id && !isModerator(v)) notFound();
+  const db = admin();
+  const { data: answers } = await db.from("community_answers").select("id, body, created_at, author_id, status, author:profiles(first_name), votes(value, user_id)").eq("post_id", id).order("created_at");
+  const authorIds = [p.author_id, ...(answers ?? []).map((a) => a.author_id as string)];
+  const [{ data: hosts }, { data: verified }, { data: asker }] = await Promise.all([
+    db.from("hosts").select("user_id, name, slug").in("user_id", authorIds),
+    db.from("bookings").select("guest_id").in("guest_id", authorIds).eq("status", "completed"),
+    db.from("profiles").select("first_name").eq("id", p.author_id).single(),
+  ]);
+  const hostOf = new Map((hosts ?? []).map((h) => [h.user_id as string, h]));
+  const verifiedGuests = new Set((verified ?? []).map((b) => b.guest_id as string));
+  const badge = (uid: string) => hostOf.has(uid) ? <span className="badge dark">Host · {hostOf.get(uid)!.name}</span> : verifiedGuests.has(uid) ? <span className="badge green">Verified guest</span> : null;
+  const list = ((answers ?? []) as unknown as { id: string; body: string; created_at: string; author_id: string; status: string; author: { first_name: string | null }; votes: { value: number; user_id: string }[] }[])
+    .filter((a) => a.status === "live" || a.author_id === v?.id || isModerator(v))
+    .map((a) => ({ ...a, score: a.votes.reduce((s, x) => s + x.value, 0), mine: a.votes.some((x) => x.user_id === v?.id) }))
+    .sort((a, b) => Number(b.id === p.accepted_answer_id) - Number(a.id === p.accepted_answer_id) || b.score - a.score);
+  const canAccept = v && (v.id === p.author_id || isModerator(v));
+  const jsonLd = list.length ? {
+    "@context": "https://schema.org", "@type": "QAPage", mainEntity: { "@type": "Question", name: p.title, text: p.body || p.title, answerCount: list.length, dateCreated: p.created_at,
+      ...(p.accepted_answer_id ? { acceptedAnswer: { "@type": "Answer", text: list.find((a) => a.id === p.accepted_answer_id)?.body, url: `${env.siteUrl}/community/${p.id}#a-${p.accepted_answer_id}` } } : {}),
+      suggestedAnswer: list.filter((a) => a.id !== p.accepted_answer_id).slice(0, 5).map((a) => ({ "@type": "Answer", text: a.body, upvoteCount: a.score })) },
+  } : null;
+  return (
+    <Shell nav="community">
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
+      <main className="wrap app-page" style={{ maxWidth: 820 }}>
+        <a className="link-arrow small" href={`/community?topic=${p.topic}`}>← {TOPICS[p.topic]}</a>
+        {sp.held && <p className="notice warn mt-1">Your post looks like it contains contact details, so a moderator will check it before it’s public.</p>}
+        {sp.reported && <p className="notice mt-1">Thanks, our team will take a look.</p>}
+        <h1 className="mt-1">{p.title}</h1>
+        <div className="status-line">Asked by {asker?.first_name ?? "a guest"} {badge(p.author_id)} · {new Date(p.created_at).toLocaleDateString("en-GB")}{p.retreat && <> · about <a href={`/retreats/${p.retreat.slug}`}>{p.retreat.title}</a></>}</div>
+        {p.body && <p style={{ whiteSpace: "pre-line" }} className="mt-1">{p.body}</p>}
+        <h2 className="mt-3" id="answers">{list.length} answer{list.length === 1 ? "" : "s"}</h2>
+        {list.map((a) => (
+          <div key={a.id} id={`a-${a.id}`} className={`panel answer${a.id === p.accepted_answer_id ? " accepted" : ""}`}>
+            <div className="row between"><div className="status-line"><b>{a.author.first_name ?? "Member"}</b>{badge(a.author_id)}{a.id === p.accepted_answer_id && <span className="badge green">✓ Accepted answer</span>}{a.status !== "live" && <span className="badge amber">Held for review</span>}</div>
+              <span className="small muted">{new Date(a.created_at).toLocaleDateString("en-GB")}</span></div>
+            <p style={{ whiteSpace: "pre-line" }}>{a.body}</p>
+            <div className="row">
+              <form action={vote}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className={`btn btn-sm ${a.mine ? "btn-dark" : "btn-outline"}`}>▲ Helpful · {a.score}</button></form>
+              {canAccept && a.id !== p.accepted_answer_id && <form action={accept}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className="btn btn-outline btn-sm">Accept answer</button></form>}
+              <form action={report}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className="link-btn small">Report</button></form>
+            </div>
+          </div>
+        ))}
+        {v ? (
+          <form action={answer} className="panel stack mt-2">
+            <input type="hidden" name="post_id" value={p.id} />
+            {sp.error && <p className="notice error">Please write an answer.</p>}
+            <div className="fld"><label htmlFor="ans">Your answer</label><textarea id="ans" name="body" required /></div>
+            <p className="small muted" style={{ margin: 0 }}>No contact details or links to other booking sites.</p>
+            <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Post answer</button>
+          </form>
+        ) : <p className="mt-2"><a className="btn btn-outline" href={`/signin?next=/community/${p.id}`}>Sign in to answer</a></p>}
+        <form action={report} className="mt-2"><input type="hidden" name="post_id" value={p.id} /><button className="link-btn small">Report this question</button></form>
+      </main>
+    </Shell>
+  );
+}

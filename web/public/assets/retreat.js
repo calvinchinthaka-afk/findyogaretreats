@@ -10,7 +10,7 @@
     villa:  { name: 'private pool villa', price: 990, minGuests: 2 },
   };
   const DEPOSIT_RATE = 0.2;   // 20% paid today
-  const FREE_CANCEL_DAYS = 30; // full deposit back up to 30 days before
+  const FREE_CANCEL_DAYS = 14; // Flexible policy: full refund 14+ days before
   const MAX_GUESTS = 4;
 
   const state = { date: '2027-01-11', room: 'shared', guests: 1 };

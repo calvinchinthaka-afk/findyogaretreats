@@ -2,14 +2,37 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
-import { getViewer, isModerator } from "@/lib/auth";
-import { sendEmail, button, p } from "@/lib/email";
-import { env } from "@/lib/env";
-import { esc } from "@/lib/format";
-import { hostEmailFor } from "@/lib/bookings";
+import { getViewer, isModerator, moderatorEmails } from "@/lib/auth";
+import { notify } from "@/lib/emails";
+import { scanText } from "@/lib/scan.ts";
 import type { Host } from "@/lib/types";
 
 const body = z.string().trim().min(2, "Please write a message").max(5000);
+
+async function emailOf(userId: string | null) {
+  if (!userId) return "";
+  return (await admin().from("profiles").select("email").eq("id", userId).single()).data?.email ?? "";
+}
+
+/**
+ * Anti-bypass: until the guest has a confirmed booking with this host, messages that contain
+ * contact details or "book direct" wording are blocked, logged and count towards the risk score.
+ */
+async function post(threadId: string, senderId: string, text: string, host: Host, guestId: string): Promise<boolean> {
+  const db = admin();
+  const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("guest_id", guestId).eq("host_id", host.id).in("status", ["confirmed", "completed"]);
+  const flags = scanText(text);
+  const blocked = !count && flags.length > 0;
+  await db.from("messages").insert({ thread_id: threadId, sender_id: senderId, body: text, blocked_content: blocked, scan_result: flags.length ? flags : null });
+  if (blocked && senderId === host.user_id) {
+    await db.from("risk_signals").insert({ host_id: host.id, signal_type: "contact_details_in_message", weight: 10, detail: { flags } });
+    await db.from("hosts").update({ risk_score: Number(host.risk_score) + 10 }).eq("id", host.id);
+    const { count: repeats } = await db.from("risk_signals").select("id", { count: "exact", head: true }).eq("host_id", host.id).eq("signal_type", "contact_details_in_message");
+    if ((repeats ?? 0) >= 3) await notify.moderators(await moderatorEmails(), `Repeated contact details: ${host.name}`, `/moderate/hosts/${host.id}`, "A host has tried to share contact details before booking 3 or more times.");
+  }
+  if (!blocked) await db.from("threads").update({ last_message_at: new Date().toISOString() }).eq("id", threadId);
+  return blocked;
+}
 
 /** Guest asks a host a question from a retreat page. Starts (or continues) a thread. */
 export async function askHost(formData: FormData) {
@@ -19,20 +42,15 @@ export async function askHost(formData: FormData) {
   if (!v) redirect(`/signin?next=${encodeURIComponent(`/retreats/${slug}#ask`)}`);
   const text = body.safeParse(formData.get("message"));
   if (!text.success) redirect(`/retreats/${slug}?ask=empty#ask`);
-
   const db = admin();
   const { data: r } = await db.from("retreats").select("id, title, host:hosts(*)").eq("id", retreatId).single();
   if (!r) redirect("/search");
   const host = r.host as unknown as Host;
-  let { data: thread } = await db.from("threads").select("id").eq("guest_id", v.id).eq("retreat_id", r.id).is("booking_id", null).maybeSingle();
-  if (!thread) {
-    ({ data: thread } = await db.from("threads").insert({ retreat_id: r.id, host_id: host.id, guest_id: v.id, subject: r.title }).select("id").single());
-  }
-  await db.from("messages").insert({ thread_id: thread!.id, sender_id: v.id, body: text.data });
-  await db.from("threads").update({ last_message_at: new Date().toISOString() }).eq("id", thread!.id);
-  await sendEmail(await hostEmailFor(host), `New question about ${r.title}`,
-    p(`${esc(v.profile.full_name || v.email)} asked:`) + p(`“${esc(text.data)}”`) + button(`${env.siteUrl}/messages/${thread!.id}`, "Reply"));
-  redirect(`/messages/${thread!.id}?sent=1`);
+  let { data: thread } = await db.from("threads").select("id").eq("guest_id", v.id).eq("retreat_id", r.id).maybeSingle();
+  if (!thread) ({ data: thread } = await db.from("threads").insert({ retreat_id: r.id, host_id: host.id, guest_id: v.id, subject: r.title }).select("id").single());
+  const blocked = await post(thread!.id, v.id, text.data, host, v.id);
+  if (!blocked) await notify.newMessage(await emailOf(host.user_id), thread!.id, r.title);
+  redirect(`/messages/${thread!.id}?${blocked ? "blocked=1" : "sent=1"}`);
 }
 
 /** Reply in an existing thread (guest, host or moderator). */
@@ -43,15 +61,12 @@ export async function reply(formData: FormData) {
   const text = body.safeParse(formData.get("message"));
   if (!text.success) redirect(`/messages/${threadId}?error=empty`);
   const db = admin();
-  const { data: t } = await db.from("threads").select("*, host:hosts(*), guest:profiles(email, full_name)").eq("id", threadId).single();
-  if (!t) redirect("/account");
+  const { data: t } = await db.from("threads").select("*, host:hosts(*)").eq("id", threadId).single();
+  if (!t) redirect("/messages");
   const host = t.host as Host;
   const isGuest = t.guest_id === v.id, isHost = host.user_id === v.id;
-  if (!isGuest && !isHost && !isModerator(v)) redirect("/account");
-  await db.from("messages").insert({ thread_id: t.id, sender_id: v.id, body: text.data });
-  await db.from("threads").update({ last_message_at: new Date().toISOString() }).eq("id", t.id);
-  const to = isGuest ? await hostEmailFor(host) : (t.guest as { email: string }).email;
-  const from = esc(isHost ? host.name : v.profile.full_name || "A guest");
-  await sendEmail(to, `New message: ${t.subject}`, p(`${from} wrote:`) + p(`“${esc(text.data)}”`) + button(`${env.siteUrl}/messages/${t.id}`, "Reply"));
-  redirect(`/messages/${t.id}`);
+  if (!isGuest && !isHost && !isModerator(v)) redirect("/messages");
+  const blocked = await post(t.id, v.id, text.data, host, t.guest_id);
+  if (!blocked) await notify.newMessage(await emailOf(isGuest ? host.user_id : t.guest_id), t.id, t.subject);
+  redirect(`/messages/${t.id}${blocked ? "?blocked=1" : ""}`);
 }

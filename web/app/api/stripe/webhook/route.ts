@@ -3,6 +3,7 @@ import { stripe } from "@/lib/stripe";
 import { env } from "@/lib/env";
 import { admin } from "@/lib/supabase/server";
 import { onCheckoutCompleted, onCheckoutExpired } from "@/lib/bookings";
+import { syncStripeAccount } from "@/lib/verification";
 import { moderatorEmails } from "@/lib/auth";
 import { sendEmail, p, button } from "@/lib/email";
 
@@ -27,12 +28,9 @@ export async function POST(req: Request) {
       case "checkout.session.expired":
         await onCheckoutExpired(event.data.object);
         break;
-      case "account.updated": {
-        const a = event.data.object;
-        const ready = Boolean(a.details_submitted && a.payouts_enabled && a.capabilities?.transfers === "active");
-        await admin().from("hosts").update({ payouts_enabled: ready }).eq("stripe_account_id", a.id);
+      case "account.updated":
+        await syncStripeAccount(event.data.object);
         break;
-      }
       case "charge.dispute.created": {
         const dispute = event.data.object;
         const pi = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;

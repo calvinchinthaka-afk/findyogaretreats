@@ -29,8 +29,9 @@ export function addDays(d: string, n: number): string {
   return x.toISOString().slice(0, 10);
 }
 
-export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+/** Today's date in the UK (YYYY-MM-DD). */
+export function today(at: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
 
 export function daysBetween(from: string, to: string): number {
@@ -45,4 +46,4 @@ export function esc(s: string | null | undefined): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-export const POLICY_LABEL = { free: "Free cancellation", flexible: "Flexible", moderate: "Moderate" } as const;
+export const POLICY_LABEL = { flexible: "Flexible", moderate: "Moderate", strict: "Strict" } as const;

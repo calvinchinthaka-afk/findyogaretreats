@@ -1,0 +1,46 @@
+import { ModShell } from "@/components/ModShell";
+import { StatusBadge } from "@/components/StatusBadge";
+import { KIND_LABEL } from "@/components/Article";
+import { requireModerator } from "@/lib/auth";
+import { admin } from "@/lib/supabase/server";
+import { saveArticle } from "@/app/actions/moderate";
+
+export const metadata = { title: "Magazine | FindYogaRetreats", robots: { index: false } };
+type A = { id: string; slug: string; title: string; excerpt: string | null; body: string; cover_url: string | null; kind: string; author_name: string | null; host_id: string | null; status: string; featured: boolean; published_at: string | null };
+
+export default async function ModMagazine({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const v = await requireModerator();
+  const sp = await searchParams;
+  const db = admin();
+  const [{ data }, { data: hosts }] = await Promise.all([db.from("articles").select("*").order("created_at", { ascending: false }), db.from("hosts").select("id, name").order("name")]);
+  const list = (data ?? []) as A[];
+  const a = sp.edit ? list.find((x) => x.id === sp.edit) : undefined;
+  return (
+    <ModShell viewer={v} current="/moderate/magazine">
+      <div className="dash-top"><h1>Magazine</h1><a className="btn btn-primary btn-sm" href="/moderate/magazine?new=1">New article</a></div>
+      {sp.saved && <p className="notice">Saved.</p>}
+      {sp.error && <p className="notice error">Please add a title.</p>}
+      {(sp.new || a) && (
+        <form action={saveArticle} className="panel stack" style={{ marginBottom: 20 }}>
+          <input type="hidden" name="id" value={a?.id ?? ""} />
+          <div className="fld"><label>Title</label><input name="title" required defaultValue={a?.title} /></div>
+          <div className="form-grid">
+            <div className="fld"><label>Type</label><select name="kind" defaultValue={a?.kind ?? "story"}>{Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+            <div className="fld"><label>Author</label><input name="author_name" defaultValue={a?.author_name ?? ""} /></div>
+            <div className="fld"><label>Featured host (gets the magazine badge)</label><select name="host_id" defaultValue={a?.host_id ?? ""}><option value="">None</option>{(hosts ?? []).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>
+            <div className="fld"><label>Cover image link</label><input name="cover_url" defaultValue={a?.cover_url ?? ""} /></div>
+          </div>
+          <div className="fld"><label>Standfirst</label><input name="excerpt" defaultValue={a?.excerpt ?? ""} /></div>
+          <div className="fld"><label>Body</label><textarea name="body" style={{ minHeight: 320 }} defaultValue={a?.body ?? ""} /><span className="hint">Blank line between paragraphs. “## ” starts a heading, “&gt; ” a quote. Sponsored pieces are labelled automatically.</span></div>
+          <div className="row"><label className="check"><input type="checkbox" name="featured" defaultChecked={a?.featured} /> Lead story</label>
+            <select name="status" className="input" defaultValue={a?.status ?? "draft"}><option value="draft">Draft</option><option value="published">Published</option></select>
+            <button className="btn btn-dark" type="submit">Save</button>{a && <a className="btn btn-outline" href={`/magazine/${a.slug}`} target="_blank">Preview</a>}</div>
+        </form>
+      )}
+      <div className="panel"><div className="table-wrap"><table className="data-table">
+        <thead><tr><th>Title</th><th>Type</th><th>Status</th><th></th></tr></thead>
+        <tbody>{list.map((x) => <tr key={x.id}><td>{x.title}{x.featured && <span className="badge green"> lead</span>}</td><td>{KIND_LABEL[x.kind]}</td><td><StatusBadge status={x.status === "published" ? "live" : "draft"} /></td><td><a className="btn btn-outline btn-sm" href={`/moderate/magazine?edit=${x.id}`}>Edit</a></td></tr>)}</tbody>
+      </table></div></div>
+    </ModShell>
+  );
+}

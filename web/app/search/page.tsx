@@ -2,47 +2,55 @@ import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
 import { Icon } from "@/components/Icon";
-import { searchRetreats } from "@/lib/retreats";
+import { searchRetreats, TYPE_LABEL } from "@/lib/retreats";
+import { getViewer } from "@/lib/auth";
+import { admin } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Find a yoga retreat | FindYogaRetreats", description: "Search yoga retreats by place, month, style and price. Real prices and cancellation terms on every listing." };
+export const metadata: Metadata = { title: "Find a yoga retreat | FindYogaRetreats", description: "Search yoga retreats by destination, type, month and budget. Real prices and cancellation terms in pounds on every listing." };
 
 type SP = Promise<Record<string, string | undefined>>;
 
 export default async function Search({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const filters = { q: sp.q, level: sp.level, month: sp.month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, style: sp.style };
-  const list = await searchRetreats(filters);
+  const list = await searchRetreats({ q: sp.q, type: sp.type, month: sp.month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, level: sp.level });
+  const v = await getViewer();
+  const saved = new Set<string>();
+  if (v) ((await admin().from("wishlist_items").select("retreat_id").eq("user_id", v.id)).data ?? []).forEach((x) => saved.add(x.retreat_id));
   const months = Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i);
+    const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i + 1);
     return { v: d.toISOString().slice(0, 7), label: d.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) };
   });
   return (
     <Shell nav="search">
       <main className="wrap app-page">
         <h1>Find your retreat</h1>
-        <p className="muted" style={{ marginBottom: 24 }}>Every price includes everything listed. Every cancellation policy is shown in full before you pay.</p>
+        <p className="muted" style={{ marginBottom: 24 }}>Prices per person in pounds, including everything listed. Every cancellation policy shown in pounds before you pay.</p>
         <form className="search-form" method="get">
-          <div className="fld q"><label htmlFor="q">Where or what</label><input id="q" name="q" defaultValue={sp.q} placeholder="Bali, yin, silent…" /></div>
+          <div className="fld q"><label htmlFor="q">Destination</label><input id="q" name="q" defaultValue={sp.q} placeholder="Bali, Portugal, Greece…" /></div>
+          <div className="fld"><label htmlFor="type">Retreat type</label>
+            <select id="type" name="type" defaultValue={sp.type ?? ""}><option value="">Any type</option>{Object.entries(TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div className="fld"><label htmlFor="month">Month</label>
             <select id="month" name="month" defaultValue={sp.month ?? ""}><option value="">Any time</option>{months.map((m) => <option key={m.v} value={m.v}>{m.label}</option>)}</select></div>
-          <div className="fld"><label htmlFor="level">Level</label>
-            <select id="level" name="level" defaultValue={sp.level ?? ""}><option value="">Any level</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
-          <div className="fld"><label htmlFor="max">Max price (£)</label><input id="max" name="max" type="number" min={0} step={50} defaultValue={sp.max} /></div>
+          <div className="fld"><label htmlFor="max">Budget pp (£)</label>
+            <select id="max" name="max" defaultValue={sp.max ?? ""}><option value="">Any budget</option>{[500, 750, 1000, 1500, 2000, 3000].map((n) => <option key={n} value={n}>Up to £{n.toLocaleString("en-GB")}</option>)}</select></div>
           <div className="fld"><label htmlFor="sort">Sort</label>
-            <select id="sort" name="sort" defaultValue={sp.sort ?? ""}><option value="">Newest</option><option value="soonest">Soonest start</option><option value="price">Lowest price</option></select></div>
+            <select id="sort" name="sort" defaultValue={sp.sort ?? ""}><option value="">Recommended</option><option value="soonest">Soonest start</option><option value="price">Lowest price</option></select></div>
           <button className="btn btn-primary" type="submit"><Icon name="search" /> Search</button>
         </form>
         {list.length ? (
           <>
-            <p className="small muted" style={{ marginBottom: 16 }}>{list.length} retreat{list.length === 1 ? "" : "s"}</p>
-            <div className="cards">{list.map((r) => <RetreatCard key={r.id} r={r} />)}</div>
+            <form id="compareForm" action="/compare" method="get" className="row between" style={{ marginBottom: 16 }}>
+              <p className="small muted" style={{ margin: 0 }}>{list.length} retreat{list.length === 1 ? "" : "s"} · rankings are never paid for</p>
+              <button className="btn btn-outline btn-sm" type="submit"><Icon name="compare" /> Compare ticked (up to 3)</button>
+            </form>
+            <div className="cards">{list.map((r) => <RetreatCard key={r.id} r={r} saved={saved.has(r.id)} compare />)}</div>
           </>
         ) : (
           <div className="empty">
             <div className="ico-circle"><Icon name="search" /></div>
             <h3>No retreats match yet</h3>
-            <p>Try fewer filters, or tell us what you’re looking for and we’ll help you find it.</p>
-            <a className="btn btn-dark" href="/contact">Ask our team</a>
+            <p>Try fewer filters, or ask the community where to go.</p>
+            <a className="btn btn-dark" href="/community">Ask the community</a>
           </div>
         )}
       </main>

@@ -1,0 +1,22 @@
+import { getViewer } from "@/lib/auth";
+import { loadBoard, type BoardGuest } from "@/lib/board";
+
+/** Guest sheet as CSV (opens in Excel / Google Sheets). */
+export async function GET(req: Request) {
+  const v = await getViewer();
+  if (!v?.host) return new Response("Unauthorized", { status: 401 });
+  const b = await loadBoard(v.host.id, new URL(req.url).searchParams.get("date") ?? "");
+  if (!b) return new Response("Not found", { status: 404 });
+  const board = b;
+  const room = (id: string | null) => board.rooms.find((r) => r.id === id)?.name ?? "";
+  const cols: [string, (g: BoardGuest) => unknown][] = [
+    ["Name", (g) => g.name], ["Country", (g) => g.country], ["Guests", (g) => g.guests], ["Room choice", (g) => g.roomChoice], ["Room", (g) => room(g.roomId)],
+    ["Payment", (g) => g.payment], ["Paid £", (g) => (g.paid / 100).toFixed(2)], ["Total £", (g) => (g.total / 100).toFixed(2)],
+    ["Arrival", (g) => g.arrival], ["Departure", (g) => g.departure], ["Flight", (g) => g.flight], ["Pickup", (g) => (g.pickup === null ? "" : g.pickup ? "yes" : "no")],
+    ["Diet", (g) => g.dietary], ["Allergies", (g) => g.allergies], ["Health", (g) => g.health], ["Yoga level", (g) => g.yogaLevel],
+    ["Emergency contact", (g) => g.emergency], ["Mobile", (g) => g.phone], ["Notes", (g) => g.notes],
+  ];
+  const cell = (x: unknown) => { const s = String(x ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = [cols.map((c) => c[0]).join(","), ...b.guests.map((g) => cols.map((c) => cell(c[1](g))).join(","))].join("\n");
+  return new Response("﻿" + csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="guests-${b.start}.csv"`, "Cache-Control": "no-store" } });
+}

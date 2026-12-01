@@ -3,9 +3,10 @@ import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { requireModerator } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
-import { reviewHost } from "@/app/actions/moderate";
+import { checkVerification, recordVenueCall, updateHost } from "@/app/actions/moderate";
+import { CHECKS } from "@/lib/verification";
 import { env } from "@/lib/env";
-import type { Host } from "@/lib/types";
+import type { Host, Verification } from "@/lib/types";
 
 export const metadata = { title: "Host | FindYogaRetreats", robots: { index: false } };
 
@@ -14,39 +15,82 @@ export default async function HostReview({ params, searchParams }: { params: Pro
   const { id } = await params;
   const sp = await searchParams;
   const db = admin();
-  const { data: h } = await db.from("hosts").select("*, profile:profiles!hosts_user_id_fkey(email, full_name, created_at)").eq("id", id).maybeSingle();
+  const { data: h } = await db.from("hosts").select("*, profile:profiles!hosts_user_id_fkey(email, first_name, last_name)").eq("id", id).maybeSingle();
   if (!h) redirect("/moderate/hosts");
-  const host = h as Host & { profile: { email: string; full_name: string | null; created_at: string } };
-  const { data: retreats } = await db.from("retreats").select("id, title, status").eq("host_id", id);
+  const host = h as Host & { profile: { email: string; first_name: string | null; last_name: string | null } | null };
+  const [{ data: vers }, { data: retreats }, { count: cancels }] = await Promise.all([
+    db.from("verifications").select("*").eq("host_id", id).order("created_at", { ascending: false }),
+    db.from("retreats").select("id, title, status").eq("host_id", id),
+    db.from("bookings").select("id", { count: "exact", head: true }).eq("host_id", id).eq("cancelled_by", "host"),
+  ]);
+  const list = (vers ?? []) as Verification[];
+  // Signed links to private documents, valid for 10 minutes.
+  const links: Record<string, string> = {};
+  for (const x of list.filter((y) => y.evidence_path)) {
+    const { data } = await db.storage.from("host-documents").createSignedUrl(x.evidence_path!, 600);
+    if (data) links[x.id] = data.signedUrl;
+  }
+  const pct = (n: number | null) => (n == null ? "" : String(Math.round(Number(n) * 1000) / 10));
   return (
     <ModShell viewer={v} current="/moderate/hosts">
-      <div className="pane-head"><div><h1>{host.name}</h1><div className="status-line"><StatusBadge status={host.status} /><span>{host.payouts_enabled ? "Payouts ready" : "Payouts not set up"}</span></div></div></div>
-      {sp.saved && <p className="notice">Saved. The host has been emailed if their status changed.</p>}
-      {sp.error && <p className="notice error">Please write a note explaining the decision.</p>}
+      <div className="pane-head"><div><h1>{host.name}</h1><div className="status-line"><StatusBadge status={host.verification_status} /><span>{host.trust_status} host</span><span>{host.payouts_enabled ? "Payouts ready" : "Payouts not set up"}</span><a href={`/hosts/${host.slug}`} style={{ textDecoration: "underline" }}>Public page</a></div></div></div>
+      {sp.saved && <p className="notice">Saved.</p>}
+      {sp.error && <p className="notice error">Please add a note explaining the decision.</p>}
       <div className="dash-grid">
         <div className="panel stack">
           <dl className="kv">
-            <dt>Account</dt><dd>{host.profile.full_name} · <a href={`mailto:${host.profile.email}`}>{host.profile.email}</a></dd>
-            <dt>Where</dt><dd>{host.location} ({host.country})</dd>
-            <dt>Website</dt><dd>{host.website ? <a href={host.website.startsWith("http") ? host.website : `https://${host.website}`} target="_blank" rel="noopener noreferrer">{host.website}</a> : "—"}</dd>
-            <dt>Applied</dt><dd>{new Date(host.created_at).toLocaleDateString("en-GB")}</dd>
-            <dt>Stripe</dt><dd>{host.stripe_account_id ?? "—"}</dd>
+            <dt>Account</dt><dd>{host.profile ? <>{[host.profile.first_name, host.profile.last_name].filter(Boolean).join(" ")} · <a href={`mailto:${host.profile.email}`}>{host.profile.email}</a></> : "Sample host (no login)"}</dd>
+            <dt>Where</dt><dd>{host.location} · payouts in {host.country}</dd>
+            <dt>Website</dt><dd>{host.website ?? "—"}</dd>
+            <dt>Host cancellations</dt><dd>{cancels ?? 0}</dd>
+            <dt>Risk score</dt><dd>{Number(host.risk_score).toFixed(0)}</dd>
           </dl>
           {host.bio && <p style={{ whiteSpace: "pre-line" }}>{host.bio}</p>}
           <h3>Retreats</h3>
           <ul className="timeline">{(retreats ?? []).map((r) => <li key={r.id}><a href={`/moderate/retreats/${r.id}`}>{r.title}</a><StatusBadge status={r.status} /></li>)}</ul>
         </div>
-        <form action={reviewHost} className="panel mod-actions">
-          <h2>Decision</h2>
+        <form action={updateHost} className="panel mod-actions">
+          <h2>Settings</h2>
           <input type="hidden" name="id" value={host.id} />
-          <p className="small muted" style={{ margin: 0 }}>Check: real business, website or social profile, teaching credentials, reviews elsewhere, no complaints.</p>
-          <div className="fld"><label htmlFor="rate">Commission % (blank = default {Math.round(env.commissionRate * 100)}%)</label><input id="rate" name="commission_rate" type="number" min={0} max={50} step={0.5} defaultValue={host.commission_rate != null ? Number(host.commission_rate) * 100 : ""} /></div>
-          <div className="fld"><label htmlFor="note">Note (sent to the host if rejected or suspended)</label><textarea id="note" name="note" defaultValue={host.review_note ?? ""} /></div>
-          <button className="btn btn-primary" name="decision" value="approved">{host.status === "approved" ? "Save" : "Approve host"}</button>
-          {host.status !== "rejected" && host.status !== "approved" && <button className="btn btn-outline" name="decision" value="rejected">Reject</button>}
-          {host.status === "approved" && <button className="btn btn-outline" name="decision" value="suspended" style={{ color: "#a3431f" }}>Suspend (hides all their retreats)</button>}
-          {host.status !== "pending" && host.status !== "approved" && <button className="btn btn-outline" name="decision" value="pending">Move back to pending</button>}
+          <div className="fld"><label>Commission % (blank = {Math.round(env.rates.commission * 100)}%)</label><input name="commission" type="number" step={0.5} min={0} max={50} defaultValue={pct(host.commission_rate)} /></div>
+          <div className="fld"><label>Referral commission % (blank = {Math.round(env.referralCommissionRate * 100)}%)</label><input name="referral" type="number" step={0.5} min={0} max={50} defaultValue={pct(host.referral_commission_rate)} /></div>
+          <div className="fld"><label>Trust level</label><select name="trust_status" defaultValue={host.trust_status}><option value="new">New (shows “New” label)</option><option value="standard">Standard</option><option value="trusted">Trusted</option></select></div>
+          <label className="check"><input type="checkbox" name="founding" defaultChecked={host.founding_host} /> Founding host</label>
+          <div className="fld"><label>Note (needed to suspend; sent to the host)</label><textarea name="note" defaultValue={host.review_note ?? ""} /></div>
+          <button className="btn btn-dark" name="action" value="update">Save settings</button>
+          {host.verification_status === "suspended"
+            ? <button className="btn btn-outline" name="action" value="reinstate">Reinstate</button>
+            : <button className="btn btn-outline" name="action" value="suspend" style={{ color: "#a3431f" }}>Suspend (hides all listings)</button>}
         </form>
+      </div>
+      <div className="panel mt-2">
+        <h2>Verification checks</h2>
+        {CHECKS.map((c) => {
+          const items = list.filter((x) => x.type === c.type);
+          return (
+            <div key={c.type} className="ver-row">
+              <div><b>{c.title}</b><br /><small className="muted">{c.how}</small></div>
+              <div className="stack">
+                {items.length ? items.map((x) => (
+                  <div key={x.id} className="ver-item">
+                    <div className="status-line"><StatusBadge status={x.status === "passed" ? "verified" : x.status === "failed" ? "rejected" : "pending"} /><small>{new Date(x.created_at).toLocaleDateString("en-GB")}{x.expires_at ? ` · expires ${x.expires_at}` : ""}{x.note ? ` · ${x.note}` : ""}</small>{links[x.id] && <a href={links[x.id]} target="_blank" rel="noopener noreferrer">Open document</a>}</div>
+                    {(x.status === "pending" || x.status === "requested") && !c.byStripe && (
+                      <form action={checkVerification} className="row">
+                        <input type="hidden" name="id" value={x.id} />
+                        {c.type === "insurance" && <input className="input" type="date" name="expires_at" defaultValue={x.expires_at ?? ""} title="Expiry date" />}
+                        <input className="input" name="note" placeholder={c.type === "certificate" ? "Register checked, e.g. YA ID 12345" : "Note"} />
+                        <button className="btn btn-dark btn-sm" name="decision" value="pass">Pass</button><button className="btn btn-outline btn-sm" name="decision" value="fail">Fail</button>
+                      </form>
+                    )}
+                  </div>
+                )) : <small className="muted">Nothing yet.</small>}
+                {c.type === "venue_call" && !items.some((x) => x.status === "passed") && (
+                  <form action={recordVenueCall} className="row"><input type="hidden" name="host_id" value={host.id} /><input className="input" name="note" placeholder="Call notes" /><button className="btn btn-outline btn-sm">Record call as done</button></form>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </ModShell>
   );

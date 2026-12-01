@@ -1,120 +1,179 @@
 "use server";
 import { redirect } from "next/navigation";
 import { admin } from "@/lib/supabase/server";
-import { requireModerator } from "@/lib/auth";
-import { env } from "@/lib/env";
-import { sendEmail, button, p } from "@/lib/email";
-import { esc } from "@/lib/format";
-import { cancelBooking, hostEmailFor, loadBooking } from "@/lib/bookings";
-import type { Host, Retreat } from "@/lib/types";
+import { isAdmin, requireModerator } from "@/lib/auth";
+import { notify } from "@/lib/emails";
+import { p } from "@/lib/email";
+import { esc, slugify } from "@/lib/format";
+import { cancelBooking, loadBooking } from "@/lib/bookings";
+import { recomputeHostStatus } from "@/lib/verification";
+import type { Host, Retreat, RetreatVersion, Role } from "@/lib/types";
 
-async function log(entity: "retreat" | "host" | "booking", id: string, moderator: string, action: string, note?: string) {
+const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
+async function log(entity: string, id: string, moderator: string, action: string, note?: string) {
   await admin().from("moderation_log").insert({ entity, entity_id: id, moderator_id: moderator, action, note: note || null });
 }
+async function hostEmail(hostId: string) {
+  const { data } = await admin().from("hosts").select("user_id, profile:profiles!hosts_user_id_fkey(email)").eq("id", hostId).single();
+  return (data?.profile as unknown as { email: string } | null)?.email ?? "";
+}
 
-export async function reviewRetreat(formData: FormData) {
+/** Approve, ask for changes, or reject a listing version. Approval copies it live. */
+export async function reviewVersion(f: FormData) {
   const v = await requireModerator();
-  const id = String(formData.get("id"));
-  const decision = String(formData.get("decision")) as "approved" | "changes_requested" | "rejected";
-  const note = String(formData.get("note") || "").trim();
-  if (!["approved", "changes_requested", "rejected"].includes(decision)) redirect(`/moderate/retreats/${id}`);
-  if (decision !== "approved" && !note) redirect(`/moderate/retreats/${id}?error=note`);
+  const versionId = s(f, "version_id"), decision = s(f, "decision"), note = s(f, "note");
   const db = admin();
-  const { data: r } = await db.from("retreats").select("*, host:hosts(*)").eq("id", id).single();
-  if (!r) redirect("/moderate");
-  const retreat = r as Retreat & { host: Host };
-  await db.from("retreats").update({
-    status: decision, moderation_note: note || null,
-    ...(decision === "approved" && !retreat.published_at ? { published_at: new Date().toISOString() } : {}),
-  }).eq("id", id);
-  await log("retreat", id, v.id, decision, note);
-
-  const link = `${env.siteUrl}/host/retreats/${id}`;
-  const subject = decision === "approved" ? `Your retreat is live: ${retreat.title}` : decision === "changes_requested" ? `Changes needed: ${retreat.title}` : `Your retreat wasn’t approved: ${retreat.title}`;
-  const body = decision === "approved"
-    ? p(`Good news: “${esc(retreat.title)}” is approved and visible to guests.`) +
-      (retreat.host.payouts_enabled ? "" : p("<b>One more step:</b> set up payouts so guests can book.")) +
-      (note ? p(`Note from our team: ${esc(note)}`) : "") + button(`${env.siteUrl}/retreats/${retreat.slug}`, "See it live")
-    : p(decision === "changes_requested" ? `Thanks for submitting “${esc(retreat.title)}”. Before it goes live, please make these changes:` : `We can’t publish “${esc(retreat.title)}”.`) +
-      `<blockquote style="border-left:3px solid #c4673f;margin:12px 0;padding:4px 12px">${esc(note)}</blockquote>` + button(link, decision === "changes_requested" ? "Edit retreat" : "Open retreat");
-  await sendEmail(await hostEmailFor(retreat.host), subject, body);
+  const { data: ver } = await db.from("retreat_versions").select("*").eq("id", versionId).single<RetreatVersion>();
+  if (!ver) redirect("/moderate");
+  const { data: r } = await db.from("retreats").select("*, host:hosts(*)").eq("id", ver.retreat_id).single<Retreat & { host: Host }>();
+  const back = `/moderate/retreats/${ver.retreat_id}`;
+  if (decision !== "approve" && !note) redirect(`${back}?error=note`);
+  if (decision === "approve" && r!.host.verification_status !== "verified" && !r!.host.is_sample) redirect(`${back}?error=unverified`);
+  const now = new Date().toISOString();
+  if (decision === "approve") {
+    await db.from("retreat_versions").update({ status: "superseded" }).eq("retreat_id", r!.id).eq("status", "approved");
+    await db.from("retreat_versions").update({ status: "approved", note: note || null, reviewed_by: v.id, reviewed_at: now }).eq("id", versionId);
+    await db.from("retreats").update({ ...ver.content, status: "live", published_version_id: versionId, review_note: null, published_at: r!.published_at ?? now, updated_at: now }).eq("id", r!.id);
+    await notify.host(await hostEmail(r!.host_id), `Approved: ${ver.content.title}`, p(`Your listing “${esc(ver.content.title)}” is approved and live.`) + (note ? p(`Note from our team: ${esc(note)}`) : ""), `/retreats/${r!.slug}`, "See it live");
+  } else {
+    await db.from("retreat_versions").update({ status: "changes_needed", note, reviewed_by: v.id, reviewed_at: now }).eq("id", versionId);
+    if (r!.status !== "live") await db.from("retreats").update({ status: decision === "reject" ? "archived" : "changes_needed", review_note: note }).eq("id", r!.id);
+    else await db.from("retreats").update({ review_note: note }).eq("id", r!.id);
+    await notify.host(await hostEmail(r!.host_id), `Changes needed: ${ver.content.title}`,
+      p(r!.status === "live" ? "Your changes weren’t published yet. The current version stays live." : "Before your listing goes live, please make these changes:") + `<blockquote>${esc(note)}</blockquote>`, `/host/retreats/${r!.id}`, "Edit listing");
+  }
+  await log("retreat", r!.id, v.id, decision, note);
   redirect(`/moderate?done=${decision}`);
 }
 
-export async function reviewHost(formData: FormData) {
+/** Pass or fail one verification check. */
+export async function checkVerification(f: FormData) {
   const v = await requireModerator();
-  const id = String(formData.get("id"));
-  const decision = String(formData.get("decision")) as Host["status"];
-  const note = String(formData.get("note") || "").trim();
-  const rate = String(formData.get("commission_rate") || "").trim();
-  if (!["approved", "rejected", "suspended", "pending"].includes(decision)) redirect(`/moderate/hosts/${id}`);
-  if ((decision === "rejected" || decision === "suspended") && !note) redirect(`/moderate/hosts/${id}?error=note`);
+  const id = s(f, "id"), decision = s(f, "decision"), note = s(f, "note", 500), expires = s(f, "expires_at", 10) || null;
   const db = admin();
-  const { data: host } = await db.from("hosts").select("*").eq("id", id).single<Host>();
-  if (!host) redirect("/moderate/hosts");
-  const commission = rate === "" ? null : Math.min(0.5, Math.max(0, Number(rate) / 100));
-  await db.from("hosts").update({ status: decision, review_note: note || null, reviewed_by: v.id, reviewed_at: new Date().toISOString(), commission_rate: commission }).eq("id", id);
-  await log("host", id, v.id, decision, [note, rate !== "" ? `commission ${rate}%` : ""].filter(Boolean).join(" · "));
-  if (decision !== host.status) {
-    const to = await hostEmailFor(host);
-    if (decision === "approved") await sendEmail(to, "You’re a verified host", p(`Welcome, ${esc(host.name)}. Your host account is approved. Retreats you submit can now go live after review.`) + button(`${env.siteUrl}/host`, "Open your dashboard"));
-    else if (decision === "rejected" || decision === "suspended") await sendEmail(to, `Your host account was ${decision}`, p(esc(note)) + p("Reply to this email if you have questions."));
+  const { data: ver } = await db.from("verifications").select("host_id, type").eq("id", id).single();
+  if (!ver) redirect("/moderate/hosts");
+  if (decision === "fail" && !note) redirect(`/moderate/hosts/${ver.host_id}?error=note`);
+  await db.from("verifications").update({ status: decision === "pass" ? "passed" : "failed", note: note || null, checked_by: v.id, checked_at: new Date().toISOString(), ...(expires ? { expires_at: expires } : {}) }).eq("id", id);
+  const status = await recomputeHostStatus(ver.host_id);
+  await log("host", ver.host_id, v.id, `${ver.type}_${decision}`, note);
+  if (decision === "fail") await notify.host(await hostEmail(ver.host_id), "Please check your verification", p(`We couldn’t pass your ${ver.type.replace("_", " ")} check: ${esc(note)}`), "/host/verification", "Open verification");
+  if (status === "verified") await notify.host(await hostEmail(ver.host_id), "You’re verified", p("All checks passed. Your listings can now be approved and go live."), "/host", "Open your dashboard");
+  redirect(`/moderate/hosts/${ver.host_id}?saved=1`);
+}
+
+/** Record a venue call that happened (creates the check if the host hasn't requested one). */
+export async function recordVenueCall(f: FormData) {
+  const v = await requireModerator();
+  const hostId = s(f, "host_id");
+  await admin().from("verifications").insert({ host_id: hostId, type: "venue_call", status: "passed", note: s(f, "note", 500) || "Video call done", checked_by: v.id, checked_at: new Date().toISOString() });
+  await recomputeHostStatus(hostId);
+  await log("host", hostId, v.id, "venue_call_pass");
+  redirect(`/moderate/hosts/${hostId}?saved=1`);
+}
+
+/** Commission, trust level, founding flag; suspend or reinstate. */
+export async function updateHost(f: FormData) {
+  const v = await requireModerator();
+  const id = s(f, "id"), action = s(f, "action"), note = s(f, "note", 1000);
+  const db = admin();
+  const pct = (k: string) => { const x = s(f, k); return x === "" ? null : Math.min(0.5, Math.max(0, Number(x) / 100)); };
+  if (action === "suspend") {
+    if (!note) redirect(`/moderate/hosts/${id}?error=note`);
+    await db.from("hosts").update({ verification_status: "suspended", review_note: note }).eq("id", id);
+    await notify.host(await hostEmail(id), "Your listings are paused", p(esc(note)) + p("Reply to this email if you have questions."), "/host", "Open dashboard");
+  } else if (action === "reinstate") {
+    await db.from("hosts").update({ verification_status: "pending", review_note: null }).eq("id", id);
+    await recomputeHostStatus(id);
+  } else {
+    const trust = s(f, "trust_status");
+    await db.from("hosts").update({
+      commission_rate: pct("commission"), referral_commission_rate: pct("referral"), founding_host: f.get("founding") === "on",
+      ...(["new", "standard", "trusted"].includes(trust) ? { trust_status: trust } : {}),
+    }).eq("id", id);
   }
+  await log("host", id, v.id, action || "update", note);
   redirect(`/moderate/hosts/${id}?saved=1`);
 }
 
-export async function holdBooking(formData: FormData) {
+export async function holdBooking(f: FormData) {
   const v = await requireModerator();
-  const id = String(formData.get("id"));
-  const hold = formData.get("hold") === "1";
-  const reason = String(formData.get("reason") || "").trim();
-  if (hold && !reason) redirect(`/moderate/bookings?error=reason`);
+  const id = s(f, "id"), hold = f.get("hold") === "1", reason = s(f, "reason", 500);
+  if (hold && !reason) redirect("/moderate/bookings?error=reason");
   await admin().from("bookings").update({ on_hold: hold, hold_reason: hold ? reason : null }).eq("id", id);
   await log("booking", id, v.id, hold ? "hold" : "release_hold", reason);
   redirect(`/moderate/bookings?done=${hold ? "held" : "released"}`);
 }
 
-export async function moderatorCancel(formData: FormData) {
+export async function moderatorCancel(f: FormData) {
   const v = await requireModerator();
-  const id = String(formData.get("id"));
-  const reason = String(formData.get("reason") || "").trim();
-  if (!reason) redirect(`/moderate/bookings?error=reason`);
+  const id = s(f, "id"), reason = s(f, "reason", 500);
+  if (!reason) redirect("/moderate/bookings?error=reason");
   const b = await loadBooking({ id });
   if (!b) redirect("/moderate/bookings");
-  try {
-    await cancelBooking(b, "moderator", reason);
-  } catch (e) {
-    redirect(`/moderate/bookings?error=${encodeURIComponent((e as Error).message)}`);
-  }
+  try { await cancelBooking(b, "moderator", reason); } catch (e) { redirect(`/moderate/bookings?error=${encodeURIComponent((e as Error).message)}`); }
   await log("booking", id, v.id, "cancel_full_refund", reason);
-  redirect(`/moderate/bookings?done=cancelled`);
+  redirect("/moderate/bookings?done=cancelled");
 }
 
-export async function markContact(formData: FormData) {
+export async function moderateCommunity(f: FormData) {
+  const v = await requireModerator();
+  const table = s(f, "kind") === "answer" ? "community_answers" : "community_posts";
+  const status = s(f, "status");
+  if (!["live", "removed"].includes(status)) redirect("/moderate/community");
+  await admin().from(table).update({ status }).eq("id", s(f, "id"));
+  await log(table, s(f, "id"), v.id, status);
+  redirect("/moderate/community?done=1");
+}
+
+export async function saveArticle(f: FormData) {
+  const v = await requireModerator();
+  const id = s(f, "id");
+  const title = s(f, "title", 200);
+  if (title.length < 5) redirect(`/moderate/magazine${id ? `?edit=${id}` : "?new=1"}&error=1`);
+  const publish = f.get("status") === "published";
+  const row = {
+    title, excerpt: s(f, "excerpt", 400) || null, body: s(f, "body", 50000), cover_url: s(f, "cover_url", 500) || null, kind: s(f, "kind") || "story",
+    author_name: s(f, "author_name", 120) || null, host_id: s(f, "host_id") || null, featured: f.get("featured") === "on", status: publish ? "published" : "draft",
+  };
+  const db = admin();
+  if (id) {
+    const { data: old } = await db.from("articles").select("published_at").eq("id", id).single();
+    await db.from("articles").update({ ...row, published_at: publish ? old?.published_at ?? new Date().toISOString() : old?.published_at ?? null }).eq("id", id);
+  } else {
+    await db.from("articles").insert({ ...row, slug: `${slugify(title)}-${Date.now().toString(36).slice(-4)}`, published_at: publish ? new Date().toISOString() : null });
+  }
+  await log("article", id || "00000000-0000-0000-0000-000000000000", v.id, publish ? "publish" : "save", title);
+  redirect("/moderate/magazine?saved=1");
+}
+
+export async function reviewMerch(f: FormData) {
+  const v = await requireModerator();
+  const status = s(f, "decision") === "live" ? "live" : "draft";
+  await admin().from("merch_designs").update({ status, ...(status === "draft" ? { host_approved: false } : {}) }).eq("id", s(f, "id"));
+  await log("merch", s(f, "id"), v.id, status);
+  redirect("/moderate/merch?done=1");
+}
+
+export async function markContact(f: FormData) {
   await requireModerator();
-  await admin().from("contact_messages").update({ status: formData.get("status") === "new" ? "new" : "handled" }).eq("id", String(formData.get("id")));
+  await admin().from("contact_messages").update({ status: f.get("status") === "new" ? "new" : "handled" }).eq("id", s(f, "id"));
   redirect("/moderate/contact");
 }
 
-export async function setRole(formData: FormData) {
+export async function setRole(f: FormData) {
   const v = await requireModerator();
-  if (v.profile.role !== "admin") redirect("/moderate/team?error=admin");
-  const email = String(formData.get("email") || "").trim().toLowerCase();
-  const role = String(formData.get("role"));
-  if (!["moderator", "admin", "guest", "host"].includes(role)) redirect("/moderate/team");
+  if (!isAdmin(v)) redirect("/moderate/team?error=admin");
+  const email = s(f, "email", 200).toLowerCase(), role = s(f, "role");
   const db = admin();
-  const { data: target } = await db.from("profiles").select("id, role").ilike("email", email).maybeSingle();
+  const { data: target } = await db.from("profiles").select("id, roles").ilike("email", email).maybeSingle();
   if (!target) redirect("/moderate/team?error=nouser");
   if (target.id === v.id) redirect("/moderate/team?error=self");
-  // Taking moderator rights away returns someone to host (if they have a host profile) or guest.
-  let newRole = role;
-  if (role === "guest") {
-    const { data: h } = await db.from("hosts").select("id").eq("user_id", target.id).maybeSingle();
-    newRole = h ? "host" : "guest";
-  }
-  await db.from("profiles").update({ role: newRole }).eq("id", target.id);
-  if (newRole === "moderator" || newRole === "admin") {
-    await sendEmail(email, "You’re now a FindYogaRetreats moderator", p("You’ll get an email whenever a host or retreat needs checking.") + button(`${env.siteUrl}/moderate`, "Open the review queue"));
-  }
+  const roles = new Set<Role>(target.roles as Role[]);
+  roles.delete("moderator"); roles.delete("admin");
+  if (role === "moderator" || role === "admin") roles.add(role);
+  await db.from("profiles").update({ roles: [...roles] }).eq("id", target.id);
+  if (role === "moderator" || role === "admin") await notify.host(email, "You’re now a FindYogaRetreats moderator", p("You’ll get emails when hosts, listings or community posts need checking."), "/moderate", "Open the review queue");
+  await log("profile", target.id, v.id, `role_${role}`);
   redirect("/moderate/team?saved=1");
 }

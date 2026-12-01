@@ -1,136 +1,131 @@
-# FindYogaRetreats live site: setup guide
+# FindYogaRetreats web app: setup guide
 
-`web/` is the real marketplace: accounts, hosts, retreat listings, moderation, bookings and payments. It runs on **Vercel** and uses three services:
+`web/` is the real marketplace (Next.js on **Vercel**, **Supabase** for the database and sign-in, **Stripe Connect** for payments, **Resend** for email). This guide gets you from nothing to a working preview with demo logins, then to launch.
 
-| Service | What it does | Cost to start |
-|---|---|---|
-| **Supabase** | Database, sign-in (email + Google), retreat photo storage | Free tier |
-| **Stripe Connect** | Guest payments, money held until the retreat starts, payouts to hosts, refunds | No monthly fee; per-payment fees |
-| **Resend** | Emails: booking confirmations, moderator alerts, contact form | Free up to 3,000 emails a month |
-| **Vercel** | Runs the site and the daily payout job | Hobby is free, but commercial sites need **Pro** |
+## What's built (Phase 0–1, plus a first version of later features)
 
-Do the steps in order. Use **test mode** everywhere until you've tried a full booking yourself.
+| Area | What works |
+|---|---|
+| Guests | Sign-up (name, country, language), Google sign-in, search by destination/type/month/budget, compare up to 3, wishlist, retreat pages with the refund table in pounds, checkout, 72-hour cooling-off, pay balance, cancel with automatic refund, pre-arrival form, mobile schedule, messages, profile with privacy choices |
+| Money | Deposit at booking, balance 30 days before (or on arrival), full payment inside 30 days, 12% commission + 2% international card top-up, referral and founding-host rates, payouts released at the start with a 15% hold-back until 48h after the end, 85-day maximum hold, reversals after refunds |
+| Hosts | Sign-up, five-step verification (Stripe ID and bank, certificate, insurance, venue call), venues and rooms, listings with moderation versions (the last approved version stays live), dates and prices, room choices, guest board per date (payments, drag-and-drop rooms, food, arrivals, private notes, finance, print, CSV), schedule builder (A4 folded in half or three, A5 booklet, mobile), payouts, merch designer, referral link, Instagram-style profile, teacher page with story |
+| Moderators | Review queue, listing changes compared with the live version and automatic contact-detail flags, verification checks with private documents, host trust/commission/suspension, bookings and escrow with holds and refunds, community moderation, magazine editor, merch approval, contact inbox, team roles |
+| Community and magazine | Q&A board with topics, votes, accepted answers, verified-guest and host badges, retreat questions on listings, SEO pages; magazine with articles and featured hosts |
+| Safety | Contact details blocked in messages before booking (logged to the host's risk score), scanning of listings, schedules and merch, no personal data in emails, hosts lose access to guest details 30 days after the retreat |
+
+Not built yet (need outside services or later phases): WhatsApp and push notifications, reels/video, Emily voice assistant, AI writing assistant and translation, local-currency display, print partners (booklet and merch orders are recorded but not sent), complaints and Safe Exit, travel alerts, courses, retreat cards, mystery tests.
 
 ---
 
-## 1. Supabase (database and sign-in)
+## 1. Supabase
 
-1. Create a project at supabase.com. Pick the **London (eu-west-2)** region.
-2. **SQL Editor** → New query → paste all of `supabase/migrations/0001_init.sql` → **Run**.
-3. **Project Settings → API**: copy the *Project URL*, the *anon public* key and the *service_role* key. These go in Vercel in step 5. **Keep the service_role key secret.**
-4. **Authentication → URL Configuration**
-   - Site URL: `https://findyogaretreats.com`
-   - Redirect URLs: add `https://findyogaretreats.com/auth/callback` and `http://localhost:3000/auth/callback`
-5. **Authentication → Sign In / Providers → Google** (optional but recommended): follow Supabase's guide to create a Google OAuth client, then paste its ID and secret.
-6. **Authentication → Emails → SMTP Settings**: turn on custom SMTP using Resend's details (step 3). Without this, Supabase only sends a few sign-up emails an hour.
+1. Create a project at supabase.com (region **London**).
+2. **SQL Editor**: run these files in order:
+   1. `supabase/migrations/0001_core.sql`
+   2. `supabase/migrations/0002_later_phases.sql`
+   3. `supabase/migrations/0003_magazine_community_merch.sql`
+   4. `supabase/seed.sql` (the 18 sample retreats from the preview)
+   5. `supabase/migrations/0009_scheduled_jobs.sql`: first replace `REPLACE-WITH-YOUR-CRON_SECRET` with your `CRON_SECRET`.
+3. **Project Settings → API**: copy the URL, the anon key and the service_role key (the last one is secret).
+4. **Authentication → URL Configuration**:
+   - Site URL: your site address.
+   - Redirect URLs: add `https://YOUR-SITE/auth/callback` and `http://localhost:3000/auth/callback`.
+5. **Authentication → Providers → Google** (optional).
+6. **Authentication → SMTP**: use Resend (step 3), otherwise Supabase only sends a few emails an hour.
 
-## 2. Stripe Connect (payments and escrow)
+## 2. Vercel
 
-1. Create a Stripe account for the business (UK). Stay in **Test mode** for now.
-2. **Connect → Get started**: choose *Marketplace*, with **Express** accounts for hosts. Fill in the platform profile.
-3. **Developers → API keys**: copy the *Secret key* (`sk_test_…`).
-4. **Developers → Webhooks → Add endpoint**
-   - URL: `https://findyogaretreats.com/api/stripe/webhook`
-   - Events: `checkout.session.completed`, `checkout.session.expired`, `charge.dispute.created`, and **`account.updated` from Connected accounts**
-   - Copy the *Signing secret* (`whsec_…`).
-5. **Settings → Branding**: add the logo and colours so Checkout looks like the site.
+1. vercel.com → sign in with GitHub → **Add New → Project** → `findyogaretreats` → **Root Directory: `web`**.
+2. Add the variables from `.env.example`. For a **demo preview**:
+   - Set `DEMO_LOGINS=true` and a `DEMO_PASSWORD`.
+   - Leave the Stripe keys empty, so payments are simulated.
+3. Deploy. Try the `….vercel.app` address first.
 
-### How the money moves
+## 3. Demo logins and data (preview only)
 
-1. The guest pays FindYogaRetreats through Stripe Checkout: a deposit, or the full price if the retreat is close. For "request to book" retreats the card is only **held** until the host accepts (6 days at most).
-2. The money stays in the FindYogaRetreats Stripe balance. Hosts can't access it.
-3. The balance is paid the same way before its due date. Guests get reminder emails with a "Pay balance" link.
-4. Every morning the job at `/api/cron/daily` pays each host their share, minus commission. It does this `ESCROW_RELEASE_DELAY_DAYS` (default 1) after the retreat starts.
-5. Moderators can **put a booking on hold** to stop that payout. A card dispute puts it on hold automatically.
-6. Cancellations refund the guest by the policy they agreed to at checkout. If a host or moderator cancels, the guest gets a full refund.
-
-Commission is `PLATFORM_COMMISSION_RATE` (default 12%). Moderators can give individual hosts a different rate on the host's page, for example for founding hosts.
-
-> **Ask an adviser before launch.** Holding customer money until a service is delivered can count as a regulated payment service in the UK. With Stripe Connect, Stripe holds the funds as the regulated provider, which is the standard set-up for marketplaces. Still, ask an accountant or solicitor to check your terms and confirm Stripe's rules for your case. Two things to cover:
->
-> - **Holding times:** how long funds can be held for bookings made many months ahead.
-> - **Host countries:** Stripe supports payouts to hosts in many, but not all, countries. Check Stripe's list for places like Indonesia.
-
-## 3. Resend (email)
-
-1. Create an account at resend.com → **Domains → Add** `findyogaretreats.com`.
-2. Add the DNS records Resend shows at one.com (DNS settings), then click **Verify**. These records don't affect the website or your existing email.
-3. **API Keys → Create**: copy the key (`re_…`).
-4. **Supabase SMTP settings** (step 1.6):
-   - Host: `smtp.resend.com`
-   - Port: `465`
-   - User: `resend`
-   - Password: your Resend API key
-   - Sender: `hello@findyogaretreats.com`
-
-## 4. Try it on your computer (optional)
+On your computer, in `web/`:
 
 ```bash
-cd web
-cp .env.example .env.local   # then fill in the values
+cp .env.example .env.local   # fill in the Supabase values and DEMO_PASSWORD
 npm install
-npm run dev
+npm run demo
 ```
 
-Open http://localhost:3000. To receive Stripe webhooks locally, install the Stripe CLI and run `stripe listen --forward-to localhost:3000/api/stripe/webhook`. The booking page also confirms payments itself when the guest returns from Stripe.
+This creates the accounts below. They all use `DEMO_PASSWORD`. It also adds bookings, payments, payouts, reviews, a schedule, messages (including one blocked message), community posts, five magazine articles and merch. With `DEMO_LOGINS=true`, `/signin` shows one-click **Guest / Host / Moderator / Admin** buttons.
 
-## 5. Vercel (hosting)
+| Role | Email |
+|---|---|
+| Admin | admin@demo.findyogaretreats.com |
+| Moderator | moderator@demo.findyogaretreats.com |
+| Hosts | host1@ (Sari, Bali, trusted, founding 8%), host2@ (Inês, Algarve), host3@ (Eleni, Corfu, new) |
+| Guests | guest1@ … guest9@ (all @demo.findyogaretreats.com) |
 
-1. Sign in to vercel.com with GitHub → **Add New → Project** → import `findyogaretreats`.
-2. Set **Root Directory** to `web`.
-3. Add every variable from `.env.example` under **Environment Variables**. Set `NEXT_PUBLIC_SITE_URL=https://findyogaretreats.com`, and set `CRON_SECRET` to a long random string.
-4. **Deploy.** Check the `….vercel.app` address works before moving the domain.
+The demo hosts' bookings appear on each guest board. Open **Host → Bookings & guests → the upcoming date**.
 
-## 6. Make yourself an admin
+## 4. Stripe Connect (real payments)
 
-1. Create an account on the live site with your email.
-2. In Supabase **SQL Editor**, run:
+1. **Create the account:** create a Stripe account in **test mode**, then under **Connect** choose **Marketplace** with **Express** accounts.
+2. **Add the webhook:** in **Developers → Webhooks**, add `https://YOUR-SITE/api/stripe/webhook` with these events:
+   - `checkout.session.completed`
+   - `checkout.session.expired`
+   - `charge.dispute.created`
+   - `account.updated`, with "Connected accounts" ticked
+3. **Add the keys to Vercel:** add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and turn `DEMO_LOGINS` off for the real site.
+4. **Test it:**
+   - Host: **Payouts → Set up payouts**.
+   - Moderator: approve the host's checks and the listing.
+   - Guest: book with card `4242 4242 4242 4242`. To test an international card, use `4000 0082 6000 0000` (a UK card) against `4000 0000 0000 0077`.
+
+## 5. Resend (email)
+
+1. Add the domain `findyogaretreats.com` and put the DNS records it shows at one.com.
+2. Create an API key and set it as `RESEND_API_KEY`.
+
+## 6. Make yourself admin
+
+Sign up, then in the Supabase SQL Editor run:
 
 ```sql
-update public.profiles set role = 'admin' where email = 'YOUR-EMAIL';
+update public.profiles set roles = array['guest','admin'] where email = 'YOUR-EMAIL';
 ```
 
-3. Open `/moderate`. From **Moderators** you can add other people by email. Everyone with the moderator or admin role is emailed about new hosts and retreats to review. You can also list extra inboxes in `MODERATOR_EMAILS`.
+## 7. Move the domain to Vercel
 
-## 7. Test a full booking (still in test mode)
+1. In Vercel → **Domains**, add `findyogaretreats.com` and `www`.
+2. At one.com, replace the four GitHub `A` records and the `www` CNAME with the values Vercel shows. Leave the MX (email) records alone.
+3. In GitHub → Pages, remove the custom domain.
 
-1. **Become a host:** in a second browser, sign up with another email and go to **List your retreat → Create host account**.
-2. **Set up payouts:** Host dashboard → **Payouts → Set up payouts with Stripe**. Use Stripe's test data: phone `000 000 0000`, code `000000`, and the test bank details shown on the page.
-3. **Add a retreat:** **Retreats → New retreat**. Add photos, a room, a date, then **Submit for review**. You should get the moderator email.
-4. **Approve:** as admin, open `/moderate` → approve the host, then the retreat. The host is emailed.
-5. **Book it:** as a guest, use card `4242 4242 4242 4242`, any future expiry date and any CVC. You should see confirmation emails for both guest and host.
-6. **Test cancelling and refunds:** try **Cancel booking**, or a moderator **hold** and **cancel**.
-7. **Test the payout:** create a date that started yesterday. Then open `https://findyogaretreats.com/api/cron/daily`, sending the header `Authorization: Bearer YOUR-CRON-SECRET`. Check **Payouts** for the host.
+## 8. Before launch
 
-## 8. Move findyogaretreats.com from GitHub Pages to Vercel
+- [ ] Get a lawyer to sign off: intermediary (not package organiser) status, terms, cooling-off, holding funds, GDPR.
+- [ ] Move Stripe to live mode, set `DEMO_LOGINS=false`, and delete the demo and sample data:
+  ```sql
+  delete from public.hosts where is_sample;
+  ```
+  Then delete the demo users in Authentication → Users.
+- [ ] Set `NEXT_PUBLIC_PREVIEW_MODE=false`.
+- [ ] Turn on Supabase backups and upgrade Vercel to Pro (commercial use).
 
-1. **Add the domain:** in Vercel → Project → **Settings → Domains**, add `findyogaretreats.com` and `www.findyogaretreats.com`.
-2. **Change the DNS at one.com:**
-   - Delete the four GitHub `A` records (185.199.108–111.153).
-   - Add the `A` record Vercel shows on the Domains page.
-   - Change the `www` CNAME to the value Vercel shows.
-   - Leave the MX (email) records alone.
-3. **Remove the old domain:** in GitHub → repo **Settings → Pages**, remove the custom domain (or turn Pages off).
+## Checks
 
-## 9. Go live
+```bash
+npm test        # money rules, scanner, database privacy and overbooking, demo data
+npm run build
+```
 
-- [ ] Stripe: activate the account, switch to **live** keys and a live webhook, and update the Vercel variables.
-- [ ] Set `NEXT_PUBLIC_PREVIEW_MODE=false` once the sample content is gone. The content pages still show example retreats and reviews.
-- [ ] Get a solicitor to write the real terms, privacy policy and booking terms (`/legal` is placeholder text).
-- [ ] Turn on Supabase **Point-in-time recovery**, or at least daily backups (paid plan).
-- [ ] Upgrade Vercel to Pro (commercial use).
+- **`npm test`** checks the money rules (refunds, cooling-off, fees, balance dates, payout dates) and the contact-detail scanner. It also runs the real SQL in an in-memory Postgres to check overbooking and that hosts lose access after 30 days. Finally, it runs the demo script twice to confirm it can safely be re-run.
+- **`npm run build`** checks the production build.
 
 ## Where things are
 
 | Path | What |
 |---|---|
-| `app/retreats/[slug]` | Retreat page and booking box |
-| `app/book/[slug]`, `app/booking/[ref]` | Checkout, booking status, pay balance, cancel |
-| `app/account`, `app/messages` | Guest trips, settings, messages with hosts |
-| `app/host/*` | Host dashboard, retreat editor, bookings, payouts |
-| `app/moderate/*` | Review queue, hosts, retreats, bookings and escrow, contact inbox, moderators |
-| `lib/bookings.ts` | All money logic: checkout, capture, refunds, payouts |
-| `lib/policy.ts` | Refund rules (match `/cancellation-policies`) |
-| `app/api/stripe/webhook` | Stripe events |
-| `app/api/cron/daily` | Daily payouts, balance reminders, request expiry |
-| `content/*.json` | About, help, legal and other content pages, exported from `../src` with `python3 ../build.py --web` |
+| `lib/money.ts`, `lib/policy.ts`, `lib/pricing.ts` | Fees, payouts, refunds, cooling-off, balance dates (pure, tested) |
+| `lib/bookings.ts` | Checkout, webhook handling, refunds, payout release, scheduled emails |
+| `lib/emails.ts` | Every email (no guest personal data) |
+| `lib/scan.ts` | Contact-detail and "book direct" scanner |
+| `lib/board.ts`, `components/GuestBoard.tsx` | Host guest board |
+| `lib/schedule.ts`, `components/Schedule*.tsx` | Schedule builder |
+| `app/api/cron/run` | Hourly job (Supabase pg_cron calls it) |
+| `scripts/demo.mjs`, `scripts/make_seed.py` | Demo data, sample retreats |
+| `content/*.json` | Content pages exported from `../src` by `python3 ../build.py --web` |

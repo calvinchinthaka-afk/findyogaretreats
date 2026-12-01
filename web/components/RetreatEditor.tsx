@@ -1,62 +1,72 @@
-import { RoomsEditor, DatesEditor, PhotosEditor } from "./EditorParts";
-import { saveRetreat, archiveRetreat } from "@/app/actions/host";
-import type { RetreatWithParts } from "@/lib/retreats";
+import { PhotosEditor, DatesEditor, RoomOptionsEditor } from "./EditorParts";
+import { saveListing, saveDates, saveRoomOptions, archiveRetreat } from "@/app/actions/host";
+import { TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
+import type { RetreatContent, Venue } from "@/lib/types";
+import { env } from "@/lib/env";
 
-export function RetreatEditor({ r, userId }: { r?: RetreatWithParts; userId: string }) {
-  const v = <K extends keyof RetreatWithParts>(k: K, d: string | number = "") => (r?.[k] as string | number | undefined) ?? d;
+/** Three separate saves: the listing (moderated), dates & prices and room choices (live at once). */
+export function RetreatEditor({ r, content, userId, venues, booked }: {
+  r?: RetreatWithParts; content?: RetreatContent; userId: string; venues: Venue[]; booked?: Record<string, number>;
+}) {
+  const c = content ?? r;
+  const minDep = Math.round((env.rates.commission + 0.03) * 100);
   return (
     <>
-    <form action={saveRetreat} className="stack">
-      <input type="hidden" name="id" value={r?.id ?? ""} />
-      <div className="panel stack">
-        <h2>The basics</h2>
-        <div className="fld"><label htmlFor="title">Title</label><input id="title" name="title" required minLength={5} maxLength={120} defaultValue={v("title")} placeholder="7-Day Jungle Reset: Yoga, Breathwork & Balinese Healing" /></div>
-        <div className="fld"><label htmlFor="summary">One-line summary</label><input id="summary" name="summary" maxLength={300} defaultValue={v("summary")} placeholder="Gentle yoga and rest in the rice fields near Ubud. Beginners welcome." /></div>
-        <div className="form-grid">
-          <div className="fld"><label htmlFor="location">Town or area</label><input id="location" name="location" defaultValue={v("location")} placeholder="Ubud, Bali" /></div>
-          <div className="fld"><label htmlFor="country">Country</label><input id="country" name="country" defaultValue={v("country")} placeholder="Indonesia" /></div>
-          <div className="fld"><label htmlFor="days">Length (days)</label><input id="days" name="days" type="number" min={1} max={60} defaultValue={v("days", 7)} /></div>
-          <div className="fld"><label htmlFor="level">Level</label>
-            <select id="level" name="level" defaultValue={v("level", "all")}><option value="all">All levels</option><option value="beginner">Beginners</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
-          <div className="fld full"><label htmlFor="styles">Yoga styles</label><input id="styles" name="styles" defaultValue={r?.styles.join(", ")} placeholder="Hatha, Yin, Vinyasa" /><span className="hint">Separate with commas.</span></div>
+      <form action={saveListing} className="stack">
+        <input type="hidden" name="id" value={r?.id ?? ""} />
+        <div className="panel stack">
+          <h2>Listing</h2>
+          <p className="small muted" style={{ margin: 0 }}>Our team checks every change to the listing (usually within 24 hours). While it’s checked, guests keep seeing the last approved version.</p>
+          <div className="fld"><label htmlFor="title">Title</label><input id="title" name="title" required minLength={5} maxLength={120} defaultValue={c?.title ?? ""} placeholder="7-Day Jungle Reset: Yoga, Breathwork & Balinese Healing" /></div>
+          <div className="fld"><label htmlFor="summary">One-line summary</label><input id="summary" name="summary" maxLength={300} defaultValue={c?.summary ?? ""} /></div>
+          <div className="form-grid">
+            <div className="fld"><label htmlFor="venue">Venue</label><select id="venue" name="venue_id" defaultValue={r?.venue_id ?? venues[0]?.id ?? ""}><option value="">No venue yet</option>{venues.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><span className="hint"><a href="/host/venues">Add or edit venues</a></span></div>
+            <div className="fld"><label htmlFor="days">Length (days)</label><input id="days" name="days" type="number" min={1} max={60} defaultValue={c?.days ?? 7} /></div>
+            <div className="fld"><label htmlFor="location">Town or area</label><input id="location" name="location" defaultValue={c?.location ?? ""} placeholder="Ubud, Bali" /></div>
+            <div className="fld"><label htmlFor="country">Country</label><input id="country" name="country" defaultValue={c?.country ?? ""} placeholder="Indonesia" /></div>
+            <div className="fld"><label htmlFor="level">Level</label><select id="level" name="level" defaultValue={c?.level ?? "all"}><option value="all">All levels</option><option value="beginner">Beginners</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
+            <div className="fld"><label htmlFor="styles">Yoga styles</label><input id="styles" name="styles" defaultValue={c?.styles.join(", ")} placeholder="Hatha, Yin" /></div>
+          </div>
+          <div className="fld"><span className="lbl">Retreat type</span><div className="check-grid">{Object.entries(TYPE_LABEL).map(([k, l]) => <label key={k}><input type="checkbox" name="types" value={k} defaultChecked={c?.types.includes(k)} /> {l}</label>)}</div></div>
+          <div className="fld"><label htmlFor="description">Description</label><textarea id="description" name="description" style={{ minHeight: 260 }} defaultValue={c?.description ?? ""} placeholder={"A typical day, who it suits, food, rooms, getting there…\n\nLeave a blank line between paragraphs. No website, email, phone or social handles."} /></div>
+          <div className="fld"><label htmlFor="inclusions">What’s included</label><textarea id="inclusions" name="inclusions" defaultValue={c?.inclusions.join("\n")} placeholder={"6 nights’ accommodation\n3 plant-based meals a day\nAirport pickup"} /><span className="hint">One per line. The first three show in search.</span></div>
+          <div className="form-grid">
+            <div className="fld"><label htmlFor="pol">Cancellation policy</label><select id="pol" name="cancellation_policy" defaultValue={c?.cancellation_policy ?? "moderate"}>
+              <option value="flexible">Flexible: full refund 14+ days before</option><option value="moderate">Moderate: full 30+ days, 50% 15–29 days</option><option value="strict">Strict: full refund 60+ days before</option></select><span className="hint">Fixed policies only, so guests learn them once. <a href="/cancellation-policies">Details</a></span></div>
+            <div className="fld"><label htmlFor="bal">The rest of the price</label><select id="bal" name="balance_rule" defaultValue={c?.balance_rule ?? "30_days_before"}>
+              <option value="30_days_before">Paid to us 30 days before (we hold it)</option><option value="on_arrival">Paid to me on arrival</option></select><span className="hint">With “on arrival”, deposits must be at least {minDep}% of the price.</span></div>
+          </div>
+          <PhotosEditor initial={c?.images ?? []} userId={userId} />
+          <div className="row">
+            <button className="btn btn-outline" type="submit" name="intent" value="save">Save draft</button>
+            <button className="btn btn-primary" type="submit" name="intent" value="submit">{r?.published_version_id ? "Send changes for review" : "Submit for review"}</button>
+          </div>
         </div>
-        <div className="fld"><label htmlFor="description">Full description</label><textarea id="description" name="description" style={{ minHeight: 260 }} defaultValue={v("description")} placeholder={"What a day looks like, who it’s for, food, rooms, getting there…\n\nLeave a blank line between paragraphs."} /></div>
-        <div className="fld"><label htmlFor="includes">What’s included</label><textarea id="includes" name="includes" defaultValue={r?.includes.join("\n")} placeholder={"6 nights’ accommodation\n3 plant-based meals a day\nAirport pickup"} /><span className="hint">One per line. The first three show on search results.</span></div>
-      </div>
+      </form>
 
-      <div className="panel stack"><h2>Photos</h2><PhotosEditor initial={r?.images ?? []} userId={userId} /></div>
+      {r && (
+        <form action={saveRoomOptions} className="panel stack mt-2" id="rooms">
+          <input type="hidden" name="retreat_id" value={r.id} />
+          <h2>Room choices</h2>
+          <p className="small muted" style={{ margin: 0 }}>What guests choose when booking. “Extra pp” is added to the date’s price. Changes go live straight away.</p>
+          <RoomOptionsEditor initial={r.room_options.map((o) => ({ id: o.id, name: o.name, supplement: String(o.supplement_pence / 100), desc: o.description ?? "" }))} />
+          <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save room choices</button>
+        </form>
+      )}
 
-      <div className="panel stack"><h2>Rooms and prices</h2><p className="muted" style={{ margin: 0 }}>Prices are per person and include everything listed above.</p>
-        <div className="fld" style={{ maxWidth: 220 }}><label htmlFor="currency">Currency</label><select id="currency" name="currency" defaultValue={v("currency", "gbp")}><option value="gbp">GBP £</option><option value="eur">EUR €</option><option value="usd">USD $</option></select></div>
-        <RoomsEditor initial={(r?.rooms ?? []).map((x) => ({ id: x.id, name: x.name, price: String(x.price / 100), description: x.description ?? "" }))} />
-      </div>
+      {r && (
+        <form action={saveDates} className="panel stack mt-2" id="dates">
+          <input type="hidden" name="retreat_id" value={r.id} />
+          <h2>Dates and prices</h2>
+          <p className="small muted" style={{ margin: 0 }}>Prices per person in pounds. Changes go live straight away and apply to new bookings only. Followers are emailed about new dates.</p>
+          <DatesEditor days={c?.days ?? 7} initial={r.dates.map((d) => ({ id: d.id, start: d.start_date, end: d.end_date, capacity: String(d.capacity), price: String(d.price_pp_pence / 100), deposit: String(d.deposit_pp_pence / 100), status: d.status, booked: String(booked?.[d.id] ?? 0) }))} />
+          <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save dates</button>
+        </form>
+      )}
 
-      <div className="panel stack"><h2>Dates</h2><DatesEditor days={Number(v("days", 7))} initial={(r?.dates ?? []).map((d) => ({ id: d.id, start: d.start_date, end: d.end_date, spaces: String(d.spaces) }))} /></div>
-
-      <div className="panel stack">
-        <h2>Booking and cancellation</h2>
-        <div className="form-grid">
-          <div className="fld"><label htmlFor="booking_mode">How guests book</label>
-            <select id="booking_mode" name="booking_mode" defaultValue={v("booking_mode", "instant")}><option value="instant">Instant booking</option><option value="request">Request to book (I accept each booking)</option></select></div>
-          <div className="fld"><label htmlFor="deposit_percent">Deposit</label>
-            <select id="deposit_percent" name="deposit_percent" defaultValue={v("deposit_percent", 20)}>{[10, 15, 20, 25, 30, 40, 50, 100].map((n) => <option key={n} value={n}>{n === 100 ? "Pay in full" : `${n}%`}</option>)}</select></div>
-          <div className="fld"><label htmlFor="balance_due_days">Balance due (days before start)</label><input id="balance_due_days" name="balance_due_days" type="number" min={0} max={120} defaultValue={v("balance_due_days", 30)} /></div>
-          <div className="fld"><label htmlFor="cancellation_policy">Cancellation policy</label>
-            <select id="cancellation_policy" name="cancellation_policy" defaultValue={v("cancellation_policy", "flexible")}><option value="free">Free: full refund until a date you choose</option><option value="flexible">Flexible: full 30+ days, half 15–29 days</option><option value="moderate">Moderate: full 60+ days, half 30–59 days</option></select></div>
-          <div className="fld"><label htmlFor="free_cancel_days">For “Free”: full refund until (days before)</label><input id="free_cancel_days" name="free_cancel_days" type="number" min={0} max={120} defaultValue={v("free_cancel_days", 30)} /></div>
-        </div>
-        <p className="small muted" style={{ margin: 0 }}>Guests pay FindYogaRetreats. We hold the money and pay you, minus our commission, the day after the retreat starts. <a href="/cancellation-policies" style={{ textDecoration: "underline" }}>About the policies</a></p>
-      </div>
-
-      <div className="row">
-        <button className="btn btn-outline" type="submit" name="intent" value="save">Save draft</button>
-        {r?.status !== "pending" && <button className="btn btn-primary" type="submit" name="intent" value="submit">{r?.status === "approved" ? "Save and send for review" : "Submit for review"}</button>}
-      </div>
-      {r?.status === "approved" && <p className="small muted">Changing the title, description, deposit or cancellation terms of a live retreat sends it back for a quick review. Prices, dates, places and photos update straight away.</p>}
-    </form>
-    {r && r.status !== "archived" && (
-      <form action={archiveRetreat} className="mt-2"><input type="hidden" name="id" value={r.id} /><button className="link-btn small" type="submit">Archive this retreat (hide it from guests)</button></form>
-    )}
+      {r && r.status !== "archived" && (
+        <form action={archiveRetreat} className="mt-2"><input type="hidden" name="id" value={r.id} /><button className="link-btn small" type="submit">Archive this retreat (hide it from guests)</button></form>
+      )}
     </>
   );
 }

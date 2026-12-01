@@ -1,37 +1,53 @@
 import { Icon } from "./Icon";
-import type { Viewer } from "@/lib/auth";
-import { isModerator } from "@/lib/auth";
+import { displayName, isModerator, type Viewer } from "@/lib/auth";
 
-type Item = { href: string; icon: string; label: string; count?: number };
+type Item = { href: string; icon: string; label: string };
 
-export function SideNav({ viewer, current, area }: { viewer: Viewer; current: string; area: "account" | "host" | "moderate" }) {
-  const items: Item[] =
-    area === "host" ? [
-      { href: "/host", icon: "chart", label: "Overview" },
-      { href: "/host/retreats", icon: "home", label: "Retreats" },
-      { href: "/host/bookings", icon: "calendar", label: "Bookings" },
-      { href: "/host/payouts", icon: "tag", label: "Payouts" },
-      { href: "/messages", icon: "inbox", label: "Messages" },
-      { href: "/host/profile", icon: "settings", label: "Host profile" },
-    ] : area === "moderate" ? [
-      { href: "/moderate", icon: "shield", label: "Review queue" },
-      { href: "/moderate/hosts", icon: "users", label: "Hosts" },
-      { href: "/moderate/retreats", icon: "home", label: "All retreats" },
-      { href: "/moderate/bookings", icon: "tag", label: "Bookings & escrow" },
-      { href: "/moderate/contact", icon: "mail", label: "Contact messages" },
-      { href: "/moderate/team", icon: "user", label: "Moderators" },
-    ] : [
-      { href: "/account", icon: "calendar", label: "My trips" },
-      { href: "/messages", icon: "inbox", label: "Messages" },
-      { href: "/account/settings", icon: "settings", label: "Settings" },
-    ];
-  const name = area === "host" && viewer.host ? viewer.host.name : viewer.profile.full_name || viewer.email;
-  const sub = area === "host" ? `Host · ${viewer.host?.status}` : area === "moderate" ? viewer.profile.role : viewer.email;
+const AREAS: Record<"account" | "host" | "moderate", Item[]> = {
+  account: [
+    { href: "/account", icon: "calendar", label: "My trips" },
+    { href: "/account/profile", icon: "user", label: "My profile" },
+    { href: "/messages", icon: "inbox", label: "Messages" },
+    { href: "/wishlist", icon: "heart", label: "Wishlist" },
+    { href: "/account/settings", icon: "settings", label: "Settings" },
+  ],
+  host: [
+    { href: "/host", icon: "chart", label: "Overview" },
+    { href: "/host/verification", icon: "shield", label: "Verification" },
+    { href: "/host/venues", icon: "pin", label: "Venues & rooms" },
+    { href: "/host/retreats", icon: "home", label: "Retreats" },
+    { href: "/host/bookings", icon: "users", label: "Bookings & guests" },
+    { href: "/host/payouts", icon: "tag", label: "Payouts" },
+    { href: "/host/merch", icon: "gift", label: "Merch" },
+    { href: "/messages", icon: "inbox", label: "Messages" },
+    { href: "/host/profile", icon: "settings", label: "Profile" },
+  ],
+  moderate: [
+    { href: "/moderate", icon: "shield", label: "Review queue" },
+    { href: "/moderate/hosts", icon: "users", label: "Hosts & verification" },
+    { href: "/moderate/retreats", icon: "home", label: "Retreats" },
+    { href: "/moderate/bookings", icon: "tag", label: "Bookings & escrow" },
+    { href: "/moderate/community", icon: "chat", label: "Community" },
+    { href: "/moderate/magazine", icon: "book", label: "Magazine" },
+    { href: "/moderate/merch", icon: "gift", label: "Merch" },
+    { href: "/moderate/contact", icon: "mail", label: "Contact messages" },
+    { href: "/moderate/team", icon: "user", label: "Team" },
+  ],
+};
+
+export function SideNav({ viewer, current, area }: { viewer: Viewer; current: string; area: keyof typeof AREAS }) {
+  const name = area === "host" && viewer.host ? viewer.host.name : displayName(viewer.profile, true);
+  const sub = area === "host" ? `Host · ${viewer.host?.verification_status}` : area === "moderate" ? viewer.profile.roles.filter((r) => r === "admin" || r === "moderator").join(", ") : viewer.email;
   return (
     <nav className="side-nav" aria-label="Account">
-      <div className="who"><span className="av" style={area === "host" ? { background: "var(--forest-2)" } : undefined}>{name.charAt(0).toUpperCase()}</span><div><strong>{name}</strong><small>{sub}</small></div></div>
-      {items.map((i) => (
-        <a key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} /> {i.label}{i.count ? <span className="count">{i.count}</span> : null}</a>
+      <div className="who">
+        {viewer.profile.photo_url && area !== "host" ? <img className="av" src={viewer.profile.photo_url} alt="" /> : (
+          <span className="av" style={area === "host" ? { background: "var(--forest-2)" } : undefined}>{name.charAt(0).toUpperCase()}</span>
+        )}
+        <div><strong>{name}</strong><small>{sub}</small></div>
+      </div>
+      {AREAS[area].map((i) => (
+        <a key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} /> {i.label}</a>
       ))}
       <hr className="divider" style={{ margin: "8px 0" }} />
       {area !== "account" && <a href="/account"><Icon name="user" /> My trips</a>}

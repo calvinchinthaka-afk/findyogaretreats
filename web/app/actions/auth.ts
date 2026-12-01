@@ -36,7 +36,12 @@ export async function signUp(formData: FormData) {
     email: String(formData.get("email")),
     password,
     options: {
-      data: { full_name: String(formData.get("name") || "").trim() },
+      data: {
+        first_name: String(formData.get("first_name") || "").trim().slice(0, 80),
+        last_name: String(formData.get("last_name") || "").trim().slice(0, 80),
+        country: String(formData.get("country") || "").slice(0, 2),
+        language: String(formData.get("language") || "en"),
+      },
       emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
@@ -71,4 +76,19 @@ export async function updatePassword(formData: FormData) {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) redirect(`/reset-password?error=${encodeURIComponent(error.message)}`);
   redirect("/account?updated=password");
+}
+
+/** Preview deployments only (DEMO_LOGINS=true): one-click sign-in as a demo account. */
+export async function demoSignIn(formData: FormData) {
+  const role = String(formData.get("role"));
+  const emails: Record<string, string> = {
+    guest: "guest1@demo.findyogaretreats.com", host: "host1@demo.findyogaretreats.com",
+    moderator: "moderator@demo.findyogaretreats.com", admin: "admin@demo.findyogaretreats.com",
+  };
+  const home: Record<string, string> = { guest: "/account", host: "/host", moderator: "/moderate", admin: "/moderate" };
+  if (!env.demoLogins || !env.demoPassword || !emails[role]) redirect("/signin");
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email: emails[role], password: env.demoPassword });
+  if (error) redirect(back("in", "/account", "Demo accounts aren’t set up yet. Run: npm run demo"));
+  redirect(home[role]);
 }

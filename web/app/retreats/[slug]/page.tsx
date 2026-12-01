@@ -3,11 +3,17 @@ import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { BookBox } from "@/components/BookBox";
-import { getRetreatBySlug, spacesLeft, fromPrice } from "@/lib/retreats";
+import { RefundTable } from "@/components/RefundTable";
+import { VerifiedTick } from "@/components/VerifiedTick";
+import { FALLBACK_IMG } from "@/components/RetreatCard";
+import { getRetreatBySlug, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
 import { getViewer, isModerator } from "@/lib/auth";
+import { admin } from "@/lib/supabase/server";
 import { askHost } from "@/app/actions/messages";
-import { dateRange, money, POLICY_LABEL, addDays, longDate } from "@/lib/format";
-import { policySummary } from "@/lib/policy";
+import { dateRange, money, POLICY_LABEL } from "@/lib/format";
+import { policySummary } from "@/lib/policy.ts";
+import { quote } from "@/lib/pricing.ts";
+import { env } from "@/lib/env";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -17,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const price = fromPrice(r);
   return {
     title: `${r.title} | FindYogaRetreats`,
-    description: r.summary ?? `${r.days}-day yoga retreat in ${r.location}. From ${price ? money(price, r.currency) : ""} per person.`,
+    description: r.summary ?? `${r.days}-day yoga retreat in ${r.location}. From ${price ? money(price) : ""} per person.`,
     openGraph: { images: r.images[0] ? [r.images[0]] : [] },
     alternates: { canonical: `/retreats/${r.slug}` },
   };
@@ -31,20 +37,38 @@ export default async function RetreatPage({ params, searchParams }: Props) {
   const r = await getRetreatBySlug(slug);
   if (!r) notFound();
   const viewer = await getViewer();
-  const isOwner = viewer?.host?.id === r.host_id;
-  const live = r.status === "approved" && r.host.status === "approved";
-  if (!live && !isOwner && !isModerator(viewer)) notFound();
+  const isOwner = !!viewer?.host && viewer.host.id === r.host_id;
+  if (!isPublic(r) && !isOwner && !isModerator(viewer)) notFound();
 
-  const left = await spacesLeft(r.dates.map((d) => d.id));
-  const bookable = live && r.host.payouts_enabled && r.rooms.length > 0;
-  const example = r.dates[0];
-  const exampleStart = example?.start_date ?? addDays(new Date().toISOString().slice(0, 10), 90);
-  const imgs = r.images.length ? r.images : ["https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1400&q=70"];
+  const db = admin();
+  const [{ data: checks }, { data: reviews }, { data: questions }, { data: teachers }] = await Promise.all([
+    db.from("verifications").select("type, checked_at").eq("host_id", r.host_id).eq("status", "passed"),
+    db.from("reviews").select("rating, text, guest_level, travelled_solo, host_reply, created_at, booking:bookings!inner(retreat_id, guest:profiles(first_name, country_of_residence))").eq("booking.retreat_id", r.id).eq("published", true).order("created_at", { ascending: false }).limit(20),
+    db.from("community_posts").select("id, title, created_at, answers:community_answers(count)").eq("retreat_id", r.id).eq("status", "live").order("created_at", { ascending: false }).limit(10),
+    db.from("retreat_teachers").select("teacher:teachers(slug, display_name, photo_url, styles, years_teaching)").eq("retreat_id", r.id),
+  ]);
+  const revs = (reviews ?? []) as unknown as { rating: number; text: string | null; guest_level: string | null; travelled_solo: boolean | null; host_reply: string | null; created_at: string; booking: { guest: { first_name: string | null; country_of_residence: string | null } } }[];
+  const avg = revs.length ? (revs.reduce((s, x) => s + x.rating, 0) / revs.length).toFixed(1) : null;
+  const first = r.dates[0];
+  const example = first ? quote({ pricePp: first.price_pp_pence, depositPp: first.deposit_pp_pence, guests: 1, startDate: first.start_date, balanceRule: r.balance_rule }) : null;
+  const imgs = r.images.length ? r.images : [FALLBACK_IMG];
+  let saved = false;
+  if (viewer) saved = !!(await db.from("wishlist_items").select("retreat_id").eq("user_id", viewer.id).eq("retreat_id", r.id).maybeSingle()).data;
+
+  const jsonLd = {
+    "@context": "https://schema.org", "@type": "Event", name: r.title, description: r.summary ?? undefined, image: imgs,
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { "@type": "Place", name: r.venue?.name ?? r.location, address: [r.location, r.country].filter(Boolean).join(", ") },
+    organizer: { "@type": "Organization", name: r.host.name, url: `${env.siteUrl}/hosts/${r.host.slug}` },
+    ...(first ? { startDate: first.start_date, endDate: first.end_date, offers: { "@type": "Offer", price: first.price_pp_pence / 100, priceCurrency: "GBP", availability: first.spots_left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut", url: `${env.siteUrl}/retreats/${r.slug}` } } : {}),
+    ...(avg ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: revs.length } } : {}),
+  };
 
   return (
     <Shell bodyClass="has-mbar">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <main>
-        {!live && <div className="wrap" style={{ paddingTop: 20 }}><p className="notice warn"><b>Preview.</b> Only you and our moderators can see this page until the retreat is approved (status: {r.status.replace("_", " ")}).</p></div>}
+        {!isPublic(r) && <div className="wrap" style={{ paddingTop: 20 }}><p className="notice warn"><b>Preview.</b> Only you and our moderators can see this page (status: {r.status.replace("_", " ")}).</p></div>}
         {sp.cancelled && <div className="wrap" style={{ paddingTop: 20 }}><p className="notice warn">Payment cancelled. Nothing was charged and you can try again.</p></div>}
         <div className="r-top">
           <div className="wrap">
@@ -53,14 +77,18 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               <div>
                 <h1>{r.title}</h1>
                 <div className="r-sub">
+                  {avg && <span className="rating"><Icon name="star" /> {avg} <a href="#reviews">{revs.length} review{revs.length === 1 ? "" : "s"}</a></span>}
                   <span className="loc"><Icon name="pin" /> {[r.location, r.country].filter(Boolean).join(", ")}</span>
-                  {r.host.status === "approved" && <span className="verified"><Icon name="shield" /> Verified host</span>}
+                  <VerifiedTick checks={checks ?? []} isNew={r.host.trust_status === "new"} sample={r.host.is_sample} />
                 </div>
               </div>
+              <div className="r-actions">
+                <form action="/api/wishlist" method="post"><input type="hidden" name="retreat_id" value={r.id} /><input type="hidden" name="back" value={`/retreats/${r.slug}`} />
+                  <button type="submit" aria-pressed={saved}><Icon name="heart" /><span>{saved ? "Saved" : "Save"}</span></button></form>
+                <a href={`/compare?ids=${r.id}`} className="r-action-link"><Icon name="compare" /><span>Compare</span></a>
+              </div>
             </div>
-            <div className="gallery">
-              {imgs.slice(0, 5).map((src, i) => <img key={src} className={i === 0 ? "g-main" : undefined} src={src} alt={i === 0 ? r.title : ""} />)}
-            </div>
+            <div className="gallery">{imgs.slice(0, 5).map((src, i) => <img key={src + i} className={i === 0 ? "g-main" : undefined} src={src} alt={i === 0 ? r.title : ""} />)}</div>
           </div>
         </div>
 
@@ -71,66 +99,83 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                 <div><small>Duration</small><strong>{r.days} days</strong></div>
                 <div><small>Level</small><strong>{LEVEL[r.level] ?? r.level}</strong></div>
                 {r.styles.length > 0 && <div><small>Yoga styles</small><strong>{r.styles.join(", ")}</strong></div>}
-                <div><small>Booking</small><strong>{r.booking_mode === "instant" ? "Instant confirmation" : "Host confirms within 6 days"}</strong></div>
+                {r.types.length > 0 && <div><small>Type</small><strong>{r.types.map((t) => TYPE_LABEL[t] ?? t).join(", ")}</strong></div>}
+                {example && <div><small>Deposit today</small><strong>{money(example.payNow)} pp</strong></div>}
+                <div><small>Balance</small><strong>{r.balance_rule === "on_arrival" ? "Paid to the host on arrival" : "Due 30 days before"}</strong></div>
               </div>
               {r.summary && <p className="lede" style={{ fontSize: 19 }}>{r.summary}</p>}
               <h2>About this retreat</h2>
               <div className="r-desc">{(r.description ?? "").split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
               <div className="host-line">
-                <span className="host-av">{r.host.name.charAt(0)}</span>
-                <div><strong>Hosted by {r.host.name}</strong><small>{r.host.location}</small></div>
+                {r.host.photo_url ? <img className="host-av" src={r.host.photo_url} alt="" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
+                <div><strong>Hosted by <a href={`/hosts/${r.host.slug}`} style={{ textDecoration: "underline" }}>{r.host.name}</a></strong><small>{r.host.location}</small></div>
+                <a className="btn btn-ghost" href={`/hosts/${r.host.slug}`} style={{ color: "var(--forest)" }}>View profile</a>
               </div>
             </section>
 
-            {r.includes.length > 0 && (
-              <section>
-                <h2>What’s included</h2>
-                <ul className="cred-list">{r.includes.map((i) => <li key={i}><Icon name="check" /><span>{i}</span></li>)}</ul>
+            {(teachers ?? []).length > 0 && (
+              <section id="teachers"><h2>Teachers</h2>
+                <div className="grid-3">{(teachers ?? []).map((row) => { const t = row.teacher as unknown as { slug: string; display_name: string; photo_url: string | null; styles: string[]; years_teaching: number | null }; return (
+                  <a key={t.slug} href={`/teachers/${t.slug}`} className="panel teacher-mini">
+                    {t.photo_url && <img src={t.photo_url} alt="" />}
+                    <b>{t.display_name}</b><small className="muted">{t.styles.join(", ")}{t.years_teaching ? ` · ${t.years_teaching} years teaching` : ""}</small>
+                  </a>); })}</div>
               </section>
             )}
 
-            <section id="rooms">
-              <h2>Rooms &amp; prices</h2>
-              <div className="table-wrap"><table className="data-table">
-                <thead><tr><th>Room</th><th>Price per person</th><th>Deposit</th></tr></thead>
-                <tbody>{r.rooms.map((room) => (
-                  <tr key={room.id}><td><b>{room.name}</b>{room.description && <><br /><span className="small muted">{room.description}</span></>}</td><td>{money(room.price, r.currency)}</td><td>{r.deposit_percent >= 100 ? "Pay in full" : `${r.deposit_percent}% · ${money(Math.round(room.price * r.deposit_percent / 100), r.currency)}`}</td></tr>
-                ))}</tbody>
-              </table></div>
-              <p className="small muted mt-1">The balance is due {r.balance_due_days} days before the start date and paid securely through FindYogaRetreats. No booking or card fees.</p>
+            {r.inclusions.length > 0 && <section><h2>What’s included</h2><ul className="cred-list">{r.inclusions.map((i) => <li key={i}><Icon name="check" /><span>{i}</span></li>)}</ul></section>}
+
+            <section id="dates">
+              <h2>Dates and prices</h2>
+              {r.dates.length ? (
+                <div className="table-wrap"><table className="data-table">
+                  <thead><tr><th>Dates</th><th>Price per person</th><th>Deposit today</th><th>Places</th></tr></thead>
+                  <tbody>{r.dates.map((d) => <tr key={d.id}><td>{dateRange(d.start_date, d.end_date)}</td><td><b>{money(d.price_pp_pence)}</b></td><td>{money(d.deposit_pp_pence)}</td><td>{d.spots_left > 0 ? `${d.spots_left} left` : "Fully booked"}</td></tr>)}</tbody>
+                </table></div>
+              ) : <p className="muted">No dates open right now. <a href={`/hosts/${r.host.slug}`}>Follow {r.host.name}</a> to hear about new dates.</p>}
+              {r.room_options.length > 1 && <p className="small muted mt-1">Room choices: {r.room_options.map((o) => `${o.name}${o.supplement_pence ? ` (+${money(o.supplement_pence)} pp)` : ""}`).join(" · ")}</p>}
+              <p className="small muted mt-1">Prices are in pounds and include everything listed. Guests pay no booking or card fees.{r.balance_rule === "on_arrival" ? " The rest is paid to the host when you arrive." : " The balance is due 30 days before the start; book within 30 days and you pay in full."}</p>
             </section>
-
-            {r.dates.length > 0 && (
-              <section id="dates">
-                <h2>Dates</h2>
-                <ul className="timeline">{r.dates.map((d) => <li key={d.id}><span>{dateRange(d.start_date, d.end_date)}</span><b>{(left[d.id] ?? 0) > 0 ? `${left[d.id]} places left` : "Fully booked"}</b></li>)}</ul>
-              </section>
-            )}
 
             <section id="cancellation">
               <h2>Cancellation: {POLICY_LABEL[r.cancellation_policy]}</h2>
-              <p>{policySummary(r.cancellation_policy, r.free_cancel_days)}. {example ? <>For the {longDate(exampleStart)} start, that means a full refund if you cancel by <b>{longDate(addDays(exampleStart, -(r.cancellation_policy === "free" ? r.free_cancel_days : r.cancellation_policy === "flexible" ? 30 : 60)))}</b>.</> : null} If the host cancels, you get everything back. <a href="/cancellation-policies" style={{ textDecoration: "underline" }}>How our policies work</a></p>
+              <p>{policySummary(r.cancellation_policy)}. Here’s exactly what you’d get back{first ? ` for the ${dateRange(first.start_date, first.end_date)} dates (1 guest)` : ""}:</p>
+              {first && example && <RefundTable policy={r.cancellation_policy} startDate={first.start_date} deposit={example.payNow} total={r.balance_rule === "on_arrival" ? example.payNow : example.total} balanceDueDate={example.balanceDueDate} />}
+              <p className="small muted mt-1">Book 14 or more days ahead and you also get a <b>72-hour cooling-off period</b> with a full refund. Book within 14 days and the booking is non-refundable. If the host cancels, you get everything back. <a href="/cancellation-policies" style={{ textDecoration: "underline" }}>How it works</a></p>
+            </section>
+
+            <section id="reviews">
+              <h2>Reviews {avg && <span className="rating" style={{ fontSize: 20 }}><Icon name="star" /> {avg}</span>}</h2>
+              {revs.length ? revs.map((rv, i) => (
+                <div key={i} className="review">
+                  <div className="row between"><b>{rv.booking.guest.first_name ?? "Guest"}{rv.booking.guest.country_of_residence ? ` · ${rv.booking.guest.country_of_residence}` : ""}</b><span>{"★".repeat(rv.rating)}{"☆".repeat(5 - rv.rating)}</span></div>
+                  <small className="muted">Verified stay · {new Date(rv.created_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}{rv.guest_level ? ` · ${rv.guest_level}` : ""}{rv.travelled_solo ? " · travelled solo" : ""}</small>
+                  {rv.text && <p>{rv.text}</p>}
+                  {rv.host_reply && <p className="host-reply"><b>{r.host.name} replied:</b> {rv.host_reply}</p>}
+                </div>
+              )) : <p className="muted">No reviews yet. Only guests who stayed can review, and we publish every review, good or bad.</p>}
             </section>
 
             <section id="ask">
-              <h2>Ask the host</h2>
-              {sp.ask === "empty" && <p className="notice error">Please write a message.</p>}
+              <h2>Questions</h2>
+              {(questions ?? []).length > 0 && <ul className="timeline">{(questions ?? []).map((q) => <li key={q.id}><a href={`/community/${q.id}`}>{q.title}</a><span className="muted small">{(q.answers as unknown as { count: number }[])[0]?.count ?? 0} answers</span></li>)}</ul>}
+              <p className="small muted">Public questions help other guests. For anything personal, message the host privately below.</p>
+              <div className="row"><a className="btn btn-outline btn-sm" href={`/community/new?retreat=${r.id}`}>Ask a public question</a></div>
+              {sp.ask === "empty" && <p className="notice error mt-1">Please write a message.</p>}
               {viewer ? (
-                <form action={askHost} className="panel stack">
-                  <input type="hidden" name="retreat_id" value={r.id} />
-                  <input type="hidden" name="slug" value={r.slug} />
-                  <div className="fld"><label htmlFor="message">Your question</label><textarea id="message" name="message" required maxLength={5000} placeholder="Dates, rooms, food, travel, anything…" /></div>
-                  <button className="btn btn-dark" type="submit">Send to {r.host.name}</button>
+                <form action={askHost} className="panel stack mt-2">
+                  <input type="hidden" name="retreat_id" value={r.id} /><input type="hidden" name="slug" value={r.slug} />
+                  <div className="fld"><label htmlFor="message">Private message to {r.host.name}</label><textarea id="message" name="message" required maxLength={5000} placeholder="Dates, rooms, food, anything…" /><span className="hint">Keep bookings and payments on FindYogaRetreats. Contact details are shared once you’ve booked.</span></div>
+                  <button className="btn btn-dark" type="submit">Send</button>
                 </form>
-              ) : <p><a className="btn btn-outline" href={`/signin?next=${encodeURIComponent(`/retreats/${r.slug}#ask`)}`}>Sign in to ask a question</a></p>}
+              ) : <p className="mt-1"><a className="btn btn-outline" href={`/signin?next=${encodeURIComponent(`/retreats/${r.slug}#ask`)}`}>Sign in to message the host</a></p>}
             </section>
           </div>
 
           <aside className="book" id="book" aria-label="Book this retreat">
-            <BookBox slug={r.slug} currency={r.currency} depositPercent={r.deposit_percent} balanceDueDays={r.balance_due_days} mode={r.booking_mode}
-              policy={r.cancellation_policy} freeDays={r.free_cancel_days} bookable={bookable}
-              rooms={r.rooms.map((x) => ({ id: x.id, name: x.name, price: x.price }))}
-              dates={r.dates.map((d) => ({ id: d.id, start: d.start_date, left: left[d.id] ?? 0 }))} />
+            <BookBox slug={r.slug} balanceRule={r.balance_rule} policy={r.cancellation_policy} bookable={isBookable(r)} sample={r.is_sample}
+              options={r.room_options.map((o) => ({ id: o.id, name: o.name, supplement: o.supplement_pence }))}
+              dates={r.dates.map((d) => ({ id: d.id, start: d.start_date, left: d.spots_left, price: d.price_pp_pence, deposit: d.deposit_pp_pence }))} />
           </aside>
         </div>
       </main>

@@ -1,24 +1,26 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
 import { getViewer, isModerator } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { getRetreatBySlug, spacesLeft } from "@/lib/retreats";
-import { createCheckout, loadBooking, newRef, priceFor, cancelBooking, acceptRequest, declineRequest } from "@/lib/bookings";
+import { getRetreatBySlug, isBookable } from "@/lib/retreats";
+import { quote } from "@/lib/pricing.ts";
+import { loadBooking, newRef, startCheckout, cancelBooking } from "@/lib/bookings";
 
 const Details = z.object({
-  slug: z.string(), date: z.string().uuid(), room: z.string().uuid(), guests: z.coerce.number().int().min(1).max(12),
+  slug: z.string(), date: z.string().uuid(), room: z.string().optional(), guests: z.coerce.number().int().min(1).max(8),
   first_name: z.string().trim().min(1).max(80), last_name: z.string().trim().min(1).max(80),
-  email: z.string().trim().email(), phone: z.string().trim().max(40).optional(),
-  experience: z.string().max(80).optional(), diet: z.string().max(300).optional(), note: z.string().max(2000).optional(),
+  country: z.string().trim().length(2), phone: z.string().trim().min(6).max(40),
+  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   agree: z.literal("on"),
 });
 
-/** Checkout step 1 → creates the booking and sends the guest to Stripe. */
+/** Checkout step 1: saves the booking-stage details, holds the places and opens Stripe. */
 export async function startBooking(formData: FormData) {
   const raw = Object.fromEntries(formData) as Record<string, string>;
-  const back = `/book/${raw.slug}?date=${raw.date}&room=${raw.room}&guests=${raw.guests}`;
+  const back = `/book/${raw.slug}?date=${raw.date}&room=${raw.room ?? ""}&guests=${raw.guests}`;
   const v = await getViewer();
   if (!v) redirect(`/signin?next=${encodeURIComponent(back)}`);
   const parsed = Details.safeParse(raw);
@@ -27,61 +29,91 @@ export async function startBooking(formData: FormData) {
 
   const r = await getRetreatBySlug(d.slug);
   const date = r?.dates.find((x) => x.id === d.date);
-  const room = r?.rooms.find((x) => x.id === d.room);
-  if (!r || !date || !room || r.status !== "approved" || r.host.status !== "approved" || !r.host.payouts_enabled) redirect(`${back}&error=unavailable`);
-  const left = (await spacesLeft([date.id]))[date.id] ?? 0;
-  if (left < d.guests) redirect(`${back}&error=full`);
+  if (!r || !date || !isBookable(r)) redirect(`${back}&error=unavailable`);
+  const opt = r.room_options.find((o) => o.id === d.room) ?? r.room_options[0];
+  const q = quote({ pricePp: date.price_pp_pence, depositPp: date.deposit_pp_pence, supplementPp: opt?.supplement_pence ?? 0, guests: d.guests, startDate: date.start_date, balanceRule: r.balance_rule });
 
-  const price = priceFor(r, room.price, date.start_date, d.guests);
+  // Host referral link (/r/<host>) gives the host a lower commission on guests they bring.
+  const referral = (await cookies()).get("fyr_ref")?.value === r.host_id;
+  const rate = referral ? (r.host.referral_commission_rate ?? env.referralCommissionRate) : (r.host.commission_rate ?? env.rates.commission);
+
   const db = admin();
-  const { data: booking, error } = await db.from("bookings").insert({
-    ref: newRef(), retreat_id: r.id, date_id: date.id, room_id: room.id, host_id: r.host_id, guest_id: v.id,
-    guests: d.guests, first_name: d.first_name, last_name: d.last_name, email: d.email, phone: d.phone || null,
-    experience: d.experience || null, diet: d.diet || null, note: d.note || null,
-    currency: r.currency, unit_price: room.price, total: price.total, deposit: price.deposit, balance: price.balance,
-    balance_due_date: price.balanceDueDate, commission_rate: r.host.commission_rate ?? env.commissionRate,
-    cancellation_policy: r.cancellation_policy, free_cancel_days: r.free_cancel_days, status: "pending_payment",
-  }).select("id").single();
-  if (error) { console.error(error); redirect(`${back}&error=server`); }
-  if (!v.profile.phone && d.phone) await db.from("profiles").update({ phone: d.phone, full_name: v.profile.full_name ?? `${d.first_name} ${d.last_name}` }).eq("id", v.id);
+  await db.from("profiles").update({ first_name: d.first_name, last_name: d.last_name, country_of_residence: d.country.toUpperCase() }).eq("id", v.id);
+  await db.from("guest_private_details").upsert({ user_id: v.id, phone: d.phone, date_of_birth: d.date_of_birth, updated_at: new Date().toISOString() });
 
-  const full = (await loadBooking({ id: booking.id }))!;
-  const url = await createCheckout(full, price.balance ? "deposit" : "full");
-  redirect(url);
+  const { data: id, error } = await db.rpc("create_booking", { p: {
+    ref: newRef(), guest_id: v.id, host_id: r.host_id, retreat_id: r.id, retreat_date_id: date.id,
+    room_option_id: opt?.id ?? "", room_choice: opt?.name ?? null, guests_count: d.guests,
+    total_pence: q.total, deposit_pence: q.payNow, balance_pence: q.total - q.payNow, balance_due_date: q.balanceDueDate ?? "",
+    balance_rule: r.balance_rule, commission_rate: rate, referral, cancellation_policy: r.cancellation_policy,
+  } });
+  if (error) redirect(`${back}&error=${/not_enough_places/.test(error.message) ? "full" : /date_unavailable/.test(error.message) ? "unavailable" : "server"}`);
+
+  const b = (await loadBooking({ id: id as string }))!;
+  redirect(await startCheckout(b, q.payInFull ? "full" : "deposit"));
 }
 
-async function bookingFor(ref: string, who: "guest" | "host" | "any") {
+async function bookingFor(ref: string, who: "guest" | "host") {
   const v = await getViewer();
   if (!v) redirect(`/signin?next=/booking/${ref}`);
   const b = await loadBooking({ ref });
   if (!b) redirect("/account");
-  const ok = (who !== "host" && b.guest_id === v.id) || (who !== "guest" && b.host.user_id === v.id) || isModerator(v);
+  const ok = (who === "guest" ? b.guest_id === v.id : b.host.user_id === v.id) || isModerator(v);
   if (!ok) redirect("/account");
   return { v, b };
 }
 
 export async function payBalance(formData: FormData) {
   const { b } = await bookingFor(String(formData.get("ref")), "guest");
-  if (b.status !== "confirmed" || b.amount_paid >= b.total) redirect(`/booking/${b.ref}`);
-  redirect(await createCheckout(b, "balance"));
+  if (b.status !== "confirmed" || b.amount_paid_pence >= b.total_pence || b.balance_rule === "on_arrival") redirect(`/booking/${b.ref}`);
+  redirect(await startCheckout(b, "balance"));
 }
 
 export async function guestCancel(formData: FormData) {
   const { b } = await bookingFor(String(formData.get("ref")), "guest");
   if (formData.get("confirm") !== "yes") redirect(`/booking/${b.ref}?error=confirm`);
-  await cancelBooking(b, "guest");
+  try { await cancelBooking(b, "guest"); } catch (e) { redirect(`/booking/${b.ref}?error=${encodeURIComponent((e as Error).message)}`); }
   redirect(`/booking/${b.ref}?cancelled=1`);
 }
 
-export async function hostRespond(formData: FormData) {
+export async function hostCancel(formData: FormData) {
   const { b } = await bookingFor(String(formData.get("ref")), "host");
-  const answer = formData.get("answer");
-  try {
-    if (answer === "accept") await acceptRequest(b);
-    else if (answer === "decline") await declineRequest(b, "declined");
-    else if (answer === "cancel") await cancelBooking(b, "host", String(formData.get("reason") || "") || undefined);
-  } catch (e) {
-    redirect(`/host/bookings?error=${encodeURIComponent((e as Error).message)}`);
-  }
-  redirect(`/host/bookings?done=${answer}`);
+  const reason = String(formData.get("reason") || "").trim();
+  if (!reason) redirect(`/host/bookings?error=${encodeURIComponent("Please give the guest a reason.")}`);
+  try { await cancelBooking(b, "host", reason); } catch (e) { redirect(`/host/bookings?error=${encodeURIComponent((e as Error).message)}`); }
+  redirect("/host/bookings?done=cancel");
+}
+
+const PreArrival = z.object({
+  ref: z.string(),
+  emergency_contact_name: z.string().trim().min(1).max(120), emergency_contact_relationship: z.string().trim().max(60).optional(),
+  emergency_contact_phone: z.string().trim().min(6).max(40), yoga_level: z.string().max(40).optional(),
+  dietary_needs: z.string().max(500).optional(), allergies: z.string().max(500).optional(), health_notes: z.string().max(2000).optional(),
+  health_consent: z.literal("on").optional(),
+  arrival_local: z.string().max(20).optional(), departure_local: z.string().max(20).optional(), flight_number: z.string().max(20).optional(),
+  pickup_needed: z.enum(["yes", "no"]).optional(), travel_plan: z.enum(["retreat_only", "part_of_longer_trip", "continuous_travel"]).optional(),
+});
+
+/** Pre-arrival form: saves to the guest's profile (for next time) and to this booking. */
+export async function savePreArrival(formData: FormData) {
+  const raw = Object.fromEntries(formData) as Record<string, string>;
+  const { v, b } = await bookingFor(raw.ref, "guest");
+  const parsed = PreArrival.safeParse(raw);
+  if (!parsed.success) redirect(`/booking/${b.ref}/pre-arrival?error=${encodeURIComponent(parsed.error.issues[0].path.join(".") + ": " + parsed.error.issues[0].message)}`);
+  const d = parsed.data;
+  const health = d.health_notes?.trim();
+  if (health && !d.health_consent) redirect(`/booking/${b.ref}/pre-arrival?error=${encodeURIComponent("Please tick the consent box to share health information, or leave it empty.")}`);
+  const db = admin();
+  await db.from("guest_private_details").upsert({
+    user_id: v.id, emergency_contact_name: d.emergency_contact_name, emergency_contact_relationship: d.emergency_contact_relationship || null,
+    emergency_contact_phone: d.emergency_contact_phone, dietary_needs: d.dietary_needs || null, allergies: d.allergies || null,
+    health_notes: health || null, health_consent: !!health, health_consent_at: health ? new Date().toISOString() : null, updated_at: new Date().toISOString(),
+  });
+  if (d.yoga_level) await db.from("profiles").update({ yoga_level: d.yoga_level }).eq("id", v.id);
+  await db.from("booking_guest_info").upsert({
+    booking_id: b.id, arrival_local: d.arrival_local || null, departure_local: d.departure_local || null, flight_number: d.flight_number || null,
+    pickup_needed: d.pickup_needed ? d.pickup_needed === "yes" : null, travel_plan: d.travel_plan ?? null, yoga_level: d.yoga_level || null,
+    pre_arrival_form_status: "completed", updated_at: new Date().toISOString(),
+  });
+  redirect(`/booking/${b.ref}?saved=pre-arrival`);
 }

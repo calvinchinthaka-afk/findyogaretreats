@@ -10,9 +10,9 @@ export default async function Messages() {
   const v = await requireViewer("/messages");
   const db = admin();
   const filters = [`guest_id.eq.${v.id}`, ...(v.host ? [`host_id.eq.${v.host.id}`] : [])];
-  const { data } = await db.from("threads").select("id, subject, last_message_at, guest_id, host:hosts(name), guest:profiles(full_name, email)")
+  const { data } = await db.from("threads").select("id, subject, last_message_at, guest_id, host:hosts(name), guest:profiles(first_name, email)")
     .or(filters.join(",")).order("last_message_at", { ascending: false }).limit(100);
-  const threads = (data ?? []) as unknown as { id: string; subject: string; last_message_at: string; guest_id: string; host: { name: string }; guest: { full_name: string | null; email: string } }[];
+  const threads = (data ?? []) as unknown as { id: string; subject: string; last_message_at: string; guest_id: string; host: { name: string }; guest: { first_name: string | null; email: string } }[];
   return (
     <Shell>
       <div className="wrap side-layout">
@@ -22,7 +22,7 @@ export default async function Messages() {
           {threads.length ? (
             <div className="panel" style={{ padding: 0 }}>
               {threads.map((t) => {
-                const other = t.guest_id === v.id ? t.host.name : t.guest.full_name || t.guest.email;
+                const other = t.guest_id === v.id ? t.host.name : t.guest.first_name || "Guest";
                 return (
                   <a key={t.id} href={`/messages/${t.id}`} className="thread">
                     <span className="av" style={{ background: "var(--forest-2)" }}>{other.charAt(0).toUpperCase()}</span>

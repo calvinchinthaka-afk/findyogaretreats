@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "sync-content": "python3 ../build.py --web"
+    "sync-content": "python3 ../build.py --web",
+    "test": "node --test lib/*.test.ts && node tests/db-check.mjs && node tests/demo-check.mjs",
+    "demo": "node scripts/demo.mjs",
+    "seed": "python3 scripts/make_seed.py"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -21,6 +24,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

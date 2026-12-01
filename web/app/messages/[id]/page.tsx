@@ -13,15 +13,15 @@ export default async function Thread({ params, searchParams }: { params: Promise
   const sp = await searchParams;
   const v = await requireViewer(`/messages/${id}`);
   const db = admin();
-  const { data: t } = await db.from("threads").select("*, host:hosts(*), guest:profiles(full_name, email), retreat:retreats(slug, title)").eq("id", id).maybeSingle();
+  const { data: t } = await db.from("threads").select("*, host:hosts(*), guest:profiles(first_name, email), retreat:retreats(slug, title)").eq("id", id).maybeSingle();
   if (!t) redirect("/messages");
   const host = t.host as Host;
   const isGuest = t.guest_id === v.id, isHost = host.user_id === v.id;
   if (!isGuest && !isHost && !isModerator(v)) redirect("/messages");
   const { data: msgs } = await db.from("messages").select("*").eq("thread_id", id).order("created_at");
   await db.from("messages").update({ read_at: new Date().toISOString() }).eq("thread_id", id).neq("sender_id", v.id).is("read_at", null);
-  const guest = t.guest as { full_name: string | null; email: string };
-  const other = isGuest ? host.name : guest.full_name || guest.email;
+  const guest = t.guest as { first_name: string | null; email: string };
+  const other = isGuest ? host.name : guest.first_name || "Guest";
   return (
     <Shell>
       <div className="wrap side-layout">
@@ -30,10 +30,11 @@ export default async function Thread({ params, searchParams }: { params: Promise
           <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}>{t.subject}</p><h1>{other}</h1></div>{t.retreat && <a className="btn btn-outline btn-sm" href={`/retreats/${(t.retreat as { slug: string }).slug}`}>View retreat</a>}</div>
           {sp.sent && <p className="notice">Message sent. We’ll email you when {other} replies.</p>}
           {sp.error && <p className="notice error">Please write a message.</p>}
+          {sp.blocked && <p className="notice error"><b>Message not sent.</b> To keep everyone safe, phone numbers, emails, links and social handles can only be shared after a booking is confirmed. Please keep the conversation here.</p>}
           <div className="msgs-box">
-            {(msgs ?? []).map((m) => (
-              <div key={m.id} className={`msg ${m.sender_id === v.id ? "me" : "them"}`}>
-                {m.body}<small>{new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>
+            {(msgs ?? []).filter((m) => !m.blocked_content || m.sender_id === v.id || isModerator(v)).map((m) => (
+              <div key={m.id} className={`msg ${m.sender_id === v.id ? "me" : "them"}${m.blocked_content ? " blocked" : ""}`}>
+                {m.body}{m.blocked_content && <em className="small"> · Not delivered: contains contact details</em>}<small>{new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>
               </div>
             ))}
           </div>

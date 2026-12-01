@@ -1,43 +1,99 @@
-export type Role = "guest" | "host" | "moderator" | "admin";
+import type { Policy } from "./policy.ts";
+import type { CardRegion } from "./money.ts";
+export type { Policy, CardRegion };
 
-export interface Profile { id: string; email: string; full_name: string | null; phone: string | null; role: Role; created_at: string }
+export type Role = "guest" | "host" | "teacher" | "prospective_teacher" | "moderator" | "admin";
+
+export interface Profile {
+  id: string; email: string; roles: Role[]; first_name: string | null; last_name: string | null; photo_url: string | null;
+  bio: string | null; country_of_residence: string | null; preferred_language: string; currency: string; yoga_level: string | null;
+  favourite_styles: string[]; why_yoga: string | null; retreat_goals: string | null; visibility: Record<string, boolean>;
+  marketing_opt_in: boolean; created_at: string;
+}
+
+export interface GuestPrivate {
+  user_id: string; phone: string | null; date_of_birth: string | null; emergency_contact_name: string | null;
+  emergency_contact_relationship: string | null; emergency_contact_phone: string | null; dietary_needs: string | null;
+  allergies: string | null; health_notes: string | null; health_consent: boolean; health_consent_at: string | null;
+}
 
 export interface Host {
-  id: string; user_id: string; name: string; slug: string; bio: string | null; location: string | null;
-  website: string | null; country: string; status: "pending" | "approved" | "rejected" | "suspended";
-  review_note: string | null; stripe_account_id: string | null; payouts_enabled: boolean;
-  commission_rate: number | null; created_at: string;
+  id: string; user_id: string | null; name: string; slug: string; bio: string | null; photo_url: string | null; location: string | null;
+  country: string; website: string | null; stripe_account_id: string | null; payouts_enabled: boolean;
+  verification_status: "unverified" | "pending" | "verified" | "rejected" | "suspended"; trust_status: "new" | "standard" | "trusted";
+  risk_score: number; commission_rate: number | null; referral_commission_rate: number | null; founding_host: boolean;
+  insurance_expiry_date: string | null; review_note: string | null; is_sample: boolean; created_at: string;
 }
 
-export type RetreatStatus = "draft" | "pending" | "approved" | "changes_requested" | "rejected" | "archived";
-export type Policy = "free" | "flexible" | "moderate";
-
-export interface Retreat {
-  id: string; host_id: string; slug: string; title: string; summary: string | null; description: string | null;
-  country: string | null; location: string | null; styles: string[]; level: string; days: number;
-  images: string[]; includes: string[]; currency: string; cancellation_policy: Policy; free_cancel_days: number;
-  deposit_percent: number; balance_due_days: number; booking_mode: "instant" | "request"; status: RetreatStatus;
-  moderation_note: string | null; submitted_at: string | null; published_at: string | null; created_at: string; updated_at: string;
+export type VerificationType = "id" | "bank" | "certificate" | "insurance" | "venue_call";
+export interface Verification {
+  id: string; host_id: string; type: VerificationType; status: "requested" | "pending" | "passed" | "failed" | "expired";
+  evidence_path: string | null; note: string | null; checked_at: string | null; expires_at: string | null; created_at: string;
 }
 
-export interface Room { id: string; retreat_id: string; name: string; description: string | null; price: number; sort: number }
-export interface RetreatDate { id: string; retreat_id: string; start_date: string; end_date: string; spaces: number }
+export interface Venue { id: string; host_id: string; name: string; country: string; region: string | null; lat: number | null; lng: number | null; timezone: string; wifi: string | null; house_rules: string | null }
+export interface Room { id: string; venue_id: string; name: string; type: "shared" | "private"; beds: number; sort: number }
 
-export type BookingStatus = "pending_payment" | "requested" | "confirmed" | "declined" | "cancelled" | "completed" | "expired";
+export type RetreatStatus = "draft" | "in_review" | "live" | "changes_needed" | "archived";
+export type BalanceRule = "30_days_before" | "on_arrival";
+
+/** The parts of a retreat that go through moderation. */
+export interface RetreatContent {
+  title: string; summary: string | null; description: string | null; country: string | null; location: string | null;
+  types: string[]; styles: string[]; level: string; days: number; images: string[]; inclusions: string[];
+  cancellation_policy: Policy; balance_rule: BalanceRule;
+}
+
+export interface Retreat extends RetreatContent {
+  id: string; host_id: string; venue_id: string | null; slug: string; status: RetreatStatus; published_version_id: string | null;
+  review_note: string | null; submitted_at: string | null; published_at: string | null; is_sample: boolean; created_at: string; updated_at: string;
+}
+
+export interface RetreatVersion {
+  id: string; retreat_id: string; content: RetreatContent; status: "draft" | "in_review" | "approved" | "changes_needed" | "superseded";
+  scan_flags: { field: string; kind: string; match: string }[]; note: string | null; submitted_at: string | null; reviewed_at: string | null; created_at: string;
+}
+
+export interface RoomOption { id: string; retreat_id: string; name: string; description: string | null; supplement_pence: number; sort: number; active: boolean }
+export interface RetreatDate {
+  id: string; retreat_id: string; start_date: string; end_date: string; capacity: number; price_pp_pence: number;
+  deposit_pp_pence: number; spots_left: number; status: "open" | "closed" | "cancelled";
+}
+
+export type BookingStatus = "pending_payment" | "confirmed" | "cancelled" | "completed" | "expired";
 
 export interface Booking {
-  id: string; ref: string; retreat_id: string; date_id: string; room_id: string; host_id: string; guest_id: string;
-  guests: number; first_name: string; last_name: string; email: string; phone: string | null; experience: string | null;
-  diet: string | null; note: string | null; currency: string; unit_price: number; total: number; deposit: number;
-  balance: number; balance_due_date: string | null; amount_paid: number; amount_refunded: number; commission_rate: number;
-  cancellation_policy: Policy; free_cancel_days: number; status: BookingStatus; on_hold: boolean; hold_reason: string | null;
-  cancelled_by: string | null; cancelled_at: string | null; balance_reminded_at: string | null; created_at: string;
+  id: string; ref: string; guest_id: string; host_id: string; retreat_id: string; retreat_date_id: string; room_option_id: string | null;
+  room_choice: string | null; guests_count: number; total_pence: number; deposit_pence: number; balance_pence: number;
+  balance_due_date: string | null; balance_rule: BalanceRule; amount_paid_pence: number; amount_refunded_pence: number;
+  commission_rate: number; referral: boolean; cancellation_policy: Policy; status: BookingStatus; booked_at: string | null;
+  cooling_off_until: string | null; card_region: CardRegion | null; stripe_payment_intent_ids: string[]; on_hold: boolean;
+  hold_reason: string | null; cancelled_by: string | null; cancelled_at: string | null; cancel_reason: string | null; created_at: string;
+}
+
+export interface BookingGuestInfo {
+  booking_id: string; arrival_local: string | null; departure_local: string | null; flight_number: string | null;
+  pickup_needed: boolean | null; travel_plan: "retreat_only" | "part_of_longer_trip" | "continuous_travel" | null;
+  yoga_level: string | null; room_id: string | null; host_notes: string | null;
+  pre_arrival_form_status: "not_sent" | "sent" | "completed";
 }
 
 export interface Payment {
-  id: string; booking_id: string; kind: "deposit" | "balance" | "full"; amount: number; currency: string;
-  status: "pending" | "authorized" | "paid" | "failed" | "cancelled" | "refunded" | "partially_refunded";
+  id: string; booking_id: string; kind: "deposit" | "balance" | "full"; amount_pence: number;
+  status: "pending" | "paid" | "failed" | "cancelled" | "refunded" | "partially_refunded";
   stripe_session_id: string | null; stripe_payment_intent: string | null; stripe_charge_id: string | null;
-  amount_refunded: number; commission: number | null; host_amount: number | null; stripe_transfer_id: string | null;
-  released_at: string | null; created_at: string;
+  card_country: string | null; card_region: CardRegion | null; amount_refunded_pence: number; paid_at: string | null; created_at: string;
+}
+
+export interface Payout {
+  id: string; booking_id: string; payment_id: string; host_id: string; kind: "main" | "holdback"; amount_pence: number;
+  commission_pence: number; card_fee_pence: number; release_date: string; status: "scheduled" | "released" | "cancelled" | "failed";
+  stripe_transfer_id: string | null; reversed_pence: number; released_at: string | null; error: string | null; created_at: string;
+}
+
+export interface ScheduleItem { time: string; title: string; kind: "yoga" | "meal" | "activity" | "free" | "travel"; note?: string }
+export interface ScheduleDay { title: string; items: ScheduleItem[] }
+export interface Schedule {
+  id: string; retreat_date_id: string; days: ScheduleDay[]; welcome_note: string | null; template: string;
+  colours: Record<string, string>; published_at: string | null; version: number; updated_at: string;
 }

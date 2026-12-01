@@ -97,7 +97,8 @@
     $('#cGuest').textContent = fmt(p);
     $('#cFee').textContent = '– ' + fmt(p * 0.12);
     $('#cKeep').textContent = fmt(p * 0.88);
-    $('#cOther').textContent = fmt(p * 0.85 - 10 - p * 0.03); // 15% + ~3% processing + payout fee
+    if ($('#cIntl')) { $('#cIntl').textContent = '– ' + fmt(p * 0.02); $('#cKeepIntl').textContent = fmt(p * 0.86); }
+    if ($('#cOther')) $('#cOther').textContent = fmt(p * 0.85 - 10 - p * 0.03); // 15% + ~3% processing + payout fee
   };
   range.addEventListener('input', calc);
   calc();

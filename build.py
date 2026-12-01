@@ -244,7 +244,7 @@ def package(pages: list[Path], site: dict) -> None:
     shutil.copytree(ROOT / "assets", out / "assets", ignore=shutil.ignore_patterns(".DS_Store"))
     (out / ".nojekyll").write_text("")  # serve files as they are, no Jekyll processing
     if site.get("custom_domain"):
-        (out / "CNAME").write_text(site["custom_domain"] + "\n")
+        (out / "CNAME").write_text(site["custom_domain"])  # no newline: matches what GitHub writes
     zip_path = ROOT / "findyogaretreats-upload.zip"
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(out.rglob("*")):

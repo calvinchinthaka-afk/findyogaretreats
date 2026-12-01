@@ -3,56 +3,68 @@ import { SideNav } from "@/components/SideNav";
 import { Icon } from "@/components/Icon";
 import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
-import { money, today, longDate } from "@/lib/format";
+import { money, today, longDate, dateRange } from "@/lib/format";
 import { env } from "@/lib/env";
 
 export const metadata = { title: "Host dashboard | FindYogaRetreats", robots: { index: false } };
 
-export default async function HostHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function HostHome() {
   const v = await requireHost("/host");
-  const sp = await searchParams;
   const db = admin();
   const h = v.host;
-  const [{ data: retreats }, { data: bookings }, { data: payments }] = await Promise.all([
+  const [{ data: retreats }, { data: bookings }, { data: payouts }, { data: dates }, { count: unread }] = await Promise.all([
     db.from("retreats").select("id, title, status").eq("host_id", h.id).neq("status", "archived"),
-    db.from("bookings").select("id, status, total, currency, date:retreat_dates(start_date)").eq("host_id", h.id).in("status", ["confirmed", "requested", "completed"]),
-    db.from("payments").select("amount, amount_refunded, host_amount, released_at, status, booking:bookings!inner(host_id, commission_rate)").eq("booking.host_id", h.id).in("status", ["paid", "partially_refunded"]),
+    db.from("bookings").select("id, status, total_pence, guests_count, booked_at").eq("host_id", h.id).in("status", ["confirmed", "completed"]),
+    db.from("payouts").select("amount_pence, reversed_pence, status, release_date").eq("host_id", h.id).in("status", ["scheduled", "released"]),
+    db.from("retreat_dates").select("id, start_date, end_date, capacity, spots_left, retreat:retreats!inner(title, host_id)").eq("retreat.host_id", h.id).gte("end_date", today()).order("start_date").limit(6),
+    db.from("messages").select("id, thread:threads!inner(host_id)", { count: "exact", head: true }).eq("thread.host_id", h.id).is("read_at", null).neq("sender_id", v.id),
   ]);
-  const b = (bookings ?? []) as unknown as { status: string; total: number; currency: string; date: { start_date: string } }[];
-  const requests = b.filter((x) => x.status === "requested").length;
-  const upcoming = b.filter((x) => x.status === "confirmed" && x.date.start_date >= today()).length;
-  const pays = (payments ?? []) as unknown as { amount: number; amount_refunded: number; host_amount: number | null; released_at: string | null; booking: { commission_rate: number } }[];
-  const heldForYou = pays.filter((p) => !p.released_at).reduce((s, p) => s + Math.round((p.amount - p.amount_refunded) * (1 - Number(p.booking.commission_rate))), 0);
-  const paidOut = pays.filter((p) => p.released_at).reduce((s, p) => s + (p.host_amount ?? 0), 0);
+  const bs = bookings ?? [];
+  const month = today().slice(0, 7);
+  const thisMonth = bs.filter((b) => (b.booked_at ?? "").startsWith(month));
+  const ps = payouts ?? [];
+  const scheduled = ps.filter((p) => p.status === "scheduled");
+  const next = scheduled.sort((a, b) => a.release_date.localeCompare(b.release_date))[0];
+  const paid = ps.filter((p) => p.status === "released").reduce((s, p) => s + p.amount_pence - p.reversed_pence, 0);
   const rs = retreats ?? [];
-  const live = rs.filter((r) => r.status === "approved").length;
 
   const todo: { icon: string; title: string; sub: string; href: string }[] = [];
-  if (h.status === "pending") todo.push({ icon: "shield", title: "We’re checking your host account", sub: "Usually within 2 working days. You can prepare retreats meanwhile.", href: "/host/profile" });
-  if (h.status === "rejected" || h.status === "suspended") todo.push({ icon: "info", title: `Your host account is ${h.status}`, sub: h.review_note ?? "Please contact us.", href: "/contact" });
-  if (!h.payouts_enabled) todo.push({ icon: "tag", title: "Set up payouts", sub: "Guests can’t book until you add your bank details with Stripe.", href: "/host/payouts" });
-  if (!rs.length) todo.push({ icon: "plus", title: "Add your first retreat", sub: "Takes about 15 minutes. Save as a draft any time.", href: "/host/retreats/new" });
-  if (requests) todo.push({ icon: "calendar", title: `Answer ${requests} booking request${requests > 1 ? "s" : ""}`, sub: "Requests expire after 6 days.", href: "/host/bookings" });
-  for (const r of rs.filter((x) => x.status === "changes_requested")) todo.push({ icon: "edit", title: `Changes requested: ${r.title}`, sub: "See the moderator’s note.", href: `/host/retreats/${r.id}` });
+  if (h.verification_status !== "verified") todo.push({ icon: "shield", title: "Finish verification", sub: "Your retreats go live once all five checks pass.", href: "/host/verification" });
+  if (!h.payouts_enabled) todo.push({ icon: "tag", title: "Set up payouts", sub: "Guests can’t book until your Stripe account is ready.", href: "/host/payouts" });
+  if (!rs.length) todo.push({ icon: "plus", title: "Add your first retreat", sub: "Save as a draft any time.", href: "/host/retreats/new" });
+  for (const r of rs.filter((x) => x.status === "changes_needed")) todo.push({ icon: "edit", title: `Changes needed: ${r.title}`, sub: "See the moderator’s note.", href: `/host/retreats/${r.id}` });
+  if (unread) todo.push({ icon: "chat", title: `${unread} unread message${unread > 1 ? "s" : ""}`, sub: "Fast replies help your ranking.", href: "/messages" });
+  if (h.insurance_expiry_date && h.insurance_expiry_date < new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10)) todo.push({ icon: "info", title: "Insurance renewal due", sub: `Expires ${longDate(h.insurance_expiry_date)}. Upload the new certificate.`, href: "/host/verification" });
 
   return (
     <Shell>
       <div className="wrap side-layout">
         <SideNav viewer={v} current="/host" area="host" />
         <main>
-          {sp.welcome && <p className="notice"><b>Welcome!</b> Your host account is created. Next: set up payouts and add your first retreat.</p>}
-          <div className="dash-top"><div><p className="eyebrow" style={{ marginBottom: 6 }}>{longDate(today())}</p><h1>Hello, {h.name}</h1></div><a className="btn btn-primary btn-sm" href="/host/retreats/new"><Icon name="plus" style={{ width: 16 }} /> New retreat</a></div>
+          <div className="dash-top"><div><p className="eyebrow" style={{ marginBottom: 6 }}>{longDate(today())}</p><h1>Hello, {v.profile.first_name || h.name}</h1></div><a className="btn btn-primary btn-sm" href="/host/retreats/new"><Icon name="plus" style={{ width: 16 }} /> New retreat</a></div>
           <div className="stats">
-            <div className="stat"><small>Live retreats</small><b>{live}</b><span className="flat">{rs.length} in total</span></div>
-            <div className="stat"><small>Upcoming bookings</small><b>{upcoming}</b><span className="flat">{requests} request{requests === 1 ? "" : "s"}</span></div>
-            <div className="stat"><small>Held for you</small><b>{money(heldForYou)}</b><span className="flat">paid after each retreat starts</span></div>
-            <div className="stat"><small>Paid out</small><b>{money(paidOut)}</b><span className="flat">commission {Math.round((h.commission_rate ?? env.commissionRate) * 100)}%</span></div>
+            <div className="stat"><small>Bookings this month</small><b>{thisMonth.length}</b><span className="flat">{bs.length} in total</span></div>
+            <div className="stat"><small>Booking value this month</small><b>{money(thisMonth.reduce((s, b) => s + b.total_pence, 0))}</b></div>
+            <div className="stat"><small>Next payout</small><b>{next ? money(next.amount_pence) : "—"}</b><span className="flat">{next ? longDate(next.release_date) : "none scheduled"}</span></div>
+            <div className="stat"><small>Paid to you</small><b>{money(paid)}</b><span className="flat">commission {Math.round((h.commission_rate ?? env.rates.commission) * 100)}%</span></div>
           </div>
-          <div className="panel">
-            <h2>To do</h2>
-            {todo.length ? todo.map((t) => (
-              <a key={t.title} className="task" href={t.href}><span className="ico-circle"><Icon name={t.icon} /></span><div><b>{t.title}</b><small>{t.sub}</small></div></a>
-            )) : <p className="muted">All done. Nice.</p>}
+          <div className="dash-grid">
+            <div className="panel">
+              <h2>To do</h2>
+              {todo.length ? todo.map((t) => <a key={t.title} className="task" href={t.href}><span className="ico-circle"><Icon name={t.icon} /></span><div><b>{t.title}</b><small>{t.sub}</small></div></a>) : <p className="muted">All done.</p>}
+            </div>
+            <div className="panel">
+              <h2>Upcoming dates</h2>
+              {(dates ?? []).length ? (dates ?? []).map((d) => (
+                <a key={d.id} className="task" href={`/host/dates/${d.id}`}><span className="ico-circle"><Icon name="calendar" /></span>
+                  <div><b>{(d.retreat as unknown as { title: string }).title}</b><small>{dateRange(d.start_date, d.end_date)} · {d.capacity - d.spots_left} of {d.capacity} booked · guest board</small></div></a>
+              )) : <p className="muted">No upcoming dates.</p>}
+            </div>
+          </div>
+          <div className="panel mt-2">
+            <h2>Your referral link</h2>
+            <p className="muted">Guests who book through your own link pay you a lower commission ({Math.round((h.referral_commission_rate ?? env.referralCommissionRate) * 100)}%).</p>
+            <code className="copy-line">{env.siteUrl}/r/{h.slug}</code>
           </div>
         </main>
       </div>

@@ -12,7 +12,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
   title: "FindYogaRetreats: honest yoga retreat booking",
   description: "Search, compare and book yoga retreats with real prices, real cancellation terms and real reviews.",
-  icons: { icon: "/assets/favicon.svg" },
+  icons: { icon: "/assets/favicon.svg", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Yoga Retreats", statusBarStyle: "default" },
   robots: env.previewMode ? { index: false, follow: false } : undefined,
   openGraph: { siteName: "FindYogaRetreats", type: "website" },
 };
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <script src="/assets/consent.js" defer />
         <script src="/assets/main.js" defer />
+        {process.env.NODE_ENV === "production" && <script dangerouslySetInnerHTML={{ __html: "if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))" }} />}
       </body>
     </html>
   );

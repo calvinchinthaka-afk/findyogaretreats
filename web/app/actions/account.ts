@@ -1,0 +1,37 @@
+"use server";
+import { redirect } from "next/navigation";
+import { admin } from "@/lib/supabase/server";
+import { requireViewer } from "@/lib/auth";
+
+const s = (f: FormData, k: string, max = 500) => String(f.get(k) ?? "").trim().slice(0, max) || null;
+
+export async function saveSettings(f: FormData) {
+  const v = await requireViewer("/account/settings");
+  const lang = String(f.get("preferred_language"));
+  await admin().from("profiles").update({
+    first_name: s(f, "first_name", 80), last_name: s(f, "last_name", 80), country_of_residence: s(f, "country", 2),
+    preferred_language: ["en", "de", "es", "fr"].includes(lang) ? lang : "en", marketing_opt_in: f.get("marketing") === "on",
+  }).eq("id", v.id);
+  redirect("/account/settings?saved=1");
+}
+
+const PUBLIC_FIELDS = ["profile", "photo", "bio", "yoga_level", "favourite_styles", "why_yoga", "retreat_goals"];
+
+export async function saveProfile(f: FormData) {
+  const v = await requireViewer("/account/profile");
+  const visibility = Object.fromEntries(PUBLIC_FIELDS.map((k) => [k, f.get(`pub_${k}`) === "on"]));
+  await admin().from("profiles").update({
+    bio: s(f, "bio", 1000), yoga_level: s(f, "yoga_level", 40), why_yoga: s(f, "why_yoga", 1000), retreat_goals: s(f, "retreat_goals", 1000),
+    favourite_styles: String(f.get("favourite_styles") ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
+    photo_url: (() => { const u = s(f, "photo_url", 500); return u && u.startsWith("https://") ? u : null; })(),
+    visibility,
+  }).eq("id", v.id);
+  redirect("/account/profile?saved=1");
+}
+
+/** GDPR: remove optional health information at any time. */
+export async function deleteHealthInfo() {
+  const v = await requireViewer("/account/settings");
+  await admin().from("guest_private_details").update({ health_notes: null, health_consent: false, health_consent_at: null }).eq("user_id", v.id);
+  redirect("/account/settings?saved=health");
+}

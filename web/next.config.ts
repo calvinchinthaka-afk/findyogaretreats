@@ -8,7 +8,9 @@ const config: NextConfig = {
       { source: "/host-dashboard.html", destination: "/host", permanent: true },
       { source: "/host-dashboard", destination: "/host", permanent: true },
       { source: "/booking.html", destination: "/search", permanent: true },
-      { source: "/:page([a-z0-9-]+).html", destination: "/:page", permanent: true },
+      { source: "/journal", destination: "/magazine", permanent: true },
+      { source: "/article", destination: "/magazine", permanent: true },
+      { source: "/:page((?!offline)[a-z0-9-]+).html", destination: "/:page", permanent: true },
     ];
   },
   images: { unoptimized: true },

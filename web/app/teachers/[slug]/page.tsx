@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Shell } from "@/components/Shell";
+import { RetreatCard } from "@/components/RetreatCard";
+import { admin } from "@/lib/supabase/server";
+import { isConfigured } from "@/lib/env";
+import { searchRetreats } from "@/lib/retreats";
+import { env } from "@/lib/env";
+
+type Props = { params: Promise<{ slug: string }> };
+type Teacher = { id: string; slug: string; display_name: string; photo_url: string | null; styles: string[]; certifications: { name: string; body?: string; verified?: boolean }[]; years_teaching: number | null; languages: string[]; story: Record<string, string>; host_id: string | null };
+
+const QUESTIONS: [string, string][] = [
+  ["started", "How I started"], ["why", "Why I teach"], ["inspires", "What inspires me"], ["style", "My style and what’s different"],
+  ["suits", "Who my retreats suit"], ["take_home", "What guests take home"], ["fun_fact", "A fun fact"],
+];
+
+async function load(slug: string) {
+  if (!isConfigured.supabase()) return null;
+  const { data } = await admin().from("teachers").select("*").eq("slug", slug).maybeSingle<Teacher>();
+  return data;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const t = await load((await params).slug);
+  return t ? { title: `${t.display_name}, yoga teacher | FindYogaRetreats`, description: t.story.why?.slice(0, 160) } : {};
+}
+
+/** Teacher portfolio laid out like a knowledge panel. Usable as a "link in bio". */
+export default async function TeacherPage({ params }: Props) {
+  const t = await load((await params).slug);
+  if (!t) notFound();
+  const db = admin();
+  const { data: links } = await db.from("retreat_teachers").select("retreat_id").eq("teacher_id", t.id);
+  const ids = (links ?? []).map((l) => l.retreat_id as string);
+  const retreats = ids.length ? await searchRetreats({ ids }) : [];
+  const jsonLd = {
+    "@context": "https://schema.org", "@type": "Person", name: t.display_name, image: t.photo_url ?? undefined, jobTitle: "Yoga teacher",
+    url: `${env.siteUrl}/teachers/${t.slug}`, knowsLanguage: t.languages, hasCredential: t.certifications.map((c) => ({ "@type": "EducationalOccupationalCredential", name: c.name })),
+    performerIn: retreats.flatMap((r) => r.dates.slice(0, 3).map((d) => ({ "@type": "Event", name: r.title, startDate: d.start_date, endDate: d.end_date, location: { "@type": "Place", name: [r.location, r.country].filter(Boolean).join(", ") } }))),
+  };
+  return (
+    <Shell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <main className="wrap app-page" style={{ maxWidth: 1040 }}>
+        <div className="kp">
+          <div className="kp-main">
+            <p className="eyebrow">Yoga teacher</p>
+            <h1>{t.display_name}</h1>
+            {QUESTIONS.filter(([k]) => t.story[k]).map(([k, q]) => <section key={k}><h3>{q}</h3><p>{t.story[k]}</p></section>)}
+            <h2 className="mt-3">Retreats</h2>
+            {retreats.length ? <div className="cards cols-2">{retreats.map((r) => <RetreatCard key={r.id} r={r} />)}</div> : <p className="muted">No upcoming retreats.</p>}
+          </div>
+          <aside className="kp-box panel">
+            {t.photo_url && <img src={t.photo_url} alt={t.display_name} />}
+            <dl className="kv">
+              <dt>Styles</dt><dd>{t.styles.join(", ") || "—"}</dd>
+              {t.years_teaching && <><dt>Teaching</dt><dd>{t.years_teaching} years</dd></>}
+              <dt>Languages</dt><dd>{t.languages.join(", ").toUpperCase()}</dd>
+              <dt>Certificates</dt><dd>{t.certifications.map((c) => <div key={c.name}>{c.name}{c.verified ? " ✓" : ""}</div>)}</dd>
+            </dl>
+            <p className="small muted">✓ = checked by FindYogaRetreats against the register.</p>
+          </aside>
+        </div>
+      </main>
+    </Shell>
+  );
+}

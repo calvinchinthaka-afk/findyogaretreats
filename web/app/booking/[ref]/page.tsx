@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
+import { StatusBadge } from "@/components/StatusBadge";
+import { RefundTable } from "@/components/RefundTable";
 import { requireViewer, isModerator } from "@/lib/auth";
+import { admin } from "@/lib/supabase/server";
 import { loadBooking, onCheckoutCompleted } from "@/lib/bookings";
 import { stripe } from "@/lib/stripe";
+import { isConfigured } from "@/lib/env";
 import { payBalance, guestCancel } from "@/app/actions/booking";
-import { dateRange, longDate, money, POLICY_LABEL } from "@/lib/format";
-import { refundFor, refundLine } from "@/lib/policy";
-import { StatusBadge } from "@/components/StatusBadge";
+import { dateRange, longDate, money, POLICY_LABEL, today } from "@/lib/format";
+import { refundFor } from "@/lib/policy.ts";
+import { INTERMEDIARY, INSURANCE_TIP } from "@/lib/emails";
 
 export const metadata: Metadata = { title: "Your booking | FindYogaRetreats", robots: { index: false } };
 
@@ -21,54 +25,64 @@ export default async function BookingPage({ params, searchParams }: Props) {
   let b = await loadBooking({ ref });
   if (!b || (b.guest_id !== v.id && b.host.user_id !== v.id && !isModerator(v))) redirect("/account");
 
-  // Back from Stripe before the webhook arrived: confirm the payment straight away.
-  if (sp.paid) {
+  // Back from Stripe before the webhook arrived: confirm the payment now (safe to repeat).
+  if (sp.paid && isConfigured.stripe()) {
     const pending = b.payments.filter((x) => x.status === "pending" && x.stripe_session_id);
-    for (const pay of pending) {
-      const session = await stripe().checkout.sessions.retrieve(pay.stripe_session_id!);
-      if (session.status === "complete") await onCheckoutCompleted(session);
-    }
+    for (const pay of pending) await onCheckoutCompleted(await stripe().checkout.sessions.retrieve(pay.stripe_session_id!));
     if (pending.length) b = (await loadBooking({ ref }))!;
   }
 
   const isGuest = b.guest_id === v.id;
-  const held = b.payments.filter((x) => x.status === "paid" || x.status === "partially_refunded").reduce((s, x) => s + x.amount - x.amount_refunded, 0);
-  const owed = b.status === "confirmed" ? b.total - b.amount_paid : 0;
-  const refundNow = refundFor({ policy: b.cancellation_policy, freeDays: b.free_cancel_days, startDate: b.date.start_date, deposit: b.deposit, paid: held });
-  const released = b.payments.some((x) => x.released_at);
+  const { data: info } = await admin().from("booking_guest_info").select("pre_arrival_form_status").eq("booking_id", b.id).maybeSingle();
+  const { data: sched } = await admin().from("schedules").select("published_at").eq("retreat_date_id", b.retreat_date_id).maybeSingle();
+  const held = b.payments.filter((x) => x.status === "paid" || x.status === "partially_refunded").reduce((s, x) => s + x.amount_pence - x.amount_refunded_pence, 0);
+  const owed = b.status === "confirmed" && b.balance_rule !== "on_arrival" ? b.total_pence - b.amount_paid_pence : 0;
+  const now = refundFor({ policy: b.cancellation_policy, startDate: b.date.start_date, paid: held, coolingOffUntil: b.cooling_off_until });
+  const inCoolingOff = !!b.cooling_off_until && new Date(b.cooling_off_until) > new Date();
+  const started = b.date.start_date <= today();
 
   return (
     <Shell>
-      <main className="wrap app-page" style={{ maxWidth: 860 }}>
-        {sp.paid && b.status === "confirmed" && <p className="notice"><b>Payment received.</b> We’ve emailed your confirmation.</p>}
-        {sp.paid && b.status === "requested" && <p className="notice"><b>Request sent.</b> We’ve put a hold on your card and asked the host. We’ll email you their answer.</p>}
+      <main className="wrap app-page" style={{ maxWidth: 900 }}>
+        {sp.paid && b.status === "confirmed" && <p className="notice"><b>Payment received.</b> {sp.demo ? "(Demo: simulated payment.) " : ""}We’ve emailed your confirmation.</p>}
+        {sp.paid && b.status === "pending_payment" && <p className="notice warn">We’re confirming your payment. Refresh in a moment.</p>}
         {sp.cancelled && <p className="notice">Your booking is cancelled. Any refund is on its way to your card.</p>}
-        {sp.error === "confirm" && <p className="notice error">Please tick the box to confirm you want to cancel.</p>}
+        {sp.saved && <p className="notice">Thanks, your pre-arrival details are saved and shared with your host.</p>}
+        {sp.error && <p className="notice error">{sp.error === "confirm" ? "Please tick the box to confirm you want to cancel." : sp.error}</p>}
         <p className="eyebrow">Booking {b.ref}</p>
         <h1>{b.retreat.title}</h1>
-        <div className="status-line" style={{ marginBottom: 24 }}><StatusBadge status={b.status} /> {b.on_hold && <span className="badge red">On hold: {b.hold_reason}</span>}</div>
+        <div className="status-line" style={{ marginBottom: 24 }}><StatusBadge status={b.status} />{b.on_hold && <span className="badge red">Under review</span>}{inCoolingOff && <span className="badge green">Cooling-off until {new Date(b.cooling_off_until!).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</span>}</div>
+
+        {isGuest && b.status === "confirmed" && (
+          <div className="grid-3" style={{ marginBottom: 20 }}>
+            <a className={`panel task-card${info?.pre_arrival_form_status === "completed" ? " done" : ""}`} href={`/booking/${b.ref}/pre-arrival`}><Icon name="edit" /><b>Pre-arrival form</b><small>{info?.pre_arrival_form_status === "completed" ? "Done, you can still edit it" : "Arrival, emergency contact, food needs"}</small></a>
+            <a className="panel task-card" href={`/booking/${b.ref}/schedule`}><Icon name="calendar" /><b>Schedule</b><small>{sched?.published_at ? "Your daily timetable" : "Your host is preparing it"}</small></a>
+            <a className="panel task-card" href="/messages"><Icon name="chat" /><b>Messages</b><small>Talk to {b.host.name}</small></a>
+          </div>
+        )}
 
         <div className="panel stack">
           <dl className="kv">
             <dt>Dates</dt><dd>{dateRange(b.date.start_date, b.date.end_date)}</dd>
-            <dt>Host</dt><dd>{b.host.name}</dd>
-            <dt>Room</dt><dd>{b.room.name}</dd>
-            <dt>Guests</dt><dd>{b.guests} · {b.first_name} {b.last_name}</dd>
-            <dt>Total</dt><dd>{money(b.total, b.currency)}</dd>
-            <dt>Paid</dt><dd>{money(b.amount_paid, b.currency)}{b.amount_refunded ? ` (refunded ${money(b.amount_refunded, b.currency)})` : ""}</dd>
-            {owed > 0 && <><dt>Balance</dt><dd>{money(owed, b.currency)} due by {longDate(b.balance_due_date ?? b.date.start_date)}</dd></>}
-            <dt>Cancellation</dt><dd>{POLICY_LABEL[b.cancellation_policy]} · {refundLine(b.cancellation_policy, b.free_cancel_days, b.date.start_date)}</dd>
+            <dt>Host</dt><dd><a href={`/hosts/${b.host.slug}`}>{b.host.name}</a></dd>
+            {b.room_choice && <><dt>Room</dt><dd>{b.room_choice}</dd></>}
+            <dt>Guests</dt><dd>{b.guests_count}</dd>
+            <dt>Total</dt><dd>{money(b.total_pence)}</dd>
+            <dt>Paid</dt><dd>{money(b.amount_paid_pence)}{b.amount_refunded_pence ? ` (refunded ${money(b.amount_refunded_pence)})` : ""}</dd>
+            {owed > 0 && <><dt>Balance</dt><dd>{money(owed)} due by {longDate(b.balance_due_date ?? b.date.start_date)}</dd></>}
+            {b.balance_rule === "on_arrival" && b.total_pence > b.amount_paid_pence && b.status === "confirmed" && <><dt>On arrival</dt><dd>{money(b.total_pence - b.amount_paid_pence)} paid to the host</dd></>}
+            <dt>Cancellation</dt><dd>{POLICY_LABEL[b.cancellation_policy]}</dd>
           </dl>
-          {owed > 0 && isGuest && (
-            <form action={payBalance}><input type="hidden" name="ref" value={b.ref} /><button className="btn btn-primary" type="submit">Pay balance of {money(owed, b.currency)}</button></form>
-          )}
-          <div className="secure-note"><Icon name="shield" /> {released ? "This retreat has started and the host has been paid." : "Your payments are held by FindYogaRetreats until the retreat starts."}</div>
+          {owed > 0 && isGuest && <form action={payBalance}><input type="hidden" name="ref" value={b.ref} /><button className="btn btn-primary" type="submit">Pay balance of {money(owed)}</button></form>}
+          {b.status === "confirmed" && <RefundTable policy={b.cancellation_policy} startDate={b.date.start_date} deposit={b.deposit_pence} total={b.balance_rule === "on_arrival" ? b.deposit_pence : b.total_pence} balanceDueDate={b.balance_due_date} bookedOn={(b.booked_at ?? b.created_at).slice(0, 10)} />}
+          <div className="secure-note"><Icon name="shield" /> {INTERMEDIARY}</div>
+          <p className="small muted" style={{ margin: 0 }}>{INSURANCE_TIP}</p>
         </div>
 
-        {isGuest && b.status === "confirmed" && !released && (
+        {isGuest && b.status === "confirmed" && !started && (
           <details className="panel mt-2">
             <summary style={{ cursor: "pointer", fontWeight: 600 }}>Cancel this booking</summary>
-            <p className="mt-1">If you cancel today you get <b>{money(refundNow.refund, b.currency)}</b> back. {refundNow.rule}</p>
+            <p className="mt-1">If you cancel now you get <b>{money(now.refund)}</b> back. {now.rule}</p>
             <form action={guestCancel} className="stack">
               <input type="hidden" name="ref" value={b.ref} />
               <label className="check"><input type="checkbox" name="confirm" value="yes" /> Yes, cancel my booking</label>
@@ -76,11 +90,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
             </form>
           </details>
         )}
-        <div className="row mt-2">
-          <a className="btn btn-dark" href="/account">My trips</a>
-          <a className="btn btn-outline" href={`/retreats/${b.retreat.slug}`}>View retreat</a>
-          <a className="btn btn-outline" href="/messages">Messages</a>
-        </div>
+        {isGuest && started && b.status !== "cancelled" && <p className="notice mt-2">Need help during or after your retreat? <a href="/contact?topic=booking">Contact our team</a>, 7 days a week.</p>}
+        <div className="row mt-2"><a className="btn btn-dark" href="/account">My trips</a><a className="btn btn-outline" href={`/retreats/${b.retreat.slug}`}>View retreat</a></div>
       </main>
     </Shell>
   );
