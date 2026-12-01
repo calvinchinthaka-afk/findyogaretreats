@@ -1,3 +1,4 @@
+import { AskEmily } from "@/components/AskEmily";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { Shell } from "@/components/Shell";
@@ -47,6 +48,9 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
         {!list.length && <p className="muted">The first issue is on its way.</p>}
         <div className="panel mt-3 row between"><div><h2 style={{ margin: 0, fontSize: 22 }}>The quarterly Magazine</h2><p className="muted" style={{ margin: 0 }}>Our long reads as a page-turning magazine, four times a year. Read online or download.</p></div><a className="btn btn-dark" href="/magazine">Read the Magazine</a></div>
       </main>
+      <AskEmily band title="Ask Emily" lede="Have a question after reading? Emily can answer it, and find retreats that match."
+          suggestions={["What should I pack for a retreat?", "Best time to go to Bali", "A first retreat for a beginner", "Silent retreats in Asia"]}
+          placeholder="Ask Emily a question about retreats…" />
     </Shell>
   );
 }

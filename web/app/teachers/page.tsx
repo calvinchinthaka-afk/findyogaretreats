@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { TeacherCard } from "@/components/TeacherCard";
+import { AskEmily } from "@/components/AskEmily";
 import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
 import { listTeachers, teacherOptions, langName } from "@/lib/teachers";
 
@@ -78,6 +79,9 @@ export default async function Teachers({ searchParams }: { searchParams: Promise
               : <p className="muted">No teachers match yet. Try fewer filters.</p>}
           </div>
         </section>
+        <AskEmily band title="Not sure who to choose? Ask Emily" lede="Tell Emily how you like to practise and she’ll suggest teachers, and the retreats they lead."
+          suggestions={["A gentle Yin teacher for a beginner", "Someone who teaches Ashtanga in India", "A teacher who speaks Spanish", "Who runs women-only retreats?"]}
+          placeholder="Ask Emily: the kind of teacher you’d love to practise with…" />
         <section className="band">
           <div className="wrap grid-2" style={{ gap: 48, alignItems: "center" }}>
             <div>

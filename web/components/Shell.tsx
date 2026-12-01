@@ -1,6 +1,7 @@
 import { getViewer, isModerator } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { Icon } from "./Icon";
+import { EmilyLauncher } from "./EmilyLauncher";
 
 type Nav = "search" | "destinations" | "teacher-training" | "journal" | string;
 
@@ -70,6 +71,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
       </div>
 
       {children}
+      <EmilyLauncher />
 
       {footer && (
         <footer className="site-footer">

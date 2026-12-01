@@ -1,3 +1,4 @@
+import { AskEmily } from "./AskEmily";
 import { MagazineIssue, MagazineBar } from "./MagazineIssue";
 import { downloadIssue } from "@/app/actions/magazine";
 import type { Issue, MagPage } from "@/lib/magazine";
@@ -40,6 +41,9 @@ export function IssueView({ issue, pages, all, sp }: { issue: Issue; pages: MagP
           </div>
         </div>
       </section>
+      <AskEmily title="Ask Emily about anything you read" lede="Read about a place or a teacher you liked? Ask Emily to find retreats like it."
+          suggestions={["Retreats like the Algarve feature", "Is a first retreat right for me?", "What should I pack?", "Retreats with Sari Dewi"]}
+          placeholder="Ask Emily about a story, a place or a teacher…" />
       <script src="/assets/magazine.js" defer />
     </main>
   );

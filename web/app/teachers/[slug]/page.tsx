@@ -28,7 +28,8 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await load((await params).slug);
   if (!t) return {};
-  const description = (t.story.why ?? `${t.display_name} teaches ${t.styles.join(", ") || "yoga"} on retreats. Certificates, story and upcoming retreats.`).slice(0, 160);
+  const place = [t.location, t.country].filter(Boolean).join(", ");
+  const description = `${t.display_name} teaches ${t.styles.join(", ") || "yoga"}${place ? ` in ${place}` : ""}. ${t.tagline ?? t.story.why ?? ""} Verified certificates and upcoming retreats.`.replace(/\s+/g, " ").slice(0, 160);
   return { title: `${t.display_name}, Yoga Teacher | FindYogaRetreats`, description, alternates: { canonical: `/teachers/${t.slug}` },
     openGraph: { type: "profile", title: `${t.display_name}, yoga teacher`, description, images: t.photo_url ? [t.photo_url] : undefined } };
 }

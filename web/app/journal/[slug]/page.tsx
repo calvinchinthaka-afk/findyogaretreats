@@ -1,3 +1,4 @@
+import { AskEmily } from "@/components/AskEmily";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
@@ -43,6 +44,9 @@ export default async function ArticlePage({ params }: Props) {
         {(a.host || a.retreat) && <div className="panel mt-3 row between"><b>{a.retreat ? a.retreat.title : a.host!.name}</b>
           <a className="btn btn-dark btn-sm" href={a.retreat ? `/retreats/${a.retreat.slug}` : `/hosts/${a.host!.slug}`}>{a.retreat ? "See the retreat" : "Meet the host"}</a></div>}
       </main>
+      <AskEmily band title="Ask Emily" lede="Have a question after reading? Emily can answer it, and find retreats that match."
+          suggestions={["What should I pack for a retreat?", "Best time to go to Bali", "A first retreat for a beginner", "Silent retreats in Asia"]}
+          placeholder="Ask Emily a question about retreats…" />
     </Shell>
   );
 }

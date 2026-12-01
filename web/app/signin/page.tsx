@@ -1,3 +1,4 @@
+import { AskEmily } from "@/components/AskEmily";
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
@@ -79,6 +80,9 @@ export default async function SignIn({ searchParams }: Props) {
           </div>
         </div>
       </main>
+      <AskEmily title="Stuck? Ask Emily" lede="Questions about signing in, your password, your account or becoming a host? Emily can help."
+        suggestions={["I forgot my password", "How do I sign in as a host?", "Do I need an account to book?", "How do I delete my account?"]}
+        placeholder="Ask Emily about signing in or your account…" />
     </Shell>
   );
 }

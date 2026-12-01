@@ -5,6 +5,7 @@ import { JsonLdRaw } from "@/components/JsonLd";
 import { searchRetreats } from "@/lib/retreats";
 import { featuredTeachers } from "@/lib/teachers";
 import { TeacherCard } from "@/components/TeacherCard";
+import { Emily } from "@/components/Emily";
 
 export const dynamic = "force-dynamic";
 export const metadata = { alternates: { canonical: "/" } };
@@ -18,6 +19,19 @@ export default async function Home() {
     <Shell hero>
       <JsonLdRaw json={c.jsonld ?? ""} />
       <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: c.html.slice(0, cut) }} />
+      <section className="emily-section" id="emily" aria-labelledby="emilyTitle">
+        <div className="wrap">
+          <div className="emily-intro">
+            <span className="emily-face" aria-hidden="true">E</span>
+            <div>
+              <p className="eyebrow">Let us help you choose</p>
+              <h2 id="emilyTitle">Talk to Emily, our digital yogi</h2>
+              <p className="lede">Tell Emily what you’re looking for, by typing or out loud. She’ll suggest retreats and teachers that fit, and guide you through to booking.</p>
+            </div>
+          </div>
+          <Emily />
+        </div>
+      </section>
       {live.length > 0 && (
         <section>
           <div className="wrap">

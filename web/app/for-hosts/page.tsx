@@ -1,3 +1,4 @@
+import { AskEmily } from "@/components/AskEmily";
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 import { JsonLdRaw } from "@/components/JsonLd";
@@ -74,6 +75,9 @@ export default async function ForHosts({ searchParams }: Props) {
       <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: facts }} />
       </div>
       <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: after }} />
+      <AskEmily band title="Questions about hosting? Ask Emily" lede="Ask about the checks, insurance, commission, payouts, the free courses or how to list your first retreat."
+        suggestions={["What insurance do I need?", "How much commission do you take?", "When do I get paid?", "What are the free courses?"]}
+        placeholder="Ask Emily about hosting with us…" />
     </Shell>
   );
 }
