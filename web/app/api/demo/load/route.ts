@@ -27,7 +27,7 @@ export async function POST() {
   const log = console.log;
   console.log = (...a: unknown[]) => { lines.push(a.join(" ")); log(...a); };
   try {
-    await runDemo(db, undefined);
+    await runDemo(db, process.env.DEMO_PASSWORD || undefined);
   } catch (e) {
     return Response.json({ ok: false, error: (e as Error).message, log: lines }, { status: 500 });
   } finally {

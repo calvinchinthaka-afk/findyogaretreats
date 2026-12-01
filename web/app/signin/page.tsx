@@ -47,7 +47,8 @@ export default async function SignIn({ searchParams }: Props) {
                 <form action={signInWithGoogle}><input type="hidden" name="next" value={next} /><button type="submit" className="btn btn-outline social-btn" style={{ width: "100%" }}>Continue with Google</button></form>
                 <div className="or">or with email</div>
                 <form action={mode === "up" ? signUp : signIn} className="stack">
-                  <input type="hidden" name="next" value={next} />
+                  {/* No ?next= given: sign-in sends each person to their own area (admin, host or guest). */}
+                  <input type="hidden" name="next" value={mode === "up" ? next : sp.next ?? ""} />
                   {mode === "up" && <>
                     <div className="form-grid">
                       <div className="fld"><label htmlFor="fn">First name</label><input id="fn" name="first_name" autoComplete="given-name" required /></div>

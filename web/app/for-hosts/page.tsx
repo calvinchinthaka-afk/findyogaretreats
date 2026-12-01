@@ -53,7 +53,7 @@ export default async function ForHosts({ searchParams }: Props) {
           <form action={signInWithGoogle}><input type="hidden" name="next" value={up ? "/host/apply" : next} /><button type="submit" className="btn btn-outline btn-lg" style={{ width: "100%" }}>Continue with Google</button></form>
           <div className="or">or with email</div>
           <form action={up ? signUp : signIn} className="stack">
-            <input type="hidden" name="next" value={up ? "/host/apply" : next} />
+            <input type="hidden" name="next" value={up ? "/host/apply" : sp.next?.startsWith("/") ? sp.next : ""} />
             <input type="hidden" name="from" value="for-hosts" />
             {up && (
               <div className="form-grid">
