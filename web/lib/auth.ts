@@ -40,7 +40,9 @@ export async function requireViewer(next = "/account"): Promise<Viewer> {
 
 /** Signed-in user with a host account. Others go to the host sign-up. */
 export async function requireHost(next = "/host"): Promise<Viewer & { host: Host }> {
-  const v = await requireViewer(next);
+  const signedIn = await getViewer();
+  if (!signedIn) redirect(`/for-hosts?next=${encodeURIComponent(next)}#sign-in`);
+  const v = signedIn;
   if (!v.host) redirect("/host/apply");
   return v as Viewer & { host: Host };
 }

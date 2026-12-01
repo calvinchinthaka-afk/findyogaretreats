@@ -16,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/search`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE}/community`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
     { url: `${SITE}/magazine`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${SITE}/for-hosts`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE}/contact`, lastModified: now, changeFrequency: "yearly", priority: 0.4 },
     ...CONTENT_PAGES.filter((p) => !PRIVATE_CONTENT.has(p)).map((p) => ({ url: `${SITE}/${p}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.6 })),
   ];

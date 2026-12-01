@@ -16,21 +16,23 @@ async function origin() {
   return host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : env.siteUrl;
 }
 
-const back = (mode: string, next: string, error: string) =>
-  `/signin?mode=${mode}&next=${encodeURIComponent(next)}&error=${encodeURIComponent(error)}`;
+const back = (mode: string, next: string, error: string, from?: FormDataEntryValue | null) =>
+  from === "for-hosts"
+    ? `/for-hosts?mode=${mode}&error=${encodeURIComponent(error)}#sign-in`
+    : `/signin?mode=${mode}&next=${encodeURIComponent(next)}&error=${encodeURIComponent(error)}`;
 
 export async function signIn(formData: FormData) {
   const next = safeNext(formData.get("next"));
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: String(formData.get("email")), password: String(formData.get("password")) });
-  if (error) redirect(back("in", next, error.message === "Email not confirmed" ? "Please confirm your email first. Check your inbox." : "Wrong email or password."));
+  if (error) redirect(back("in", next, error.message === "Email not confirmed" ? "Please confirm your email first. Check your inbox." : "Wrong email or password.", formData.get("from")));
   redirect(next);
 }
 
 export async function signUp(formData: FormData) {
   const next = safeNext(formData.get("next"));
   const password = String(formData.get("password"));
-  if (password.length < 10) redirect(back("up", next, "Use at least 10 characters for your password."));
+  if (password.length < 10) redirect(back("up", next, "Use at least 10 characters for your password.", formData.get("from")));
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email")),
@@ -45,8 +47,8 @@ export async function signUp(formData: FormData) {
       emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
-  if (error) redirect(back("up", next, error.message));
-  if (!data.session) redirect(`/signin?mode=check&next=${encodeURIComponent(next)}`);
+  if (error) redirect(back("up", next, error.message, formData.get("from")));
+  if (!data.session) redirect(formData.get("from") === "for-hosts" ? "/for-hosts?mode=up&check=1#sign-in" : `/signin?mode=check&next=${encodeURIComponent(next)}`);
   redirect(next);
 }
 

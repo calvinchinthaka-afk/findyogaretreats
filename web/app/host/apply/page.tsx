@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/Shell";
-import { requireViewer } from "@/lib/auth";
+import { getViewer } from "@/lib/auth";
 import { applyAsHost } from "@/app/actions/host";
 import { env } from "@/lib/env";
 import { COUNTRIES } from "@/lib/countries";
@@ -9,7 +9,8 @@ export const metadata = { title: "Become a host | FindYogaRetreats", robots: { i
 
 
 export default async function Apply({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireViewer("/host/apply");
+  const v = await getViewer();
+  if (!v) redirect("/for-hosts?mode=up#sign-in");
   if (v.host) redirect("/host");
   const sp = await searchParams;
   return (

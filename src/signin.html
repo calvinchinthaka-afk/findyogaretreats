@@ -8,9 +8,10 @@
     <div class="auth-box">
       <h1 id="authTitle">Welcome back</h1>
       <p class="muted" style="margin:0">Sign in to see your trips, messages and wishlist.</p>
-      <div class="seg" role="tablist">
+      <div class="seg three" role="tablist">
         <button type="button" role="tab" aria-selected="true" data-auth="in">Sign in</button>
         <button type="button" role="tab" aria-selected="false" data-auth="up">Create account</button>
+        <a role="tab" aria-selected="false" href="for-hosts.html#sign-in">Hosts</a>
       </div>
       <button type="button" class="btn btn-outline social-btn">Continue with Google</button>
       <button type="button" class="btn btn-outline social-btn">Continue with Apple</button>
@@ -22,7 +23,8 @@
         <label class="check" data-up hidden><input type="checkbox"> Send me the newsletter (twice a month, no spam)</label>
         <button class="btn btn-primary" type="submit" id="authBtn">Sign in</button>
       </form>
-      <p class="small muted mt-2">By continuing you agree to our <a href="legal.html#terms" style="text-decoration:underline">terms</a> and <a href="legal.html#privacy" style="text-decoration:underline">privacy policy</a>. Are you a host? <a href="host-dashboard.html" style="text-decoration:underline">Host sign in</a></p>
+      <div class="host-cta"><svg class="icon"><use href="#i-home"/></svg><div><b>Are you a retreat host?</b><small>Sign in to your host dashboard, or find out how to become a host.</small></div><a class="btn btn-sm" href="for-hosts.html#sign-in">Host sign in</a></div>
+      <p class="small muted mt-2">By continuing you agree to our <a href="legal.html#terms" style="text-decoration:underline">terms</a> and <a href="legal.html#privacy" style="text-decoration:underline">privacy policy</a>. </p>
     </div>
   </div>
 </main>

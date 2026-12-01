@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
+import { Icon } from "@/components/Icon";
 import { signIn, signUp, signInWithGoogle, sendReset, demoSignIn } from "@/app/actions/auth";
 import { env } from "@/lib/env";
 import { COUNTRIES } from "@/lib/countries";
@@ -41,7 +42,7 @@ export default async function SignIn({ searchParams }: Props) {
               <>
                 <h1>{mode === "up" ? "Create your account" : "Welcome back"}</h1>
                 <p className="muted" style={{ margin: 0 }}>{mode === "up" ? "Book retreats, message hosts and keep your trips in one place." : "Sign in to see your trips, messages and bookings."}</p>
-                <div className="seg" role="tablist">{tab("in", "Sign in")}{tab("up", "Create account")}</div>
+                <div className="seg three" role="tablist">{tab("in", "Sign in")}{tab("up", "Create account")}<a role="tab" aria-selected={false} href="/for-hosts#sign-in">Hosts</a></div>
                 {sp.error && <p className="notice error">{sp.error}</p>}
                 <form action={signInWithGoogle}><input type="hidden" name="next" value={next} /><button type="submit" className="btn btn-outline social-btn" style={{ width: "100%" }}>Continue with Google</button></form>
                 <div className="or">or with email</div>
@@ -70,7 +71,8 @@ export default async function SignIn({ searchParams }: Props) {
                     ))}</div>
                   </div>
                 )}
-                <p className="small muted mt-2">By continuing you agree to our <a href="/legal#terms" style={{ textDecoration: "underline" }}>terms</a> and <a href="/legal#privacy" style={{ textDecoration: "underline" }}>privacy policy</a>. Hosts sign in here too.</p>
+                <div className="host-cta"><Icon name="home" /><div><b>Are you a retreat host?</b><small>Sign in to your host dashboard, or find out how to become a host.</small></div><a className="btn btn-sm" href="/for-hosts#sign-in">Host sign in</a></div>
+                <p className="small muted mt-2">By continuing you agree to our <a href="/legal#terms" style={{ textDecoration: "underline" }}>terms</a> and <a href="/legal#privacy" style={{ textDecoration: "underline" }}>privacy policy</a>.</p>
               </>
             )}
           </div>

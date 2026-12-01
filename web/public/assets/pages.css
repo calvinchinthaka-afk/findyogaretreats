@@ -600,3 +600,37 @@
 /* Tab panes after the first use h2 (one h1 per page) but look the same. */
 .pane-head .pane-title, .dash-top .pane-title { font-size: clamp(28px, 3vw, 38px); margin: 0; }
 .confirm .done-title { font-size: clamp(34px, 4vw, 48px); }
+
+/* ---------- For hosts page ---------- */
+.btn-lg { padding: 16px 26px; font-size: 16.5px; }
+.host-hero { padding-bottom: 24px; }
+.host-top { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 48px; align-items: start; padding-bottom: 56px; }
+.host-auth { border: 2px solid var(--forest-2); }
+.host-auth h2 { font-size: 30px; }
+.host-auth .btn { width: 100%; }
+.host-auth .seg { margin: 0 0 18px; }
+.host-facts h2 { font-size: 28px; }
+.host-steps { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; counter-reset: step; }
+.host-steps li { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; counter-increment: step; position: relative; }
+.host-steps li::before { content: counter(step); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--forest); color: #fff; font-weight: 700; margin-bottom: 12px; }
+.host-steps h3 { font-size: 19px; margin-bottom: 6px; }
+.host-steps p { margin: 0; color: var(--ink-2); font-size: 15px; }
+/* Sign-in page: host entry is easy to find */
+.seg.three { grid-template-columns: repeat(3, 1fr); }
+.seg a { text-align: center; border-radius: 999px; padding: 10px; font-weight: 600; font-size: 14.5px; color: var(--ink-2); }
+.seg a[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.host-cta { display: flex; gap: 14px; align-items: center; margin-top: 22px; padding: 18px 20px; border-radius: var(--radius); background: var(--forest); color: #fff; }
+.host-cta .icon { width: 28px; height: 28px; flex: none; }
+.host-cta b { display: block; font-size: 17px; }
+.host-cta small { opacity: .85; }
+.host-cta .btn { margin-left: auto; background: #fff; color: var(--forest); }
+.nav-pill.nav-host { font-weight: 700; }
+@media (max-width: 960px) {
+  .host-top { grid-template-columns: 1fr; }
+  .host-steps { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .host-steps { grid-template-columns: 1fr; }
+  .host-cta { flex-wrap: wrap; }
+  .host-cta .btn { margin-left: 0; width: 100%; }
+}
