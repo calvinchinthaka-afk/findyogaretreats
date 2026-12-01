@@ -31,7 +31,7 @@ export default async function Messages() {
                 );
               })}
             </div>
-          ) : <div className="empty"><div className="ico-circle"><Icon name="chat" /></div><h3>No messages yet</h3><p>Questions you send to hosts, and their replies, appear here.</p></div>}
+          ) : <div className="empty"><div className="ico-circle"><Icon name="chat" /></div><h2>No messages yet</h2><p>Questions you send to hosts, and their replies, appear here.</p></div>}
         </main>
       </div>
     </Shell>

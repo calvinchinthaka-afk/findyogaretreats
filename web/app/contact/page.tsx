@@ -1,15 +1,17 @@
 import { Shell } from "@/components/Shell";
+import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { Icon } from "@/components/Icon";
 import { getViewer } from "@/lib/auth";
 import { sendContact } from "@/app/actions/contact";
 
-export const metadata = { title: "Contact Us | FindYogaRetreats", description: "Talk to a real person about choosing or booking a yoga retreat." };
+export const metadata = { title: "Contact Us: Talk to a Real Person | FindYogaRetreats", description: "Talk to a real person about choosing or booking a yoga retreat. Send us a message and we reply within one working day, 7 days a week.", alternates: { canonical: "/contact" } };
 
 export default async function Contact({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const v = await getViewer();
   return (
     <Shell>
+      <JsonLd data={[breadcrumb("/contact", [["Contact", "/contact"]]), webPage("/contact", { type: "ContactPage", name: "Contact FindYogaRetreats", description: "Talk to a real person about choosing or booking a yoga retreat." })]} />
       <main>
         <section className="page-hero"><div className="wrap">
           <p className="eyebrow">Contact</p>

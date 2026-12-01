@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { ArticleBody, KIND_LABEL } from "@/components/Article";
@@ -26,10 +27,11 @@ export default async function ArticlePage({ params }: Props) {
   const a = await load((await params).slug);
   if (!a) notFound();
   if (a.status !== "published" && !isModerator(await getViewer())) notFound();
-  const jsonLd = { "@context": "https://schema.org", "@type": "Article", headline: a.title, image: a.cover_url ?? undefined, datePublished: a.published_at, author: { "@type": "Person", name: a.author_name ?? "FindYogaRetreats" }, publisher: { "@type": "Organization", name: "FindYogaRetreats", url: env.siteUrl } };
+  const jsonLd = { "@type": a.kind === "sponsored" ? "AdvertiserContentArticle" : "Article", "@id": `${SITE}/magazine/${a.slug}#article`, mainEntityOfPage: { "@id": `${SITE}/magazine/${a.slug}#webpage` }, inLanguage: "en-GB", headline: a.title, description: a.excerpt ?? undefined, image: a.cover_url ?? undefined, datePublished: a.published_at, author: { "@type": "Person", name: a.author_name ?? "FindYogaRetreats" }, publisher: { "@id": `${SITE}/#organization` }, ...(a.host ? { about: { "@type": "Organization", name: a.host.name, url: `${SITE}/hosts/${a.host.slug}` } } : {}) };
   return (
     <Shell nav="magazine">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={[breadcrumb(`/magazine/${a.slug}`, [["Magazine", "/magazine"], [a.title, `/magazine/${a.slug}`]]),
+        webPage(`/magazine/${a.slug}`, { name: a.title, description: a.excerpt ?? undefined, image: a.cover_url ?? undefined, mainEntity: `${SITE}/magazine/${a.slug}#article` }), jsonLd]} />
       <main className="wrap app-page" style={{ maxWidth: 780 }}>
         <a className="link-arrow small" href="/magazine">← Magazine</a>
         <p className="eyebrow mt-1">{KIND_LABEL[a.kind]}{a.kind === "sponsored" ? " · Paid partnership" : ""}</p>

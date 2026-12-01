@@ -56,7 +56,7 @@ export default async function HostBookings({ searchParams }: { searchParams: Pro
                       <p className="small muted" style={{ margin: 0 }}>The guest gets a full refund. Host cancellations count towards your reliability score.</p>
                       <button className="btn btn-outline btn-sm" type="submit">Cancel and refund in full</button></form></details>)}</td>
               </tr>))}</tbody>
-          </table></div></div> : <div className="empty"><h3>Nothing here yet</h3><p>Bookings will appear here.</p></div>}
+          </table></div></div> : <div className="empty"><h2>Nothing here yet</h2><p>Bookings will appear here.</p></div>}
         </main>
       </div>
     </Shell>

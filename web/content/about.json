@@ -1,5 +1,6 @@
 {
- "title": "About Us | FindYogaRetreats",
+ "jsonld": "{\"@context\": \"https://schema.org\", \"@graph\": [{\"@type\": \"BreadcrumbList\", \"@id\": \"https://findyogaretreats.com/about#breadcrumb\", \"itemListElement\": [{\"@type\": \"ListItem\", \"position\": 1, \"name\": \"Home\", \"item\": \"https://findyogaretreats.com/\"}, {\"@type\": \"ListItem\", \"position\": 2, \"name\": \"Booking a retreat should feel as calm as the retreat itself\", \"item\": \"https://findyogaretreats.com/about\"}]}, {\"@type\": \"AboutPage\", \"@id\": \"https://findyogaretreats.com/about#webpage\", \"url\": \"https://findyogaretreats.com/about\", \"name\": \"About FindYogaRetreats: Honest Retreat Booking\", \"description\": \"Why we started FindYogaRetreats: an honest way to find and book yoga retreats, with real prices, clear cancellation terms and verified reviews.\", \"isPartOf\": {\"@id\": \"https://findyogaretreats.com/#website\"}, \"inLanguage\": \"en-GB\", \"primaryImageOfPage\": {\"@type\": \"ImageObject\", \"url\": \"https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1200&h=630&q=75\"}, \"breadcrumb\": {\"@id\": \"https://findyogaretreats.com/about#breadcrumb\"}}]}",
+ "title": "About FindYogaRetreats: Honest Retreat Booking",
  "description": "Why we started FindYogaRetreats: an honest way to find and book yoga retreats, with real prices, clear cancellation terms and verified reviews.",
  "header": "solid",
  "body_class": "",

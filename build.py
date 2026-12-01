@@ -98,7 +98,7 @@ def page_url(site: dict, stem: str) -> str:
     return base + "/" if stem == "index" else f"{base}/{stem}.html"
 
 
-def seo_tags(meta: dict, stem: str, site: dict) -> str:
+def seo_tags(meta: dict, stem: str, site: dict, body: str = "") -> str:
     """Canonical, social sharing, robots, Search Console and (consent-gated) Analytics tags."""
     esc = lambda s: html.escape(s, quote=True)
     url = page_url(site, stem)
@@ -122,7 +122,63 @@ def seo_tags(meta: dict, stem: str, site: dict) -> str:
     # Google Analytics 4: only the settings go in the page. assets/consent.js loads
     # Google's script *after* the visitor accepts analytics cookies (UK PECR / GDPR).
     lines.append(f'  <script>window.FYR_GA_ID = "{site.get("ga_measurement_id", "")}";</script>')
+    if not meta.get("private"):
+        lines.append(structured_data(meta, stem, body, site))
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Structured data (schema.org JSON-LD). Every public page gets Organization,
+# WebSite, WebPage and BreadcrumbList; FAQPage and ItemList are taken from the
+# page itself; page-specific nodes come from the "schema" key in the meta line.
+# ---------------------------------------------------------------------------
+def _text(s: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
+
+
+def structured_data(meta: dict, stem: str, body: str, site: dict) -> str:
+    base = site["site_url"].rstrip("/")
+    url = page_url(site, stem)
+    org = {"@type": "Organization", "@id": f"{base}/#organization", "name": site["site_name"], "url": f"{base}/",
+           "logo": {"@type": "ImageObject", "url": f"{base}/assets/favicon.svg"},
+           "description": "A marketplace to find and book yoga retreats, with honest prices, plain-number cancellation terms and verified hosts."}
+    website = {"@type": "WebSite", "@id": f"{base}/#website", "url": f"{base}/", "name": site["site_name"], "inLanguage": "en-GB",
+               "publisher": {"@id": f"{base}/#organization"},
+               "potentialAction": {"@type": "SearchAction", "target": {"@type": "EntryPoint", "urlTemplate": f"{base}/search.html?q={{search_term_string}}"},
+                                   "query-input": "required name=search_term_string"}}
+    h1 = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
+    name = meta.get("crumb") or (_text(h1.group(1)) if h1 else meta["title"].split(" | ")[0])
+    graph = [org, website]
+    page = {"@type": meta.get("page_type", "WebPage"), "@id": f"{url}#webpage", "url": url, "name": meta["title"],
+            "description": meta.get("description", ""), "isPartOf": {"@id": f"{base}/#website"}, "inLanguage": "en-GB",
+            "primaryImageOfPage": {"@type": "ImageObject", "url": meta.get("image", site["default_share_image"])}}
+    if stem != "index":
+        crumbs = [("Home", f"{base}/")] + [(n, f"{base}/{u}") for n, u in meta.get("crumbs", [])] + [(name, url)]
+        graph.append({"@type": "BreadcrumbList", "@id": f"{url}#breadcrumb", "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate(crumbs)]})
+        page["breadcrumb"] = {"@id": f"{url}#breadcrumb"}
+    else:
+        page["about"] = {"@id": f"{base}/#organization"}
+    graph.append(page)
+    # Questions and answers written on the page (<details><summary>Q</summary><p>A</p></details>).
+    faqs = [(_text(q), _text(a)) for q, a in re.findall(r"<details[^>]*>\s*<summary>(.*?)</summary>(.*?)</details>", body, re.S)]
+    faqs = [(q, a) for q, a in faqs if q.endswith("?") and a]
+    if len(faqs) >= 2:
+        graph.append({"@type": "FAQPage", "@id": f"{url}#faq", "isPartOf": {"@id": f"{url}#webpage"}, "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faqs]})
+    # Retreat cards on the page become an ItemList.
+    cards = re.findall(r'<article class="card[^"]*"[^>]*>.*?<h3><a href="([^"]+)">(.*?)</a></h3>', body, re.S)
+    if len(cards) >= 2:
+        graph.append({"@type": "ItemList", "@id": f"{url}#retreats", "name": meta.get("list_name", "Yoga retreats"), "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": _text(t), "url": f"{base}/{h}"} for i, (h, t) in enumerate(cards)]})
+    for i, extra in enumerate(meta.get("schema", [])):
+        node = json.loads(json.dumps(extra).replace("{base}", base).replace("{url}", url))
+        node.setdefault("mainEntityOfPage", {"@id": f"{url}#webpage"})
+        if i == 0 and node.get("@id"):
+            page["mainEntity"] = {"@id": node["@id"]}   # e.g. the Person on a ProfilePage
+        graph.append(node)
+    data = {"@context": "https://schema.org", "@graph": graph}
+    return '  <script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
 def build_page(path: Path, sprite: str, header: str, footer: str, data: dict, site: dict, banner: str) -> str:
@@ -143,7 +199,7 @@ def build_page(path: Path, sprite: str, header: str, footer: str, data: dict, si
     scripts = "\n".join(f'<script src="assets/{j}.js"></script>' for j in ["consent", "main"] + meta.get("js", []))
     parts = [
         HEAD.format(title=meta["title"], description=meta.get("description", ""),
-                    seo=seo_tags(meta, path.stem, site), styles=styles, body_class=body_class),
+                    seo=seo_tags(meta, path.stem, site, body), styles=styles, body_class=body_class),
         "<!-- Generated by build.py from src/%s. Edit that file, not this one. -->\n" % path.name,
         sprite, "\n", preview_bar, hdr, "\n", body.rstrip(), "\n\n",
         footer if meta.get("footer", True) else "",
@@ -214,7 +270,15 @@ def export_web(pages: list[Path], data: dict) -> None:
     for p in pages:
         meta, body = read_meta(p)
         samples = {m.group(0): expand_cards(m.group(0), data) for m in re.finditer(r"\{\{cards:[^}]+\}\}", body)}
+        ld = ""
+        if not meta.get("private"):
+            raw = structured_data(meta, p.stem, expand_cards(body, data), json.loads((PARTIALS / "site.json").read_text()))
+            obj = json.loads(raw[raw.index(">") + 1: raw.rindex("<")].replace("<\\/", "</"))
+            obj["@graph"] = [n for n in obj["@graph"] if n.get("@type") not in ("Organization", "WebSite") or "#host" in n.get("@id", "")]
+            ld = re.sub(r'(https://[^"/]+)/index\.html', r"\1/", json.dumps(obj, ensure_ascii=False))
+            ld = re.sub(r'(https://[^"/]+/[a-z0-9-]+)\.html', r"\1", ld)
         doc = {
+            "jsonld": ld,
             "title": meta["title"], "description": meta.get("description", ""), "header": meta.get("header", "solid"),
             "body_class": meta.get("body_class", ""), "nav": meta.get("nav", p.stem), "footer": meta.get("footer", True),
             "private": bool(meta.get("private")), "js": meta.get("js", []),

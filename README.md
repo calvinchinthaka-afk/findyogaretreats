@@ -63,3 +63,11 @@ Once the domain loads, tick **Enforce HTTPS** under the repository's Settings �
 ## Pages
 
 Home · Search results · Destinations · Destination guide (Bali) · Teacher training · Retreat detail · Booking & checkout · Match quiz · Compare · Wishlist · Account (trips, messages, reviews, settings) · Sign in · Journal · Article · About · How it works · Cancellation policies · How reviews work · Help centre · Contact · Gift cards · Group retreats · List your retreat · Host dashboard · Host profile · Teacher profile · Legal · 404
+
+## SEO check
+
+```bash
+python3 tools/seo_audit.py docs/*.html
+```
+
+Checks every page for title and description length, canonical, Open Graph, exactly one H1, heading order (no skipped levels), structured data (JSON-LD) and image alt text. Add `--outline` to print each page's headings. To check the web app, run it and use `python3 tools/seo_audit.py --url http://127.0.0.1:3000 / /search …`.

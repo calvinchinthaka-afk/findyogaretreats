@@ -24,7 +24,7 @@ export default async function MerchShop({ params, searchParams }: { params: Prom
         <a className="link-arrow small" href={`/hosts/${h.slug}`}>← {h.name}</a>
         <h1 className="mt-1">{h.name} merch</h1>
         {sp.ordered && <p className="notice">Thanks! Your order is saved. We’ll email you to pay and confirm delivery as soon as printing opens.</p>}
-        {items.length ? <div className="cards">{items.map((m) => (
+        {items.length ? <><h2 className="visually-hidden">Products</h2><div className="cards">{items.map((m) => (
           <form key={m.id} action={orderMerch} className="card">
             <input type="hidden" name="design_id" value={m.id} /><input type="hidden" name="slug" value={h.slug} />
             <div className="card-media merch-media"><MerchPreview product={m.product} d={m.design} /></div>
@@ -37,7 +37,7 @@ export default async function MerchShop({ params, searchParams }: { params: Prom
               </div>
             </div>
           </form>
-        ))}</div> : <p className="muted">No merch yet.</p>}
+        ))}</div></> : <p className="muted">No merch yet.</p>}
       </main>
     </Shell>
   );

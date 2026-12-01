@@ -28,6 +28,7 @@ export default async function HostVerification({ searchParams }: { searchParams:
           {sp.error && <p className="notice error">{sp.error}</p>}
           <div className="meter" style={{ marginBottom: 6 }}><i style={{ width: `${done * 20}%` }} /></div>
           <p className="small muted">{done} of 5 checks passed. Guests can tap your verified tick to see exactly what we checked.</p>
+          <h2 className="visually-hidden">The five checks</h2>
           {CHECKS.map((c) => {
             const x = latest[c.type];
             return (

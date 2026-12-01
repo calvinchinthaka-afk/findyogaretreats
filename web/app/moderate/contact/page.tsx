@@ -20,7 +20,7 @@ export default async function ContactInbox({ searchParams }: { searchParams: Pro
           <p style={{ whiteSpace: "pre-line", margin: 0 }}>{m.message}</p>
           <form action={markContact} className="row"><input type="hidden" name="id" value={m.id} /><input type="hidden" name="status" value={status === "new" ? "handled" : "new"} /><StatusBadge status={m.status} /><button className="btn btn-outline btn-sm" type="submit">{status === "new" ? "Mark handled" : "Mark as new"}</button></form>
         </div>
-      )) : <div className="empty"><h3>Inbox zero</h3><p>No {status} messages.</p></div>}
+      )) : <div className="empty"><h2>Inbox zero</h2><p>No {status} messages.</p></div>}
     </ModShell>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { env } from "@/lib/env";
+import { JsonLd, siteGraph } from "@/components/JsonLd";
 
 // Every page shows who is signed in, so pages render per request.
 export const dynamic = "force-dynamic";
@@ -15,7 +16,11 @@ export const metadata: Metadata = {
   icons: { icon: "/assets/favicon.svg", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Yoga Retreats", statusBarStyle: "default" },
   robots: env.previewMode ? { index: false, follow: false } : undefined,
-  openGraph: { siteName: "FindYogaRetreats", type: "website" },
+  openGraph: {
+    siteName: "FindYogaRetreats", type: "website", locale: "en_GB",
+    images: [{ url: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1200&h=630&q=75", width: 1200, height: 630, alt: "Woman practising yoga at sunset" }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -33,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: `window.FYR_GA_ID=${JSON.stringify(env.gaId)};window.FYR_FORMS=true;` }} />
       </head>
       <body className={env.previewMode ? "preview" : undefined}>
+        <JsonLd data={siteGraph()} />
         <div dangerouslySetInnerHTML={{ __html: sprite }} />
         {children}
         <script src="/assets/consent.js" defer />

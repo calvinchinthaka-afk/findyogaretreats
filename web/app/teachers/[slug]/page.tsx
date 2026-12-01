@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
@@ -23,7 +24,10 @@ async function load(slug: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await load((await params).slug);
-  return t ? { title: `${t.display_name}, yoga teacher | FindYogaRetreats`, description: t.story.why?.slice(0, 160) } : {};
+  if (!t) return {};
+  const description = (t.story.why ?? `${t.display_name} teaches ${t.styles.join(", ") || "yoga"} on retreats. Certificates, story and upcoming retreats.`).slice(0, 160);
+  return { title: `${t.display_name}, Yoga Teacher | FindYogaRetreats`, description, alternates: { canonical: `/teachers/${t.slug}` },
+    openGraph: { type: "profile", title: `${t.display_name}, yoga teacher`, description, images: t.photo_url ? [t.photo_url] : undefined } };
 }
 
 /** Teacher portfolio laid out like a knowledge panel. Usable as a "link in bio". */
@@ -35,18 +39,20 @@ export default async function TeacherPage({ params }: Props) {
   const ids = (links ?? []).map((l) => l.retreat_id as string);
   const retreats = ids.length ? await searchRetreats({ ids }) : [];
   const jsonLd = {
-    "@context": "https://schema.org", "@type": "Person", name: t.display_name, image: t.photo_url ?? undefined, jobTitle: "Yoga teacher",
+    "@type": "Person", "@id": `${SITE}/teachers/${t.slug}#person`, name: t.display_name, image: t.photo_url ?? undefined, jobTitle: "Yoga teacher",
     url: `${env.siteUrl}/teachers/${t.slug}`, knowsLanguage: t.languages, hasCredential: t.certifications.map((c) => ({ "@type": "EducationalOccupationalCredential", name: c.name })),
     performerIn: retreats.flatMap((r) => r.dates.slice(0, 3).map((d) => ({ "@type": "Event", name: r.title, startDate: d.start_date, endDate: d.end_date, location: { "@type": "Place", name: [r.location, r.country].filter(Boolean).join(", ") } }))),
   };
   return (
     <Shell>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={[breadcrumb(`/teachers/${t.slug}`, [[t.display_name, `/teachers/${t.slug}`]]),
+        webPage(`/teachers/${t.slug}`, { type: "ProfilePage", name: `${t.display_name}, yoga teacher`, description: t.story.why, mainEntity: `${SITE}/teachers/${t.slug}#person` }), jsonLd]} />
       <main className="wrap app-page" style={{ maxWidth: 1040 }}>
         <div className="kp">
           <div className="kp-main">
             <p className="eyebrow">Yoga teacher</p>
             <h1>{t.display_name}</h1>
+            <h2>About {t.display_name.split(" ")[0]}</h2>
             {QUESTIONS.filter(([k]) => t.story[k]).map(([k, q]) => <section key={k}><h3>{q}</h3><p>{t.story[k]}</p></section>)}
             <h2 className="mt-3">Retreats</h2>
             {retreats.length ? <div className="cards cols-2">{retreats.map((r) => <RetreatCard key={r.id} r={r} />)}</div> : <p className="muted">No upcoming retreats.</p>}

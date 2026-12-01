@@ -90,9 +90,10 @@ export function GuestBoard({ initial }: { initial: Board }) {
         </table>{!rows.length && <p className="muted" style={{ padding: 20 }}>No guests yet.</p>}</div>
       ) : (
         <div className="room-plan">
+          <h2 className="visually-hidden">Room plan</h2>
           {!b.rooms.length && <p className="notice warn">Add rooms to this retreat’s venue to plan beds. <a href="/host/venues">Venues & rooms</a></p>}
           <div className="room-col unplaced" onDragOver={(e) => e.preventDefault()} onDrop={() => drag && save(drag, { roomId: null })}>
-            <h4>Not placed ({unplaced.reduce((s, g) => s + g.guests, 0)})</h4>
+            <h3>Not placed ({unplaced.reduce((s, g) => s + g.guests, 0)})</h3>
             {unplaced.map((g) => <span key={g.bookingId} className="guest-chip" draggable onDragStart={() => setDrag(g.bookingId)}>{g.name}{g.guests > 1 ? ` ×${g.guests}` : ""}</span>)}
           </div>
           {b.rooms.map((r) => {
@@ -100,7 +101,7 @@ export function GuestBoard({ initial }: { initial: Board }) {
             const free = r.beds - used(r.id);
             return (
               <div key={r.id} className={`room-col${free < 0 ? " over" : ""}`} onDragOver={(e) => e.preventDefault()} onDrop={() => drag && save(drag, { roomId: r.id })}>
-                <h4>{r.name} <small>{r.type} · {r.beds} bed{r.beds > 1 ? "s" : ""}</small></h4>
+                <h3>{r.name} <small>{r.type} · {r.beds} bed{r.beds > 1 ? "s" : ""}</small></h3>
                 {inRoom.map((g) => <span key={g.bookingId} className="guest-chip" draggable onDragStart={() => setDrag(g.bookingId)}>{g.name}{g.guests > 1 ? ` ×${g.guests}` : ""}</span>)}
                 {Array.from({ length: Math.max(0, free) }, (_, i) => <span key={i} className="bed-empty">Empty bed</span>)}
                 {free < 0 && <small style={{ color: "#a3431f" }}>Over by {-free}</small>}

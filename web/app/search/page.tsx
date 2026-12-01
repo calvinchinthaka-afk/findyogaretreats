@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
 import { Icon } from "@/components/Icon";
@@ -6,7 +7,7 @@ import { searchRetreats, TYPE_LABEL } from "@/lib/retreats";
 import { getViewer } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Find a yoga retreat | FindYogaRetreats", description: "Search yoga retreats by destination, type, month and budget. Real prices and cancellation terms in pounds on every listing." };
+export const metadata: Metadata = { title: "Find a yoga retreat | FindYogaRetreats", description: "Search yoga retreats by destination, type, month and budget. Real prices and cancellation terms in pounds on every listing.", alternates: { canonical: "/search" } };
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -22,6 +23,8 @@ export default async function Search({ searchParams }: { searchParams: SP }) {
   });
   return (
     <Shell nav="search">
+      <JsonLd data={[breadcrumb("/search", [["Find a retreat", "/search"]]), webPage("/search", { type: "SearchResultsPage", name: "Find a yoga retreat", description: "Search yoga retreats by destination, type, month and budget." }),
+        itemList("/search", "Yoga retreats", list.slice(0, 30).map((r) => ({ name: r.title, url: `/retreats/${r.slug}` })))]} />
       <main className="wrap app-page">
         <h1>Find your retreat</h1>
         <p className="muted" style={{ marginBottom: 24 }}>Prices per person in pounds, including everything listed. Every cancellation policy shown in pounds before you pay.</p>
@@ -43,12 +46,13 @@ export default async function Search({ searchParams }: { searchParams: SP }) {
               <p className="small muted" style={{ margin: 0 }}>{list.length} retreat{list.length === 1 ? "" : "s"} · rankings are never paid for</p>
               <button className="btn btn-outline btn-sm" type="submit"><Icon name="compare" /> Compare ticked (up to 3)</button>
             </form>
+            <h2 className="visually-hidden">Retreats</h2>
             <div className="cards">{list.map((r) => <RetreatCard key={r.id} r={r} saved={saved.has(r.id)} compare />)}</div>
           </>
         ) : (
           <div className="empty">
             <div className="ico-circle"><Icon name="search" /></div>
-            <h3>No retreats match yet</h3>
+            <h2>No retreats match yet</h2>
             <p>Try fewer filters, or ask the community where to go.</p>
             <a className="btn btn-dark" href="/community">Ask the community</a>
           </div>

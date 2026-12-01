@@ -14,6 +14,7 @@ import { dateRange, money, POLICY_LABEL } from "@/lib/format";
 import { policySummary } from "@/lib/policy.ts";
 import { quote } from "@/lib/pricing.ts";
 import { env } from "@/lib/env";
+import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -56,17 +57,22 @@ export default async function RetreatPage({ params, searchParams }: Props) {
   if (viewer) saved = !!(await db.from("wishlist_items").select("retreat_id").eq("user_id", viewer.id).eq("retreat_id", r.id).maybeSingle()).data;
 
   const jsonLd = {
-    "@context": "https://schema.org", "@type": "Event", name: r.title, description: r.summary ?? undefined, image: imgs,
+    "@type": "Event", "@id": `${SITE}/retreats/${r.slug}#event`, mainEntityOfPage: { "@id": `${SITE}/retreats/${r.slug}#webpage` }, name: r.title,
+    eventStatus: "https://schema.org/EventScheduled", description: r.summary ?? undefined, image: imgs,
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: r.venue?.name ?? r.location, address: [r.location, r.country].filter(Boolean).join(", ") },
-    organizer: { "@type": "Organization", name: r.host.name, url: `${env.siteUrl}/hosts/${r.host.slug}` },
-    ...(first ? { startDate: first.start_date, endDate: first.end_date, offers: { "@type": "Offer", price: first.price_pp_pence / 100, priceCurrency: "GBP", availability: first.spots_left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut", url: `${env.siteUrl}/retreats/${r.slug}` } } : {}),
+    organizer: { "@type": "Organization", name: r.host.name, url: `${SITE}/hosts/${r.host.slug}` },
+    ...(first ? { startDate: first.start_date, endDate: first.end_date, offers: { "@type": "Offer", price: first.price_pp_pence / 100, priceCurrency: "GBP", availability: first.spots_left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut", url: `${SITE}/retreats/${r.slug}` } } : {}),
     ...(avg ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: revs.length } } : {}),
   };
 
   return (
     <Shell bodyClass="has-mbar">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={[
+        breadcrumb(`/retreats/${r.slug}`, [["Yoga retreats", "/search"], ...(r.country ? [[r.country, `/search?q=${encodeURIComponent(r.country)}`] as [string, string]] : []), [r.title, `/retreats/${r.slug}`]]),
+        webPage(`/retreats/${r.slug}`, { name: r.title, description: r.summary ?? undefined, image: imgs[0], mainEntity: `${SITE}/retreats/${r.slug}#event` }),
+        jsonLd,
+      ]} />
       <main>
         {!isPublic(r) && <div className="wrap" style={{ paddingTop: 20 }}><p className="notice warn"><b>Preview.</b> Only you and our moderators can see this page (status: {r.status.replace("_", " ")}).</p></div>}
         {sp.cancelled && <div className="wrap" style={{ paddingTop: 20 }}><p className="notice warn">Payment cancelled. Nothing was charged and you can try again.</p></div>}

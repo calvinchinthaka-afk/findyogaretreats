@@ -24,7 +24,7 @@ export default async function GuestSchedule({ params }: { params: Promise<{ ref:
             <ScheduleView title={s.title} dates={dateRange(s.start, s.end)} days={s.schedule.days} welcome={s.schedule.welcome_note} template={s.schedule.template} venue={s.venue} />
             <p className="row mt-2"><a className="btn btn-outline btn-sm" href={`/schedule/${b.retreat_date_id}?format=fold2`}>Printable version</a></p>
           </>
-        ) : <div className="empty mt-2"><h3>Your host is preparing the schedule</h3><p>We’ll email you as soon as it’s ready.</p></div>}
+        ) : <div className="empty mt-2"><h2>Your host is preparing the schedule</h2><p>We’ll email you as soon as it’s ready.</p></div>}
       </main>
     </Shell>
   );

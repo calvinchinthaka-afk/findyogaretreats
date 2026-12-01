@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { CONTENT_PAGES, readContent } from "@/lib/content";
+import { JsonLdRaw } from "@/components/JsonLd";
 
 type Props = { params: Promise<{ page: string }> };
 
@@ -19,6 +20,7 @@ export default async function ContentRoute({ params }: Props) {
   if (!c) notFound();
   return (
     <Shell nav={c.nav} hero={c.header === "hero"} footer={c.footer} bodyClass={c.body_class || undefined}>
+      <JsonLdRaw json={c.jsonld ?? ""} />
       <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: c.html }} />
       {c.js.map((j) => <script key={j} src={`/assets/${j}.js`} defer />)}
     </Shell>

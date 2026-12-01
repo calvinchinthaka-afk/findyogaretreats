@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
@@ -20,7 +21,10 @@ async function load(slug: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const h = await load((await params).slug);
-  return h ? { title: `${h.name} | Yoga retreats | FindYogaRetreats`, description: h.bio?.slice(0, 160) ?? undefined } : {};
+  if (!h) return {};
+  const description = (h.bio ?? `Yoga retreats hosted by ${h.name}${h.location ? ` in ${h.location}` : ""}. See dates, prices, reviews and what we verified.`).slice(0, 160);
+  return { title: `${h.name}: Yoga Retreats | FindYogaRetreats`, description, alternates: { canonical: `/hosts/${h.slug}` },
+    openGraph: { type: "profile", title: `${h.name}: yoga retreats`, description, images: h.photo_url ? [h.photo_url] : undefined } };
 }
 
 /** Instagram-style host profile: stats, highlights, photo grid, retreats, follow. */
@@ -44,6 +48,12 @@ export default async function HostProfile({ params }: Props) {
   const photos = retreats.flatMap((r) => r.images).slice(0, 12);
   return (
     <Shell>
+      <JsonLd data={[breadcrumb(`/hosts/${h.slug}`, [[h.name, `/hosts/${h.slug}`]]),
+        webPage(`/hosts/${h.slug}`, { type: "ProfilePage", name: `${h.name} yoga retreats`, description: h.bio?.slice(0, 160), mainEntity: `${SITE}/hosts/${h.slug}#host` }),
+        { "@type": "Organization", "@id": `${SITE}/hosts/${h.slug}#host`, name: h.name, url: `${SITE}/hosts/${h.slug}`, description: h.bio ?? undefined, image: h.photo_url ?? undefined,
+          address: h.location ? { "@type": "PostalAddress", addressLocality: h.location } : undefined,
+          ...(ratings.length ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: ratings.length, bestRating: 5 } } : {}) },
+        ...(retreats.length > 1 ? [itemList(`/hosts/${h.slug}`, `Retreats by ${h.name}`, retreats.map((r) => ({ name: r.title, url: `/retreats/${r.slug}` })))] : [])]} />
       <main className="wrap app-page" style={{ maxWidth: 980 }}>
         <div className="ig-head">
           {h.photo_url ? <img className="ig-avatar" src={h.photo_url} alt="" /> : <span className="ig-avatar">{h.name.charAt(0)}</span>}

@@ -299,7 +299,7 @@ section { padding: 96px 0; }
 
 .site-footer { background: var(--ink); color: rgba(255, 255, 255, .72); padding: 72px 0 32px; font-size: 14.5px; }
 .foot-grid { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 32px; }
-.foot-grid h4 { color: #fff; font-size: 14px; margin: 0 0 16px; font-weight: 600; letter-spacing: .02em; }
+.foot-grid h2, .foot-grid h4 { color: #fff; font-size: 14px; margin: 0 0 16px; font-weight: 600; letter-spacing: .02em; }
 .foot-grid ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .foot-grid a:hover { color: #fff; }
 .foot-brand p { max-width: 300px; margin: 16px 0 20px; }

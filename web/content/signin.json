@@ -1,6 +1,7 @@
 {
+ "jsonld": "",
  "title": "Sign in or create an account | FindYogaRetreats",
- "description": "Sign in to see your trips, messages and saved retreats.",
+ "description": "Sign in or create a FindYogaRetreats account to book yoga retreats, see your trips, message hosts and keep a wishlist.",
  "header": "solid",
  "body_class": "",
  "nav": "signin",

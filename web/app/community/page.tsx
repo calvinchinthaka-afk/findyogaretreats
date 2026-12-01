@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { TOPICS } from "@/lib/community";
 
-export const metadata: Metadata = { title: "Yoga retreat community: questions and answers | FindYogaRetreats", description: "Ask other guests, hosts and teachers about yoga retreats: solo travel, first retreats, destinations, teacher training." };
+export const metadata: Metadata = { title: "Yoga retreat community: questions and answers | FindYogaRetreats", description: "Ask other guests, hosts and teachers about yoga retreats: solo travel, first retreats, destinations, teacher training.", alternates: { canonical: "/community" } };
 
 export default async function Community({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -18,6 +19,8 @@ export default async function Community({ searchParams }: { searchParams: Promis
   }
   return (
     <Shell nav="community">
+      <JsonLd data={[breadcrumb("/community", [["Community", "/community"]]), webPage("/community", { type: "CollectionPage", name: "Yoga retreat community questions and answers", description: "Questions about yoga retreats answered by guests, hosts and teachers." }),
+        ...(posts.length ? [itemList("/community", "Questions", posts.map((x) => ({ name: x.title, url: `/community/${x.id}` })))] : [])]} />
       <main className="wrap app-page">
         <div className="pane-head"><div><p className="eyebrow">Community</p><h1>Ask people who’ve been</h1><p className="muted">Real answers from guests, hosts and teachers. No contact details or selling, please.</p></div><a className="btn btn-primary" href="/community/new"><Icon name="plus" /> Ask a question</a></div>
         <form className="row" method="get" style={{ marginBottom: 16 }}><input className="input" name="q" defaultValue={sp.q} placeholder="Search questions" />{sp.topic && <input type="hidden" name="topic" value={sp.topic} />}<button className="btn btn-dark btn-sm">Search</button></form>
@@ -29,7 +32,7 @@ export default async function Community({ searchParams }: { searchParams: Promis
           <a key={p.id} href={`/community/${p.id}`} className="thread">
             <span className="av" style={{ background: p.accepted_answer_id ? "var(--forest-2)" : "var(--terra)" }}>{p.answers[0]?.count ?? 0}</span>
             <div><strong>{p.title}</strong><small>{TOPICS[p.topic]} · asked by {p.author.first_name ?? "a guest"} · {new Date(p.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{p.accepted_answer_id ? " · answered ✓" : ""}</small></div>
-          </a>))}</div> : <div className="empty"><h3>No questions yet</h3><p>Be the first to ask.</p></div>}
+          </a>))}</div> : <div className="empty"><h2>No questions yet</h2><p>Be the first to ask.</p></div>}
       </main>
     </Shell>
   );

@@ -1,9 +1,11 @@
 import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
 import { readContent } from "@/lib/content";
+import { JsonLdRaw } from "@/components/JsonLd";
 import { searchRetreats } from "@/lib/retreats";
 
 export const dynamic = "force-dynamic";
+export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const c = readContent("index")!;
@@ -12,6 +14,7 @@ export default async function Home() {
   const cut = c.html.indexOf("</section>") + "</section>".length;
   return (
     <Shell hero>
+      <JsonLdRaw json={c.jsonld ?? ""} />
       <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: c.html.slice(0, cut) }} />
       {live.length > 0 && (
         <section>

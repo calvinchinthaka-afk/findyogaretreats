@@ -19,6 +19,7 @@ export default async function HostRetreats({ searchParams }: { searchParams: Pro
         <main>
           <div className="dash-top"><h1>Retreats</h1><a className="btn btn-primary btn-sm" href="/host/retreats/new"><Icon name="plus" style={{ width: 16 }} /> New retreat</a></div>
           {sp.archived && <p className="notice">Retreat archived. Guests can’t see it any more.</p>}
+          <h2 className="visually-hidden">Your retreats</h2>
           {list.length ? <div className="panel">{list.map((r) => {
             const pending = r.versions.some((x) => x.status === "in_review");
             const needs = r.versions.some((x) => x.status === "changes_needed");
@@ -30,7 +31,7 @@ export default async function HostRetreats({ searchParams }: { searchParams: Pro
                   {r.review_note && (needs || r.status === "changes_needed") && <small>Moderator: {r.review_note}</small>}</div>
                 <div className="row"><a className="btn btn-outline btn-sm" href={`/retreats/${r.slug}`}>{r.status === "live" ? "View" : "Preview"}</a><a className="btn btn-dark btn-sm" href={`/host/retreats/${r.id}`}><Icon name="edit" style={{ width: 15 }} /> Edit</a></div>
               </div>);
-          })}</div> : <div className="empty"><div className="ico-circle"><Icon name="home" /></div><h3>No retreats yet</h3><p>Add your first retreat. You can save it as a draft and come back.</p><a className="btn btn-dark" href="/host/retreats/new">Add a retreat</a></div>}
+          })}</div> : <div className="empty"><div className="ico-circle"><Icon name="home" /></div><h2>No retreats yet</h2><p>Add your first retreat. You can save it as a draft and come back.</p><a className="btn btn-dark" href="/host/retreats/new">Add a retreat</a></div>}
         </main>
       </div>
     </Shell>

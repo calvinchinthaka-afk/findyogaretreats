@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { admin } from "@/lib/supabase/server";
@@ -48,13 +49,14 @@ export default async function PostPage({ params, searchParams }: Props) {
     .sort((a, b) => Number(b.id === p.accepted_answer_id) - Number(a.id === p.accepted_answer_id) || b.score - a.score);
   const canAccept = v && (v.id === p.author_id || isModerator(v));
   const jsonLd = list.length ? {
-    "@context": "https://schema.org", "@type": "QAPage", mainEntity: { "@type": "Question", name: p.title, text: p.body || p.title, answerCount: list.length, dateCreated: p.created_at,
-      ...(p.accepted_answer_id ? { acceptedAnswer: { "@type": "Answer", text: list.find((a) => a.id === p.accepted_answer_id)?.body, url: `${env.siteUrl}/community/${p.id}#a-${p.accepted_answer_id}` } } : {}),
+    "@type": "QAPage", "@id": `${SITE}/community/${p.id}#webpage`, url: `${SITE}/community/${p.id}`, isPartOf: { "@id": `${SITE}/#website` }, breadcrumb: { "@id": `${SITE}/community/${p.id}#breadcrumb` }, mainEntity: { "@type": "Question", name: p.title, text: p.body || p.title, answerCount: list.length, dateCreated: p.created_at,
+      ...(p.accepted_answer_id ? { acceptedAnswer: { "@type": "Answer", text: list.find((a) => a.id === p.accepted_answer_id)?.body, url: `${SITE}/community/${p.id}#a-${p.accepted_answer_id}` } } : {}),
       suggestedAnswer: list.filter((a) => a.id !== p.accepted_answer_id).slice(0, 5).map((a) => ({ "@type": "Answer", text: a.body, upvoteCount: a.score })) },
   } : null;
   return (
     <Shell nav="community">
-      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
+      <JsonLd data={[breadcrumb(`/community/${p.id}`, [["Community", "/community"], [TOPICS[p.topic], `/community?topic=${p.topic}`], [p.title, `/community/${p.id}`]]),
+        ...(jsonLd ? [jsonLd] : [webPage(`/community/${p.id}`, { name: p.title })])]} />
       <main className="wrap app-page" style={{ maxWidth: 820 }}>
         <a className="link-arrow small" href={`/community?topic=${p.topic}`}>← {TOPICS[p.topic]}</a>
         {sp.held && <p className="notice warn mt-1">Your post looks like it contains contact details, so a moderator will check it before it’s public.</p>}

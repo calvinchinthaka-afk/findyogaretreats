@@ -51,8 +51,9 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           {sp.error === "not-moderator" && <p className="notice warn">That area is for our moderators only.</p>}
           {missing && <p className="notice warn">Please <a href="/account/settings">add your name and country</a>. Hosts see your first name and country when you book.</p>}
           <div className="pane-head"><h1>My trips</h1><a className="btn btn-outline btn-sm" href="/search">Find a retreat</a></div>
+          <h2 className="visually-hidden">Upcoming trips</h2>
           {upcoming.length ? upcoming.map((t) => <TripRow key={t.id} t={t} />) : (
-            <div className="empty"><div className="ico-circle"><Icon name="sun" /></div><h3>No upcoming trips</h3><p>When you book a retreat, it appears here with your payments, schedule and cancellation terms.</p><a className="btn btn-dark" href="/search">Find a retreat</a></div>
+            <div className="empty"><div className="ico-circle"><Icon name="sun" /></div><h2>No upcoming trips</h2><p>When you book a retreat, it appears here with your payments, schedule and cancellation terms.</p><a className="btn btn-dark" href="/search">Find a retreat</a></div>
           )}
           {other.length > 0 && <><h2 className="mt-3" style={{ fontSize: 24, marginBottom: 14 }}>Past and cancelled</h2>{other.map((t) => <TripRow key={t.id} t={t} />)}</>}
         </main>

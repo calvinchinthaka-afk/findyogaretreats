@@ -3,7 +3,7 @@ import path from "node:path";
 
 export interface ContentPage {
   title: string; description: string; header: string; body_class: string; nav: string; footer: boolean;
-  private: boolean; js: string[]; html: string; samples: Record<string, string>;
+  private: boolean; js: string[]; html: string; samples: Record<string, string>; jsonld?: string;
 }
 
 /** Marketing/content pages exported from ../src by `python3 build.py --web`. */

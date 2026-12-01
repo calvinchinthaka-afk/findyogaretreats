@@ -46,7 +46,7 @@ export default async function HostReview({ params, searchParams }: { params: Pro
             <dt>Risk score</dt><dd>{Number(host.risk_score).toFixed(0)}</dd>
           </dl>
           {host.bio && <p style={{ whiteSpace: "pre-line" }}>{host.bio}</p>}
-          <h3>Retreats</h3>
+          <h2>Retreats</h2>
           <ul className="timeline">{(retreats ?? []).map((r) => <li key={r.id}><a href={`/moderate/retreats/${r.id}`}>{r.title}</a><StatusBadge status={r.status} /></li>)}</ul>
         </div>
         <form action={updateHost} className="panel mod-actions">
