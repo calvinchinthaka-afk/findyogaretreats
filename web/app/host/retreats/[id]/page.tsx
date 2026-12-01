@@ -34,6 +34,18 @@ export default async function EditRetreat({ params, searchParams }: { params: Pr
           {sp.saved && sp.saved !== "submitted" && <p className="notice">Saved.</p>}
           {sp.error && <p className="notice error">{sp.error}</p>}
           {open?.status === "changes_needed" && <p className="notice warn"><b>Changes needed:</b> {open.note}</p>}
+          {(() => {
+            const todo = ((r as unknown as { review_items?: { field: string; label: string; note: string }[] }).review_items ?? []);
+            if (!todo.length && !(r.review_note && r.status === "changes_needed")) return null;
+            return (
+              <div className="panel review-todo">
+                <h2>To do from our review</h2>
+                <p className="muted small">{r.status === "live" ? "Your listing is still live." : "Your listing is off the site until these are fixed."} Make the changes below, then press “Send for review”.</p>
+                <ol>{todo.map((t) => <li key={t.field}><b>{t.label}</b><span>{t.note}</span></li>)}</ol>
+                {r.review_note && <p className="small"><b>Note from our team:</b> {r.review_note}</p>}
+              </div>
+            );
+          })()}
           {open && open.scan_flags.length > 0 && <p className="notice warn"><b>Please check:</b> our scanner found possible contact details or links, which aren’t allowed: {open.scan_flags.map((f) => `“${f.match}” (${f.field})`).join(", ")}.</p>}
           {r.status === "live" && v.host.verification_status === "verified" && !v.host.payouts_enabled && <p className="notice warn">Guests can’t book until you <a href="/host/payouts">set up payouts</a>.</p>}
           {v.host.verification_status !== "verified" && <p className="notice warn">Your retreat can be approved once <a href="/host/verification">your verification</a> is complete.</p>}

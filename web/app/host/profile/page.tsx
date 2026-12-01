@@ -1,3 +1,5 @@
+import { PhotoPicker } from "@/components/PhotoPicker";
+import { WriteWithEmily } from "@/components/WriteWithEmily";
 import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
 import { requireHost } from "@/lib/auth";
@@ -33,9 +35,9 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
               <div className="fld"><label htmlFor="country">Payout country</label><select id="country" name="country" defaultValue={h.country} disabled={!!h.stripe_account_id}>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
                 {h.stripe_account_id && <span className="hint">Fixed once payouts are set up.</span>}</div>
             </div>
-            <div className="fld"><label htmlFor="photo">Profile photo link (https://…)</label><input id="photo" name="photo_url" defaultValue={h.photo_url ?? ""} /></div>
+            <div className="fld"><PhotoPicker name="photo_url" userId={v.id} initial={h.photo_url} label="Profile photo or logo" /></div>
             <div className="fld"><label htmlFor="website">Website (for our checks only, never shown to guests)</label><input id="website" name="website" defaultValue={h.website ?? ""} /></div>
-            <div className="fld"><label htmlFor="bio">About you</label><textarea id="bio" name="bio" defaultValue={h.bio ?? ""} /><span className="hint">No contact details, social handles or links.</span></div>
+            <div className="fld"><label htmlFor="bio">About you</label><textarea id="bio" name="bio" defaultValue={h.bio ?? ""} /><WriteWithEmily target="bio" field="host_bio" /><span className="hint">No contact details, social handles or links.</span></div>
             <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save</button>
           </form>
           <form action={saveTeacherStory} className="panel stack mt-2" style={{ maxWidth: 720 }}>
@@ -47,9 +49,9 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
               <div className="fld"><label>Styles</label><input name="styles" defaultValue={(t?.styles ?? []).join(", ")} placeholder="Hatha, Yin" /></div>
               <div className="fld"><label>Languages (codes)</label><input name="languages" defaultValue={(t?.languages ?? ["en"]).join(", ")} placeholder="en, es" /></div>
             </div>
-            <div className="fld"><label>Photo link</label><input name="teacher_photo" defaultValue={t?.photo_url ?? ""} /></div>
+            <div className="fld"><PhotoPicker name="teacher_photo" userId={v.id} initial={t?.photo_url} label="Teacher photo" /></div>
             <div className="fld"><label>Certificates (one per line)</label><textarea name="certifications" defaultValue={((t?.certifications ?? []) as { name: string }[]).map((c) => c.name).join("\n")} placeholder="Yoga Alliance RYT-500" /></div>
-            {STORY.map(([k, q]) => <div key={k} className="fld"><label>{q}</label><textarea name={`story_${k}`} defaultValue={(t?.story as Record<string, string> | undefined)?.[k] ?? ""} /></div>)}
+            {STORY.map(([k, q]) => <div key={k} className="fld"><label htmlFor={`story_${k}`}>{q}</label><textarea id={`story_${k}`} name={`story_${k}`} defaultValue={(t?.story as Record<string, string> | undefined)?.[k] ?? ""} /><WriteWithEmily target={`story_${k}`} field="teacher_story" hint={q} /></div>)}
             <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save teacher page</button>
           </form>
         </main>

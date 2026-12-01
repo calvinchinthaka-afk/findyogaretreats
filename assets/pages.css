@@ -745,3 +745,21 @@
 .benefit-grid p { margin: 0; font-size: 15px; }
 @media (max-width: 980px) { .benefit-grid { grid-template-columns: repeat(2, 1fr); } .academy-courses { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .benefit-grid { grid-template-columns: 1fr; } .academy { padding: 22px; } }
+
+/* Photo picker and Emily's writing help */
+.photo-picker { display: flex; gap: 14px; align-items: center; }
+.pp-preview { width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: var(--sand-2); display: grid; place-items: center; font-size: 28px; color: var(--ink-3); flex: none; }
+.pp-preview img { width: 100%; height: 100%; object-fit: cover; }
+.photo-picker .lbl { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 6px; }
+.write-emily { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.write-emily .btn { color: var(--forest-2); padding-left: 0; }
+
+/* Moderator remarks and the host's to-do list */
+.review-grid { display: grid; gap: 8px; }
+.review-row { display: grid; grid-template-columns: 230px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; }
+.review-row.flagged { background: #fbf1e7; }
+.review-row .badge { margin-left: 6px; background: var(--terra); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+@media (max-width: 700px) { .review-row { grid-template-columns: 1fr; } }
+.review-todo { border-left: 4px solid var(--terra); margin: 14px 0; }
+.review-todo ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.review-todo li span { display: block; color: var(--ink-2); }

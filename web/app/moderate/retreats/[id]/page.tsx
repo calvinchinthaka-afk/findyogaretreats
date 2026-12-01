@@ -4,7 +4,8 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { requireModerator } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { getRetreatById, TYPE_LABEL } from "@/lib/retreats";
-import { reviewVersion } from "@/app/actions/moderate";
+import { reviewVersion, manageListing } from "@/app/actions/moderate";
+import { autoReview, REVIEW_FIELDS, type ReviewItem } from "@/lib/listing-review";
 import { dateRange, money, POLICY_LABEL } from "@/lib/format";
 import type { RetreatContent, RetreatVersion } from "@/lib/types";
 
@@ -36,6 +37,11 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
     <ModShell viewer={v} current="/moderate/retreats">
       <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}><a href={`/moderate/hosts/${r.host_id}`}>{r.host.name}</a> · host {r.host.verification_status}</p><h1>{ver?.content.title ?? r.title}</h1>
         <div className="status-line"><StatusBadge status={r.status} />{ver && <StatusBadge status={ver.status} />}<a href={`/retreats/${r.slug}`} target="_blank" style={{ textDecoration: "underline" }}>Guest page</a></div></div></div>
+      {sp.done && <p className="notice">{({ remarks: "Remarks sent to the host. The listing stays live.", unpublish: "Unpublished. The host has the list of changes.", republish: "Live again.", delete: "Listing removed from the site." } as Record<string, string>)[sp.done] ?? "Done."}</p>}
+      {sp.error === "remarks" && <p className="notice error">Tick at least one thing to fix, or write a note.</p>}
+      {sp.error === "confirm" && <p className="notice error">Tick the box to confirm you want to delete this listing.</p>}
+      {sp.error === "bookings" && <p className="notice error">This retreat has bookings. Cancel or move them before deleting; you can unpublish it instead.</p>}
+      {sp.error === "never" && <p className="notice error">This listing has never been approved, so there’s nothing to republish.</p>}
       {sp.error === "note" && <p className="notice error">Please write a note telling the host what to change.</p>}
       {sp.error === "unverified" && <p className="notice error">The host isn’t verified yet. Finish their checks first.</p>}
       {ver && ver.scan_flags.length > 0 && <p className="notice warn"><b>Automatic flags:</b> {ver.scan_flags.map((f) => `${f.kind} “${f.match}” in ${f.field}`).join(" · ")}</p>}
@@ -66,6 +72,41 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
           ) : <div className="panel"><p className="muted">This version is {ver.status.replace("_", " ")}.{ver.note ? ` Note: ${ver.note}` : ""}</p></div>}
         </div>
       ) : <p className="muted">No versions submitted.</p>}
+      {(() => {
+        const current = (r as unknown as { review_items?: ReviewItem[] }).review_items ?? [];
+        const auto = autoReview(ver?.content ?? (r as unknown as RetreatContent));
+        const pre = (k: string) => current.find((x) => x.field === k) ?? auto.find((x) => x.field === k);
+        return (
+          <form action={manageListing} className="panel mt-2 manage-listing">
+            <h2>Manage this listing</h2>
+            <p className="muted small">Tick what the host needs to fix and add a remark. <b>Suggested</b> remarks come from our automatic check; edit or untick them. The host sees this as a to-do list in their dashboard and by email.</p>
+            <input type="hidden" name="retreat_id" value={r.id} />
+            <div className="review-grid">
+              {REVIEW_FIELDS.map(([k, label]) => {
+                const it = pre(k as string);
+                return (
+                  <div key={k} className={`review-row${it ? " flagged" : ""}`}>
+                    <label className="check"><input type="checkbox" name={`fix_${k}`} defaultChecked={!!it} /> <b>{label}</b>{it?.auto && !current.some((x) => x.field === k) && <span className="badge">Suggested</span>}</label>
+                    <input className="input" name={`note_${k}`} defaultValue={it?.note ?? ""} placeholder={`What to change in the ${label.toLowerCase()}`} />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="fld mt-1"><label htmlFor="mnote">General note to the host</label><textarea id="mnote" name="note" defaultValue={r.review_note ?? ""} placeholder="Optional: anything else they should know." /></div>
+            <div className="row mt-1" style={{ gap: 8, flexWrap: "wrap" }}>
+              {r.status === "live" && <button className="btn btn-dark" name="decision" value="remarks">Send remarks, keep live</button>}
+              {r.status === "live" && <button className="btn btn-outline" name="decision" value="unpublish">Unpublish and send back</button>}
+              {r.status !== "live" && r.status !== "in_review" && <button className="btn btn-dark" name="decision" value="remarks">Send remarks to host</button>}
+              {r.status !== "live" && r.published_version_id && <button className="btn btn-primary" name="decision" value="republish">Republish</button>}
+            </div>
+            <details className="mt-2"><summary className="small" style={{ cursor: "pointer", color: "#a3431f" }}>Delete this listing</summary>
+              <p className="small muted">Removes it from the site for good (kept in our records). Not possible while it has bookings.</p>
+              <label className="check small"><input type="checkbox" name="confirm" value="yes" /> Yes, delete “{r.title}”</label>
+              <button className="btn btn-outline btn-sm mt-1" name="decision" value="delete" style={{ color: "#a3431f" }}>Delete listing</button>
+            </details>
+          </form>
+        );
+      })()}
       <div className="panel mt-2">
         <h2>Dates and prices (live, not moderated)</h2>
         <ul className="timeline">{r.dates.map((d) => <li key={d.id}><span>{dateRange(d.start_date, d.end_date)} · {d.status}</span><b>{money(d.price_pp_pence)} pp · deposit {money(d.deposit_pp_pence)} · {d.spots_left}/{d.capacity} left</b></li>)}</ul>

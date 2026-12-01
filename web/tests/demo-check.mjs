@@ -17,7 +17,7 @@ create table storage.objects (id uuid default gen_random_uuid(), bucket_id text,
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
 create role authenticated; create role anon;`);
-for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "seed.sql"]) await pg.exec(readFileSync(dir + f, "utf8"));
+for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "seed.sql"]) await pg.exec(readFileSync(dir + f, "utf8"));
 const db = fakeSupabase(pg);
 await runDemo(db, "demo-password-123");
 await runDemo(db, "demo-password-123");

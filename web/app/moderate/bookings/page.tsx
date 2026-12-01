@@ -1,6 +1,6 @@
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { requireModerator } from "@/lib/auth";
+import { requireModerator, isAdmin } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { holdBooking, moderatorCancel } from "@/app/actions/moderate";
 import { dateRange, money, today, addDays } from "@/lib/format";
@@ -39,7 +39,7 @@ export default async function ModBookings({ searchParams }: { searchParams: Prom
       <div className="dash-top"><h1>Bookings & escrow</h1><form className="row" method="get"><input className="input" name="q" defaultValue={sp.q} placeholder="Booking reference" /><button className="btn btn-dark btn-sm">Find</button></form></div>
       <div className="chips" style={{ marginBottom: 16 }}>{Object.entries(TABS).map(([k, l]) => <a key={k} className={`chip${!sp.q && k === tab ? " on" : ""}`} href={`/moderate/bookings?tab=${k}`}>{l}</a>)}</div>
       {sp.done && <p className="notice">{DONE[sp.done]}</p>}
-      {sp.error && <p className="notice error">{sp.error === "reason" ? "Please give a reason." : sp.error}</p>}
+      {sp.error && <p className="notice error">{sp.error === "reason" ? "Please give a reason." : sp.error === "admin" ? "Only an admin can release held money or cancel with a refund. Moderators can put a booking on hold." : sp.error}</p>}
       <div className="stats"><div className="stat"><small>Scheduled to hosts</small><b>{money(totals.held)}</b></div><div className="stat"><small>Released</small><b>{money(totals.released)}</b></div><div className="stat"><small>Our commission</small><b>{money(totals.commission)}</b></div><div className="stat"><small>Hold-back</small><b>{Math.round(env.rates.holdbackPct * 100)}%</b><span className="flat">until 48h after the end</span></div></div>
       <div className="panel"><div className="table-wrap"><table className="data-table">
         <thead><tr><th>Booking</th><th>Retreat / host</th><th>Dates</th><th>Money</th><th>Status</th><th>Actions</th></tr></thead>
@@ -51,10 +51,12 @@ export default async function ModBookings({ searchParams }: { searchParams: Prom
             <td>{money(b.amount_paid_pence)} of {money(b.total_pence)}{b.amount_refunded_pence ? ` · refunded ${money(b.amount_refunded_pence)}` : ""}<br /><span className="small muted">to host: {money(sum(b, "scheduled"))} scheduled, {money(sum(b, "released"))} paid · fee {Math.round(Number(b.commission_rate) * 1000) / 10}%</span></td>
             <td><StatusBadge status={b.status} />{b.on_hold && <><br /><span className="badge red">On hold</span><br /><span className="small">{b.hold_reason}</span></>}</td>
             <td style={{ minWidth: 220 }}>
+              {(!b.on_hold || isAdmin(v)) ? (
               <form action={holdBooking} className="stack"><input type="hidden" name="id" value={b.id} /><input type="hidden" name="hold" value={b.on_hold ? "0" : "1"} />
                 {!b.on_hold && <input className="input" name="reason" placeholder="Reason for hold" />}
                 <button className="btn btn-outline btn-sm" type="submit">{b.on_hold ? "Release hold" : "Put on hold"}</button></form>
-              {b.status === "confirmed" && (
+              ) : <p className="small muted">On hold. Only an admin can release it.</p>}
+              {b.status === "confirmed" && isAdmin(v) && (
                 <details className="mt-1"><summary className="small" style={{ cursor: "pointer" }}>Cancel with full refund</summary>
                   <form action={moderatorCancel} className="stack"><input type="hidden" name="id" value={b.id} /><input className="input" name="reason" placeholder="Reason (emailed to both)" required /><button className="btn btn-outline btn-sm" type="submit" style={{ color: "#a3431f" }}>Cancel and refund</button></form></details>
               )}

@@ -8,6 +8,7 @@ import { esc, slugify } from "@/lib/format";
 import { cancelBooking, loadBooking } from "@/lib/bookings";
 import { recomputeHostStatus } from "@/lib/verification";
 import type { Host, Retreat, RetreatVersion, Role } from "@/lib/types";
+import { itemsFromForm } from "@/lib/listing-review";
 
 const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 async function log(entity: string, id: string, moderator: string, action: string, note?: string) {
@@ -33,7 +34,7 @@ export async function reviewVersion(f: FormData) {
   if (decision === "approve") {
     await db.from("retreat_versions").update({ status: "superseded" }).eq("retreat_id", r!.id).eq("status", "approved");
     await db.from("retreat_versions").update({ status: "approved", note: note || null, reviewed_by: v.id, reviewed_at: now }).eq("id", versionId);
-    await db.from("retreats").update({ ...ver.content, status: "live", published_version_id: versionId, review_note: null, published_at: r!.published_at ?? now, updated_at: now }).eq("id", r!.id);
+    await db.from("retreats").update({ ...ver.content, status: "live", published_version_id: versionId, review_note: null, review_items: [], published_at: r!.published_at ?? now, updated_at: now }).eq("id", r!.id);
     await notify.host(await hostEmail(r!.host_id), `Approved: ${ver.content.title}`, p(`Your listing “${esc(ver.content.title)}” is approved and live.`) + (note ? p(`Note from our team: ${esc(note)}`) : ""), `/retreats/${r!.slug}`, "See it live");
   } else {
     await db.from("retreat_versions").update({ status: "changes_needed", note, reviewed_by: v.id, reviewed_at: now }).eq("id", versionId);
@@ -44,6 +45,42 @@ export async function reviewVersion(f: FormData) {
   }
   await log("retreat", r!.id, v.id, decision, note);
   redirect(`/moderate?done=${decision}`);
+}
+
+/** Manage any listing: send remarks back (keep live or unpublish), republish, or delete (archive). */
+export async function manageListing(f: FormData) {
+  const v = await requireModerator();
+  const id = s(f, "retreat_id"), decision = s(f, "decision"), note = s(f, "note");
+  const db = admin();
+  const { data: r } = await db.from("retreats").select("*, host:hosts(*)").eq("id", id).single<Retreat & { host: Host }>();
+  if (!r) redirect("/moderate/retreats");
+  const back = `/moderate/retreats/${id}`;
+  const items = itemsFromForm(f);
+  const now = new Date().toISOString();
+  const list = items.map((i) => `<li><b>${esc(i.label)}:</b> ${esc(i.note)}</li>`).join("");
+  const email = await hostEmail(r.host_id);
+
+  if (decision === "remarks" || decision === "unpublish") {
+    if (!items.length && !note) redirect(`${back}?error=remarks`);
+    const unpublish = decision === "unpublish";
+    await db.from("retreats").update({ review_items: items, review_note: note || null, ...(unpublish ? { status: "changes_needed" } : {}), updated_at: now }).eq("id", id);
+    await notify.host(email, `${unpublish ? "Unpublished" : "Changes requested"}: ${r.title}`,
+      p(unpublish ? "We’ve taken your listing off the site until these changes are made:" : "Your listing stays live, but please make these changes:")
+      + (list ? `<ul>${list}</ul>` : "") + (note ? `<blockquote>${esc(note)}</blockquote>` : "") + p("Edit the listing and send it for review. The list is also in your dashboard."),
+      `/host/retreats/${id}`, "Edit listing");
+  } else if (decision === "republish") {
+    if (!r.published_version_id) redirect(`${back}?error=never`);
+    await db.from("retreats").update({ status: "live", review_items: [], review_note: null, updated_at: now }).eq("id", id);
+    await notify.host(email, `Live again: ${r.title}`, p(`Your listing “${esc(r.title)}” is live again.`), `/retreats/${r.slug}`, "See it live");
+  } else if (decision === "delete") {
+    if (s(f, "confirm") !== "yes") redirect(`${back}?error=confirm`);
+    const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("retreat_id", id).in("status", ["confirmed", "pending_payment"]);
+    if ((count ?? 0) > 0) redirect(`${back}?error=bookings`);
+    await db.from("retreats").update({ status: "archived", review_note: note || "Removed by our team", updated_at: now }).eq("id", id);
+    await notify.host(email, `Removed: ${r.title}`, p(`Your listing “${esc(r.title)}” has been removed from FindYogaRetreats.`) + (note ? `<blockquote>${esc(note)}</blockquote>` : ""), "/host/retreats", "Your retreats");
+  } else redirect(back);
+  await log("retreat", id, v.id, decision, [note, ...items.map((i) => `${i.label}: ${i.note}`)].filter(Boolean).join(" | "));
+  redirect(`${back}?done=${decision}`);
 }
 
 /** Pass or fail one verification check. */
@@ -99,6 +136,8 @@ export async function updateHost(f: FormData) {
 export async function holdBooking(f: FormData) {
   const v = await requireModerator();
   const id = s(f, "id"), hold = f.get("hold") === "1", reason = s(f, "reason", 500);
+  // Moderators can put money on hold; only an admin can release it.
+  if (!hold && !isAdmin(v)) redirect("/moderate/bookings?error=admin");
   if (hold && !reason) redirect("/moderate/bookings?error=reason");
   await admin().from("bookings").update({ on_hold: hold, hold_reason: hold ? reason : null }).eq("id", id);
   await log("booking", id, v.id, hold ? "hold" : "release_hold", reason);
@@ -107,6 +146,8 @@ export async function holdBooking(f: FormData) {
 
 export async function moderatorCancel(f: FormData) {
   const v = await requireModerator();
+  // Cancelling with a full refund moves money: admins only.
+  if (!isAdmin(v)) redirect("/moderate/bookings?error=admin");
   const id = s(f, "id"), reason = s(f, "reason", 500);
   if (!reason) redirect("/moderate/bookings?error=reason");
   const b = await loadBooking({ id });

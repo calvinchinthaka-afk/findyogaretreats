@@ -53,8 +53,8 @@ export function SideNav({ viewer, current, area }: { viewer: Viewer; current: st
       ))}
       <hr className="divider" style={{ margin: "8px 0" }} />
       {area !== "account" && <a href="/account"><Icon name="user" /> My trips</a>}
-      {area !== "host" && <a href={viewer.host ? "/host" : "/host/apply"}><Icon name="home" /> {viewer.host ? "Host dashboard" : "Become a host"}</a>}
-      {area !== "moderate" && isModerator(viewer) && <a href="/moderate"><Icon name="shield" /> Moderate</a>}
+      {area !== "host" && (area !== "moderate" || viewer.host) && <a href={viewer.host ? "/host" : "/host/apply"}><Icon name="home" /> {viewer.host ? "Host dashboard" : "Become a host"}</a>}
+      {area === "account" && isModerator(viewer) && <a href="/moderate"><Icon name="shield" /> Moderate</a>}
       <a href="/auth/signout"><Icon name="logout" /> Sign out</a>
     </nav>
   );
