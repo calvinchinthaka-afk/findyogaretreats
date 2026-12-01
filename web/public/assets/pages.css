@@ -763,3 +763,6 @@
 .review-todo { border-left: 4px solid var(--terra); margin: 14px 0; }
 .review-todo ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; }
 .review-todo li span { display: block; color: var(--ink-2); }
+.det-group { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; display: grid; gap: 12px; }
+.det-group legend { font-family: var(--serif); font-size: 19px; padding: 0 6px; }
+.room-edit { display: grid; gap: 10px; flex: 1; border-left: 3px solid var(--sand-2); padding-left: 12px; }

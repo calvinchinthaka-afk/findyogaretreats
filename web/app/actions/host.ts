@@ -1,4 +1,5 @@
 "use server";
+import { detailsFromForm, detailsText, ROOM_KINDS, BEDS, ROOM_FEATURES } from "@/lib/retreat-details";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
@@ -275,6 +276,33 @@ export async function saveDates(f: FormData) {
   redirect(`/host/retreats/${retreatId}?saved=dates#dates`);
 }
 
+/** The rest of the retreat page (programme, food, team, location, travel, FAQs). Checked with the listing. */
+export async function saveDetails(f: FormData) {
+  const v = await requireHost();
+  const db = admin();
+  const id = String(f.get("retreat_id"));
+  const back = `/host/retreats/${id}`;
+  const { data: r } = await db.from("retreats").select("*").eq("id", id).single<Retreat>();
+  if (!r || r.host_id !== v.host.id) redirect("/host/retreats");
+  const details = detailsFromForm(f);
+  const flags = scanFields({ details: detailsText(details) });
+  const submitting = f.get("intent") === "submit";
+  if (!r.published_version_id) await db.from("retreats").update({ details, updated_at: new Date().toISOString() }).eq("id", id);
+  const { data: open } = await db.from("retreat_versions").select("id, status, content, scan_flags").eq("retreat_id", id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const base = (open?.content ?? (({ id: _i, host_id: _h, venue_id: _v, slug: _s, status: _st, published_version_id: _p, review_note: _rn, submitted_at: _sa, published_at: _pa, is_sample: _is, created_at: _c, updated_at: _u, ...rest }) => rest)(r as Retreat & Record<string, unknown>)) as RetreatContent;
+  const content = { ...base, details };
+  const allFlags = [...((open?.scan_flags as unknown[]) ?? []).filter((x) => (x as { field: string }).field !== "details"), ...flags];
+  const row = { content, scan_flags: allFlags, status: submitting ? "in_review" : open?.status === "in_review" ? "in_review" : "draft", ...(submitting ? { submitted_at: new Date().toISOString() } : {}) };
+  let versionId: string;
+  if (open) { await db.from("retreat_versions").update(row).eq("id", open.id); versionId = open.id; }
+  else versionId = (await db.from("retreat_versions").insert({ ...row, retreat_id: id, created_by: v.id }).select("id").single()).data!.id;
+  if (submitting) {
+    if (r.status !== "live") await db.from("retreats").update({ status: "in_review", submitted_at: new Date().toISOString() }).eq("id", id);
+    await notify.moderators(await moderatorEmails(), `Listing to review: ${content.title}`, `/moderate/retreats/${id}?version=${versionId}`, `${v.host.name} updated the retreat page details.`);
+  }
+  redirect(`${back}?saved=${submitting ? "submitted" : "details"}#details`);
+}
+
 export async function saveRoomOptions(f: FormData) {
   const v = await requireHost();
   const db = admin();
@@ -282,11 +310,15 @@ export async function saveRoomOptions(f: FormData) {
   const { data: r } = await db.from("retreats").select("host_id").eq("id", retreatId).single();
   if (!r || r.host_id !== v.host.id) redirect("/host/retreats");
   const ids = f.getAll("opt_id").map(String), names = f.getAll("opt_name").map(String), sup = f.getAll("opt_supplement").map(String), desc = f.getAll("opt_desc").map(String);
+  const kinds = f.getAll("opt_kind").map(String), beds = f.getAll("opt_bed").map(String), sleeps = f.getAll("opt_sleeps").map(String), sizes = f.getAll("opt_size").map(String), feats = f.getAll("opt_features").map(String), photos = f.getAll("opt_photos").map(String);
   const { data: old } = await db.from("retreat_room_options").select("id").eq("retreat_id", retreatId);
   const keep = new Set<string>();
   for (let i = 0; i < names.length; i++) {
     if (!names[i].trim()) continue;
-    const row = { name: names[i].trim().slice(0, 80), description: desc[i]?.trim().slice(0, 200) || null, supplement_pence: Math.max(0, Math.round(Number(sup[i]) * 100) || 0), sort: i, active: true };
+    const row = { name: names[i].trim().slice(0, 80), description: desc[i]?.trim().slice(0, 1500) || null, supplement_pence: Math.max(0, Math.round(Number(sup[i]) * 100) || 0), sort: i, active: true,
+      kind: Object.keys(ROOM_KINDS).includes(kinds[i]) ? kinds[i] : "shared", bed: Object.keys(BEDS).includes(beds[i]) ? beds[i] : null,
+      sleeps: Math.max(1, Math.min(20, Number(sleeps[i]) || 1)), size_m2: Number(sizes[i]) > 0 ? Math.min(2000, Math.round(Number(sizes[i]))) : null,
+      features: (feats[i] ?? "").split("|").filter((x) => ROOM_FEATURES.includes(x)), photos: (photos[i] ?? "").split("|").filter((u) => u.startsWith("https://")).slice(0, 8) };
     if (ids[i]) { keep.add(ids[i]); await db.from("retreat_room_options").update(row).eq("id", ids[i]).eq("retreat_id", retreatId); }
     else await db.from("retreat_room_options").insert({ ...row, retreat_id: retreatId });
   }

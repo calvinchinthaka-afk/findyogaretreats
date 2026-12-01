@@ -275,6 +275,62 @@ export async function runDemo(db, password) {
   await post("guest9", "destinations", "Cheaper if you book direct?", "Someone told me to message the host on insta @cheapyoga to book direct", [], null, null, "flagged");
   console.log("Community ready");
 
+  // Full retreat pages: rooms with real bed types, programme, food, location, travel and FAQs for every retreat.
+  const AIRPORTS = {
+    Indonesia: [{ code: "DPS", name: "Bali Ngurah Rai International", time: "About 75 minutes by car", transfer: "Included on arrival day" }],
+    Portugal: [{ code: "FAO", name: "Faro Airport", time: "About 50 minutes by car", transfer: "£35 per person each way" }, { code: "LIS", name: "Lisbon Airport", time: "About 2.5 hours by car or train" }],
+    Greece: [{ code: "CFU", name: "Corfu Airport", time: "About 40 minutes by car", transfer: "£25 per person each way" }],
+    India: [{ code: "DED", name: "Dehradun Jolly Grant Airport", time: "About 45 minutes by taxi", transfer: "£15 per person each way" }],
+    "Sri Lanka": [{ code: "CMB", name: "Colombo Bandaranaike International", time: "About 3 hours by car", transfer: "£60 per car each way" }],
+    Thailand: [{ code: "USM", name: "Koh Samui Airport", time: "Taxi and a 30-minute ferry", transfer: "Ferry pickup included" }],
+    Mexico: [{ code: "CUN", name: "Cancún International", time: "About 1 hour 45 minutes by car", transfer: "£45 per person each way" }],
+    "Costa Rica": [{ code: "LIR", name: "Liberia Guanacaste Airport", time: "About 2.5 hours by car", transfer: "Shared shuttle £40" }, { code: "SJO", name: "San José Juan Santamaría", time: "About 5 hours by car" }],
+    Morocco: [{ code: "AGA", name: "Agadir Al Massira Airport", time: "About 45 minutes by car", transfer: "£20 per person each way" }],
+    Spain: [{ code: "PMI", name: "Palma de Mallorca Airport", time: "About 50 minutes by car", transfer: "£30 per person each way" }],
+  };
+  const ACT = { Indonesia: ["Temples and culture", "Waterfalls", "Markets", "Spa and massage", "Hiking"], Portugal: ["Beach", "Surfing", "Hiking", "Swimming", "Wine tasting"], Greece: ["Beach", "Swimming", "Boat trips", "Hiking", "Snorkelling"],
+    India: ["Temples and culture", "Hiking", "Markets", "Cooking class"], "Sri Lanka": ["Beach", "Surfing", "Wildlife", "Temples and culture"], Thailand: ["Beach", "Snorkelling", "Boat trips", "Spa and massage"],
+    Mexico: ["Beach", "Swimming", "Snorkelling", "Temples and culture"], "Costa Rica": ["Beach", "Surfing", "Wildlife", "Hiking"], Morocco: ["Beach", "Surfing", "Markets", "Hiking"], Spain: ["Beach", "Cycling", "Hiking", "Wine tasting"] };
+  const allRetreats = await must(db.from("retreats").select("id, title, days, country, location, inclusions, host_id"), "all retreats");
+  const hostNames = Object.fromEntries((await must(db.from("hosts").select("id, name"), "host names")).map((h) => [h.id, h.name]));
+  for (const rt of allRetreats) {
+    const opts = await must(db.from("retreat_room_options").select("id, name, supplement_pence").eq("retreat_id", rt.id).eq("active", true), "room options");
+    for (const o of opts) {
+      const shared = /shared|dorm/i.test(o.name);
+      await must(db.from("retreat_room_options").update(shared
+        ? { kind: "shared", bed: "twin", sleeps: 2, size_m2: 18, features: ["Shared bathroom", "Fan", "Garden view", "Wi-fi"], description: o.name + ": share with one other guest of the same gender. Linen and towels provided." }
+        : { kind: "private", bed: "double", sleeps: 2, size_m2: 22, features: ["Ensuite bathroom", "Air conditioning", "Balcony or terrace", "Wi-fi"], description: "A private room with a double bed: on your own, or with your partner or a friend." }).eq("id", o.id), "room kind");
+    }
+    const priv = opts.find((o) => !/shared|dorm/i.test(o.name));
+    const extra = [
+      { name: "Private twin room", kind: "private", bed: "twin", sleeps: 2, size_m2: 22, supplement_pence: priv?.supplement_pence ?? 15000, features: ["Ensuite bathroom", "Fan", "Garden view", "Wi-fi"], description: "Two single beds in a private room, for friends travelling together." },
+      { name: "Triple room", kind: "private", bed: "triple", sleeps: 3, size_m2: 28, supplement_pence: Math.round((priv?.supplement_pence ?? 15000) / 2), features: ["Ensuite bathroom", "Fan", "Wi-fi"], description: "Three single beds, ideal for a small group of friends." },
+    ];
+    for (const [i, x] of extra.entries()) if (!opts.some((o) => o.name === x.name)) await must(db.from("retreat_room_options").insert({ ...x, retreat_id: rt.id, sort: 10 + i, active: true }), "extra room");
+    const n = Math.max(2, rt.days ?? 5);
+    const program = [{ title: "Day 1: Arrive and settle", items: ["Arrive from 2pm and settle into your room", "Welcome tea and a short tour", "Gentle evening class", "Welcome dinner"] }];
+    for (let dd = 2; dd < n; dd++) program.push({ title: `Day ${dd}`, items: ["7:00 Meditation and breathwork", "7:30 Morning yoga (90 minutes)", "9:30 Breakfast", "Free time: rest, explore or book a massage", "13:00 Lunch", "17:00 Yin or restorative yoga", "19:00 Dinner"] });
+    program.push({ title: `Day ${n}: Closing`, items: ["Morning practice", "Breakfast and closing circle", "Check out by 11am"] });
+    const details = {
+      booking: "instant", check_in: "2:00 PM", check_out: "11:00 AM",
+      program_intro: "Mornings start early with meditation and a strong but kind practice. Afternoons are yours: rest, swim, read or explore. Evenings slow right down with softer yoga and dinner together.",
+      program, not_included: ["Flights", "Travel insurance", "Visa fees", "Massages and treatments", "Excursions not in the programme"],
+      food_about: "Fresh, mostly plant-based meals made with local produce, cooked by our own kitchen team. Tell us about allergies when you book and we’ll plan around them.",
+      meals: ["Breakfast", "Lunch", "Dinner", "Snacks"], diets: ["Vegetarian", "Vegan", "Gluten-free", "Dairy-free"],
+      team: [{ name: hostNames[rt.host_id] ?? "Your host", role: "Host and lead teacher", bio: "Runs every retreat personally and keeps groups small so everyone gets attention." }, { name: "The kitchen team", role: "Cooks", bio: "Local cooks who make everything fresh each day." }],
+      location_about: `The retreat is in ${[rt.location, rt.country].filter(Boolean).join(", ")}, somewhere quiet enough to rest but close to cafés, the coast or the hills when you want to explore.`,
+      activities: ACT[rt.country] ?? ["Hiking", "Swimming"], facilities: ["Yoga shala", "Wi-fi", "Garden", "Swimming pool", "Laundry"],
+      airports: AIRPORTS[rt.country] ?? [], by_air: "Fly into the nearest airport above. Arrive by 2pm on the first day if you can; tell us your flight details after booking.",
+      transfers: "We can arrange a driver to meet you. Send your flight number after booking and we’ll confirm the price.",
+      visa: rt.country === "India" ? "Most visitors need an e-Tourist Visa, applied for online at least two weeks before travel." : "Check your government’s travel advice for the latest entry rules before you book flights.",
+      what_to_bring: ["Yoga clothes", "A warm layer for evenings", "Sandals or flip-flops", "Swimwear", "Sun cream and a hat", "Refillable water bottle", "Insect repellent", "Plug adapter"],
+      seasonal: "Spring and autumn are calm and green; summer is the busiest and warmest time.",
+      faqs: [{ q: "Do I need to be experienced?", a: "No. Every class has options, and around half our guests are new to yoga." }, { q: "Can I come on my own?", a: "Yes. Most guests travel solo and leave with new friends." }],
+    };
+    await must(db.from("retreats").update({ details }).eq("id", rt.id), "details");
+  }
+  console.log("Retreat pages ready");
+
   // Find a teacher: sample teachers who lead the sample retreats (no logins).
   await must(db.from("teachers").delete().eq("is_sample", true), "clear sample teachers");
   const SAMPLE_TEACHERS = [

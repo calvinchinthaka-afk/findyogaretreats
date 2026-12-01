@@ -188,6 +188,18 @@ export async function saveArticle(f: FormData) {
   redirect("/moderate/magazine?saved=1");
 }
 
+/** Journal list: publish or unpublish one article. */
+export async function setArticleStatus(f: FormData) {
+  const v = await requireModerator();
+  const id = s(f, "id"), publish = f.get("publish") === "1";
+  const db = admin();
+  const { data: a } = await db.from("articles").select("title, published_at").eq("id", id).single();
+  if (!a) redirect("/moderate/magazine");
+  await db.from("articles").update({ status: publish ? "published" : "draft", published_at: publish ? a.published_at ?? new Date().toISOString() : a.published_at }).eq("id", id);
+  await log("article", id, v.id, publish ? "publish" : "unpublish", a.title);
+  redirect(`/moderate/magazine?saved=${publish ? "published" : "unpublished"}`);
+}
+
 export async function reviewMerch(f: FormData) {
   const v = await requireModerator();
   const status = s(f, "decision") === "live" ? "live" : "draft";

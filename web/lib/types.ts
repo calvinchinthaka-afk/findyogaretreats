@@ -42,6 +42,7 @@ export interface RetreatContent {
   title: string; summary: string | null; description: string | null; country: string | null; location: string | null;
   types: string[]; styles: string[]; level: string; days: number; images: string[]; inclusions: string[];
   cancellation_policy: Policy; balance_rule: BalanceRule;
+  details?: import("./retreat-details").RetreatDetails;
 }
 
 export interface Retreat extends RetreatContent {
@@ -54,7 +55,8 @@ export interface RetreatVersion {
   scan_flags: { field: string; kind: string; match: string }[]; note: string | null; submitted_at: string | null; reviewed_at: string | null; created_at: string;
 }
 
-export interface RoomOption { id: string; retreat_id: string; name: string; description: string | null; supplement_pence: number; sort: number; active: boolean }
+export interface RoomOption { id: string; retreat_id: string; name: string; description: string | null; supplement_pence: number; sort: number; active: boolean;
+  kind: "shared" | "private" | "dorm" | "villa" | "tent"; bed: string | null; sleeps: number; size_m2: number | null; features: string[]; photos: string[] }
 export interface RetreatDate {
   id: string; retreat_id: string; start_date: string; end_date: string; capacity: number; price_pp_pence: number;
   deposit_pp_pence: number; spots_left: number; status: "open" | "closed" | "cancelled";

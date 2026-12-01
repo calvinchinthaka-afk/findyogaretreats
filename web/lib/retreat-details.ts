@@ -1,0 +1,67 @@
+// Everything beyond the basics on a retreat page. Hosts fill it in; it is checked with the listing.
+export type ProgramDay = { title: string; items: string[] };
+export type TeamMember = { name: string; role: string; bio: string; photo?: string };
+export type Airport = { code: string; name: string; time: string; transfer?: string };
+export type FAQ = { q: string; a: string };
+
+export type RetreatDetails = {
+  not_included?: string[];
+  check_in?: string; check_out?: string;
+  program_intro?: string; program?: ProgramDay[];
+  food_about?: string; meals?: string[]; diets?: string[]; food_photos?: string[];
+  team?: TeamMember[];
+  location_about?: string; activities?: string[]; facilities?: string[];
+  airports?: Airport[]; by_air?: string; transfers?: string; by_train?: string; by_bus?: string; by_car?: string;
+  visa?: string; what_to_bring?: string[]; seasonal?: string; weather?: string;
+  booking?: "instant" | "request";
+  faqs?: FAQ[];
+};
+
+export const MEALS = ["Breakfast", "Brunch", "Lunch", "Dinner", "Snacks", "Juices and smoothies"];
+export const DIETS = ["Vegetarian", "Vegan", "Gluten-free", "Dairy-free", "Nut-free", "Organic", "Pescatarian", "Halal", "Kosher", "Ayurvedic", "Raw food", "Sugar-conscious", "Keto-friendly", "Low FODMAP"];
+export const ACTIVITIES = ["Beach", "Swimming", "Surfing", "Snorkelling", "Stand-up paddleboarding", "Hiking", "Cycling", "Horse riding", "Kayaking", "Waterfalls", "Temples and culture", "Markets", "Cooking class", "Spa and massage", "Wildlife", "Boat trips", "Museums", "Wine tasting"];
+export const FACILITIES = ["Yoga shala", "Wi-fi", "Swimming pool", "Garden", "Spa", "Sauna", "Hot tub", "Restaurant", "Kitchen", "Laundry", "Air conditioning", "Library", "Free parking", "Lounge", "Terrace", "Beach access", "Gym", "Meditation garden"];
+export const BRING = ["Yoga clothes", "Your own mat (if you prefer)", "A warm layer for evenings", "Sandals or flip-flops", "Swimwear", "Sun cream and a hat", "Insect repellent", "Refillable water bottle", "Torch or head torch", "Journal and pen", "Earplugs", "Plug adapter", "Any medication you need", "Comfortable walking shoes", "Rain jacket", "Cash for extras"];
+
+export const ROOM_KINDS: Record<string, string> = { shared: "Shared room", private: "Private room", dorm: "Dormitory", villa: "Private villa or house", tent: "Tent or glamping" };
+export const BEDS: Record<string, string> = { double: "1 double bed", queen: "1 queen bed", king: "1 king bed", twin: "2 single beds (twin)", single: "1 single bed", triple: "3 single beds", bunks: "Bunk beds", mixed: "Mix of beds" };
+export const ROOM_FEATURES = ["Ensuite bathroom", "Shared bathroom", "Air conditioning", "Fan", "Balcony or terrace", "Sea view", "Garden view", "Mountain view", "Wi-fi", "Desk", "Wardrobe", "Mosquito net", "Kettle", "Bathtub", "Private pool", "Kitchen"];
+
+/** Plugs and voltage, so guests pack the right adapter. */
+export const ELECTRICITY: Record<string, { plugs: string; volts: string }> = {
+  "United Kingdom": { plugs: "G", volts: "230V" }, Ireland: { plugs: "G", volts: "230V" }, Portugal: { plugs: "C, F", volts: "230V" }, Spain: { plugs: "C, F", volts: "230V" },
+  France: { plugs: "C, E", volts: "230V" }, Italy: { plugs: "C, F, L", volts: "230V" }, Greece: { plugs: "C, F", volts: "230V" }, Germany: { plugs: "C, F", volts: "230V" },
+  Netherlands: { plugs: "C, F", volts: "230V" }, Morocco: { plugs: "C, E", volts: "220V" }, India: { plugs: "C, D, M", volts: "230V" }, "Sri Lanka": { plugs: "D, G, M", volts: "230V" },
+  Indonesia: { plugs: "C, F", volts: "230V" }, Thailand: { plugs: "A, B, C, O", volts: "230V" }, Mexico: { plugs: "A, B", volts: "127V" }, "Costa Rica": { plugs: "A, B", volts: "120V" },
+  "United States": { plugs: "A, B", volts: "120V" }, Nepal: { plugs: "C, D, M", volts: "230V" }, Peru: { plugs: "A, C", volts: "220V" }, Bali: { plugs: "C, F", volts: "230V" },
+};
+
+const lines = (f: FormData, k: string, max = 30) => String(f.get(k) ?? "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, max).map((x) => x.slice(0, 300));
+const txt = (f: FormData, k: string, max = 4000) => { const v = String(f.get(k) ?? "").trim().slice(0, max); return v || undefined; };
+const picks = (f: FormData, k: string, allowed: string[]) => f.getAll(k).map(String).filter((x) => allowed.includes(x));
+
+/** Read the host's form into details. Programme: "Day 1: Arrive" lines start a day; other lines are its items. */
+export function detailsFromForm(f: FormData): RetreatDetails {
+  const program: ProgramDay[] = [];
+  for (const line of lines(f, "program", 200)) {
+    if (/^(day|days)\s*\d/i.test(line) || line.endsWith(":")) program.push({ title: line.replace(/:$/, ""), items: [] });
+    else if (program.length) program[program.length - 1].items.push(line.replace(/^[-•*]\s*/, ""));
+    else program.push({ title: "Every day", items: [line.replace(/^[-•*]\s*/, "")] });
+  }
+  const team: TeamMember[] = f.getAll("team_name").map((n, i) => ({ name: String(n).trim().slice(0, 80), role: String(f.getAll("team_role")[i] ?? "").trim().slice(0, 80), bio: String(f.getAll("team_bio")[i] ?? "").trim().slice(0, 1500), photo: String(f.getAll("team_photo")[i] ?? "").trim() || undefined })).filter((t) => t.name);
+  const airports: Airport[] = f.getAll("ap_code").map((c, i) => ({ code: String(c).trim().toUpperCase().slice(0, 4), name: String(f.getAll("ap_name")[i] ?? "").trim().slice(0, 120), time: String(f.getAll("ap_time")[i] ?? "").trim().slice(0, 60), transfer: String(f.getAll("ap_transfer")[i] ?? "").trim().slice(0, 120) || undefined })).filter((a) => a.code || a.name);
+  const faqs: FAQ[] = f.getAll("faq_q").map((q, i) => ({ q: String(q).trim().slice(0, 200), a: String(f.getAll("faq_a")[i] ?? "").trim().slice(0, 1500) })).filter((x) => x.q && x.a);
+  return {
+    not_included: lines(f, "not_included"), check_in: txt(f, "check_in", 40), check_out: txt(f, "check_out", 40),
+    program_intro: txt(f, "program_intro"), program,
+    food_about: txt(f, "food_about"), meals: picks(f, "meals", MEALS), diets: picks(f, "diets", DIETS), food_photos: f.getAll("food_photos").map(String).filter((u) => u.startsWith("https://")).slice(0, 12),
+    team, location_about: txt(f, "location_about"), activities: picks(f, "activities", ACTIVITIES), facilities: picks(f, "facilities", FACILITIES),
+    airports, by_air: txt(f, "by_air"), transfers: txt(f, "transfers"), by_train: txt(f, "by_train"), by_bus: txt(f, "by_bus"), by_car: txt(f, "by_car"),
+    visa: txt(f, "visa"), what_to_bring: picks(f, "what_to_bring", BRING), seasonal: txt(f, "seasonal"), weather: txt(f, "weather"),
+    booking: f.get("booking") === "request" ? "request" : "instant", faqs,
+  };
+}
+
+/** All free text in the details, for the contact-details scanner. */
+export const detailsText = (d: RetreatDetails) => [d.program_intro, ...(d.program ?? []).flatMap((p) => [p.title, ...p.items]), d.food_about, ...(d.team ?? []).map((t) => t.bio), d.location_about,
+  d.by_air, d.transfers, d.by_train, d.by_bus, d.by_car, d.visa, d.seasonal, d.weather, ...(d.faqs ?? []).flatMap((x) => [x.q, x.a]), ...(d.not_included ?? [])].filter(Boolean).join("\n");

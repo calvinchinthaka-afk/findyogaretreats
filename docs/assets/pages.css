@@ -753,3 +753,16 @@
 .photo-picker .lbl { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 6px; }
 .write-emily { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 .write-emily .btn { color: var(--forest-2); padding-left: 0; }
+
+/* Moderator remarks and the host's to-do list */
+.review-grid { display: grid; gap: 8px; }
+.review-row { display: grid; grid-template-columns: 230px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; }
+.review-row.flagged { background: #fbf1e7; }
+.review-row .badge { margin-left: 6px; background: var(--terra); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+@media (max-width: 700px) { .review-row { grid-template-columns: 1fr; } }
+.review-todo { border-left: 4px solid var(--terra); margin: 14px 0; }
+.review-todo ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.review-todo li span { display: block; color: var(--ink-2); }
+.det-group { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; display: grid; gap: 12px; }
+.det-group legend { font-family: var(--serif); font-size: 19px; padding: 0 6px; }
+.room-edit { display: grid; gap: 10px; flex: 1; border-left: 3px solid var(--sand-2); padding-left: 12px; }

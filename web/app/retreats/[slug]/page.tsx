@@ -7,7 +7,9 @@ import { RefundTable } from "@/components/RefundTable";
 import { VerifiedTick } from "@/components/VerifiedTick";
 import { AsSeenIn } from "@/components/AsSeenIn";
 import { FALLBACK_IMG } from "@/components/RetreatCard";
-import { getRetreatBySlug, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
+import { getRetreatBySlug, searchRetreats, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
+import { SectionNav, Accommodation, Included, Programme, Food, Team, Location, Travel, Faqs, WhyBook, MoreFromHost } from "@/components/RetreatSections";
+import type { RetreatDetails } from "@/lib/retreat-details";
 import { getViewer, isModerator } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { askHost } from "@/app/actions/messages";
@@ -43,6 +45,8 @@ export default async function RetreatPage({ params, searchParams }: Props) {
   if (!isPublic(r) && !isOwner && !isModerator(viewer)) notFound();
 
   const db = admin();
+  const d = ((r as unknown as { details?: RetreatDetails }).details ?? {}) as RetreatDetails;
+  const others = (await searchRetreats({ hostId: r.host_id }, 6)).filter((x) => x.id !== r.id);
   const [{ data: checks }, { data: reviews }, { data: questions }, { data: teachers }] = await Promise.all([
     db.from("verifications").select("type, checked_at").eq("host_id", r.host_id).eq("status", "passed"),
     db.from("reviews").select("rating, text, guest_level, travelled_solo, host_reply, created_at, booking:bookings!inner(retreat_id, guest:profiles(first_name, country_of_residence))").eq("booking.retreat_id", r.id).eq("published", true).order("created_at", { ascending: false }).limit(20),
@@ -102,6 +106,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
 
         <div className="wrap r-layout">
           <div className="r-main">
+            <SectionNav d={d} r={r} hasReviews />
             <section id="overview">
               <div className="glance">
                 <div><small>Duration</small><strong>{r.days} days</strong></div>
@@ -131,7 +136,11 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               </section>
             )}
 
-            {r.inclusions.length > 0 && <section><h2>What’s included</h2><ul className="cred-list">{r.inclusions.map((i) => <li key={i}><Icon name="check" /><span>{i}</span></li>)}</ul></section>}
+            <Accommodation r={r} />
+            <Included r={r} d={d} />
+            <Programme d={d} />
+            <Food d={d} />
+            <Team d={d} />
 
             <section id="dates">
               <h2>Dates and prices</h2>
@@ -152,6 +161,20 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               <p className="small muted mt-1">Book 14 or more days ahead and you also get a <b>72-hour cooling-off period</b> with a full refund. Book within 14 days and the booking is non-refundable. If the host cancels, you get everything back. <a href="/cancellation-policies" style={{ textDecoration: "underline" }}>How it works</a></p>
             </section>
 
+            <Location r={r} d={d} />
+            <Travel r={r} d={d} />
+
+            <section id="host">
+              <h2>Your host</h2>
+              <div className="host-line">
+                {r.host.photo_url ? <img className="host-av" src={r.host.photo_url} alt="" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
+                <div><strong><a href={`/hosts/${r.host.slug}`} style={{ textDecoration: "underline" }}>{r.host.name}</a></strong><small>{r.host.location}</small>
+                  <div className="mt-1"><VerifiedTick checks={(checks ?? []) as { type: string; checked_at: string | null }[]} sample={r.host.is_sample && !(checks ?? []).length} /></div></div>
+              </div>
+              {r.host.bio && <p className="mt-1">{r.host.bio}</p>}
+              <p className="small muted">FindYogaRetreats verified: we check every host’s identity, teaching certificates, insurance and venue before their retreats go live.</p>
+            </section>
+
             <section id="reviews">
               <h2>Reviews {avg && <span className="rating" style={{ fontSize: 20 }}><Icon name="star" /> {avg}</span>}</h2>
               {revs.length ? revs.map((rv, i) => (
@@ -163,6 +186,10 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                 </div>
               )) : <p className="muted">No reviews yet. Only guests who stayed can review, and we publish every review, good or bad.</p>}
             </section>
+
+            <Faqs d={d} />
+            <WhyBook />
+            <MoreFromHost r={r} others={others} />
 
             <section id="ask">
               <h2>Questions</h2>
@@ -182,7 +209,8 @@ export default async function RetreatPage({ params, searchParams }: Props) {
 
           <aside className="book" id="book" aria-label="Book this retreat">
             <BookBox slug={r.slug} balanceRule={r.balance_rule} policy={r.cancellation_policy} bookable={isBookable(r)} sample={r.is_sample}
-              options={r.room_options.map((o) => ({ id: o.id, name: o.name, supplement: o.supplement_pence }))}
+              options={r.room_options.filter((o) => o.active).map((o) => ({ id: o.id, name: o.name, supplement: o.supplement_pence, sleeps: o.sleeps ?? 1, kind: o.kind ?? "shared", bed: o.bed }))}
+              request={d.booking === "request"}
               dates={r.dates.map((d) => ({ id: d.id, start: d.start_date, left: d.spots_left, price: d.price_pp_pence, deposit: d.deposit_pp_pence }))} />
           </aside>
         </div>

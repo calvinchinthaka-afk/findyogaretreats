@@ -3,7 +3,8 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { KIND_LABEL } from "@/components/Article";
 import { requireModerator } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
-import { saveArticle } from "@/app/actions/moderate";
+import { saveArticle, setArticleStatus } from "@/app/actions/moderate";
+import { ShareButton } from "@/components/ShareButton";
 
 export const metadata = { title: "Magazine | FindYogaRetreats", robots: { index: false } };
 type A = { id: string; slug: string; title: string; excerpt: string | null; body: string; cover_url: string | null; kind: string; author_name: string | null; host_id: string | null; status: string; featured: boolean; published_at: string | null };
@@ -39,7 +40,9 @@ export default async function ModMagazine({ searchParams }: { searchParams: Prom
       )}
       <div className="panel"><div className="table-wrap"><table className="data-table">
         <thead><tr><th>Title</th><th>Type</th><th>Status</th><th></th></tr></thead>
-        <tbody>{list.map((x) => <tr key={x.id}><td>{x.title}{x.featured && <span className="badge green"> lead</span>}</td><td>{KIND_LABEL[x.kind]}</td><td><StatusBadge status={x.status === "published" ? "live" : "draft"} /></td><td><a className="btn btn-outline btn-sm" href={`/moderate/magazine?edit=${x.id}`}>Edit</a></td></tr>)}</tbody>
+        <tbody>{list.map((x) => <tr key={x.id}><td>{x.title}{x.featured && <span className="badge green"> lead</span>}</td><td>{KIND_LABEL[x.kind]}</td><td><div className="row" style={{ gap: 6, alignItems: "center" }}><StatusBadge status={x.status === "published" ? "live" : "draft"} />
+          <form action={setArticleStatus}><input type="hidden" name="id" value={x.id} /><input type="hidden" name="publish" value={x.status === "published" ? "0" : "1"} /><button className="btn btn-ghost btn-sm" type="submit">{x.status === "published" ? "Unpublish" : "Publish"}</button></form></div></td>
+          <td><div className="row" style={{ gap: 6 }}><a className="btn btn-outline btn-sm" href={`/moderate/magazine?edit=${x.id}`}>Edit</a>{x.status === "published" && <><a className="btn btn-ghost btn-sm" href={`/journal/${x.slug}`} target="_blank">View</a><ShareButton url={`/journal/${x.slug}`} title={x.title} /></>}</div></td></tr>)}</tbody>
       </table></div></div>
     </ModShell>
   );

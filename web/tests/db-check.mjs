@@ -14,7 +14,7 @@ create function storage.foldername(name text) returns text[] language sql as $$ 
 create role authenticated; create role anon; grant usage on schema auth to authenticated;
 `;
 await db.exec(stub);
-for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "seed.sql"]) {
+for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "seed.sql"]) {
   await db.exec(readFileSync(`${dir}/${f}`, "utf8"));
   console.log("ran", f);
 }

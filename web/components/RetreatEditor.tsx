@@ -1,5 +1,6 @@
 import { PhotosEditor, DatesEditor, RoomOptionsEditor } from "./EditorParts";
-import { saveListing, saveDates, saveRoomOptions, archiveRetreat } from "@/app/actions/host";
+import { saveListing, saveDates, saveRoomOptions, saveDetails, archiveRetreat } from "@/app/actions/host";
+import { DetailsEditor } from "./DetailsEditor";
 import { TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
 import type { RetreatContent, Venue } from "@/lib/types";
 import { env } from "@/lib/env";
@@ -48,11 +49,13 @@ export function RetreatEditor({ r, content, userId, venues, booked }: {
         <form action={saveRoomOptions} className="panel stack mt-2" id="rooms">
           <input type="hidden" name="retreat_id" value={r.id} />
           <h2>Room choices</h2>
-          <p className="small muted" style={{ margin: 0 }}>What guests choose when booking. “Extra pp” is added to the date’s price. Changes go live straight away.</p>
-          <RoomOptionsEditor initial={r.room_options.map((o) => ({ id: o.id, name: o.name, supplement: String(o.supplement_pence / 100), desc: o.description ?? "" }))} />
+          <p className="small muted" style={{ margin: 0 }}>Add every kind of room you offer, like a hotel page: shared, private double or twin, triples, dorms, villas. Guests see which rooms fit their group. Changes go live straight away.</p>
+          <RoomOptionsEditor userId={userId} initial={r.room_options.filter((o) => o.active).map((o) => ({ id: o.id, name: o.name, supplement: String(o.supplement_pence / 100), desc: o.description ?? "", kind: o.kind ?? "shared", bed: o.bed ?? "", sleeps: String(o.sleeps ?? 1), size: o.size_m2 ? String(o.size_m2) : "", features: (o.features ?? []).join("|"), photos: (o.photos ?? []).join("|") }))} />
           <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save room choices</button>
         </form>
       )}
+
+      {r && <DetailsEditor retreatId={r.id} d={(c as RetreatContent | undefined)?.details ?? (r as unknown as { details?: RetreatContent["details"] }).details ?? {}} userId={userId} action={saveDetails} live={!!r.published_version_id} />}
 
       {r && (
         <form action={saveDates} className="panel stack mt-2" id="dates">
