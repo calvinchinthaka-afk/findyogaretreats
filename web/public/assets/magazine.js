@@ -73,11 +73,22 @@
   });
   // Download: the browser's "Save as PDF", one magazine page per sheet.
   document.querySelectorAll('[data-mag-print]').forEach(b => b.addEventListener('click', () => {
+    const st = document.createElement('style');
+    st.id = 'magPage'; st.textContent = '@page { size: A4 portrait; margin: 0; }';
+    document.head.appendChild(st);
     document.body.classList.add('printing-mag');
     pages.forEach(p => { p.hidden = false; });
     window.print();
   }));
-  window.addEventListener('afterprint', () => { document.body.classList.remove('printing-mag'); show(at, 0); });
+  window.addEventListener('afterprint', () => { document.body.classList.remove('printing-mag'); document.getElementById('magPage')?.remove(); show(at, 0); });
+  if (/[?&]print=1/.test(location.search)) {
+    const st = document.createElement('style');
+    st.textContent = '@page { size: A4 portrait; margin: 0; }';
+    document.head.appendChild(st);
+    document.body.classList.add('printing-mag');
+    pages.forEach(p => { p.hidden = false; });
+    return;
+  }
   let w = wide();
   window.addEventListener('resize', () => { if (wide() !== w) { w = wide(); layout(); } });
   layout();

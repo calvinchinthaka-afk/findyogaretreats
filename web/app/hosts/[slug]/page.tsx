@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { VerifiedTick } from "@/components/VerifiedTick";
+import { AsSeenIn } from "@/components/AsSeenIn";
 import { RetreatCard } from "@/components/RetreatCard";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
@@ -59,6 +60,7 @@ export default async function HostProfile({ params }: Props) {
           {h.photo_url ? <img className="ig-avatar" src={h.photo_url} alt="" /> : <span className="ig-avatar">{h.name.charAt(0)}</span>}
           <div className="ig-info">
             <div className="row"><h1 style={{ margin: 0 }}>{h.name}</h1><VerifiedTick checks={checks ?? []} isNew={h.trust_status === "new"} sample={h.is_sample} />{h.trust_status === "trusted" && <span className="badge green">Trusted host</span>}</div>
+            <div><AsSeenIn hostId={h.id} /></div>
             <div className="ig-stats"><span><b>{retreats.length}</b> retreats</span><span><b>{ratings.length}</b> reviews</span><span><b>{avg}</b> rating</span><span><b>{followers ?? 0}</b> followers</span></div>
             {h.location && <p className="muted" style={{ margin: "4px 0" }}><Icon name="pin" /> {h.location}</p>}
             {h.bio && <p style={{ whiteSpace: "pre-line" }}>{h.bio}</p>}

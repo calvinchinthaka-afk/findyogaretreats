@@ -712,3 +712,17 @@
   body.printing-mag .mag-book { display: block; }
   body.printing-mag .mag-page { display: flex !important; width: 100% !important; max-width: none; height: 100vh; aspect-ratio: auto; box-shadow: none; break-after: page; animation: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* Advertisement pages: clearly labelled (CAP Code) */
+.mag-ad { padding: 0; background: #fff; }
+.mag-ad > img { width: 100%; height: 55%; object-fit: cover; }
+.mag-ad-body { padding: 24px 30px; display: grid; gap: 8px; flex: 1; }
+.mag-ad-label { position: absolute; top: 10px; right: 12px; z-index: 2; margin: 0; background: rgba(255,255,255,.92); color: var(--ink-2); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 4px 8px; border-radius: 4px; }
+.as-seen { display: inline-flex; gap: 8px; align-items: center; background: #1d2320; color: #fff; border-radius: 999px; padding: 6px 14px 6px 8px; font-size: 13px; font-weight: 600; }
+.as-seen .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--terra); display: grid; place-items: center; font-family: var(--serif); font-size: 13px; }
+.as-seen em { font-family: var(--serif); font-style: italic; font-weight: 500; }
+/* Print view: every page visible, one per A4 sheet */
+.mag-print-sheets .mag-nav { display: none; }
+.mag-print-sheets .mag-book { display: grid; justify-items: center; gap: 24px; padding: 24px 0; }
+.mag-print-sheets .mag-page { width: 210mm; max-width: none; height: 297mm; aspect-ratio: auto; display: flex !important; font-size: 17px; }
+.mag-print-sheets .mag-page h3 { font-size: 38px; }
+@media print { .mag-print-sheets .mag-book { display: block; padding: 0; } .mag-print-sheets .mag-page { box-shadow: none; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

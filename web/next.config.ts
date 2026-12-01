@@ -9,6 +9,7 @@ const config: NextConfig = {
       { source: "/host-dashboard", destination: "/host", permanent: true },
       { source: "/booking.html", destination: "/search", permanent: true },
       { source: "/article", destination: "/journal", permanent: true },
+      { source: "/advertise", destination: "/magazine/advertise", permanent: true },
       { source: "/magazine/:slug", destination: "/journal/:slug", permanent: true },
       { source: "/:page((?!offline)[a-z0-9-]+).html", destination: "/:page", permanent: true },
     ];

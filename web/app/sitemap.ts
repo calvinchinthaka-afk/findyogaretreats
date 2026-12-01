@@ -23,12 +23,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
   if (!isConfigured.supabase()) return entries;
   const db = admin();
-  const [r, h, t, a, c] = await Promise.all([
+  const [r, h, t, a, c, m] = await Promise.all([
     db.from("retreats").select("slug, updated_at, host:hosts!inner(verification_status, is_sample)").eq("status", "live"),
     db.from("hosts").select("slug, created_at").eq("verification_status", "verified"),
     db.from("teachers").select("slug, created_at"),
     db.from("articles").select("slug, published_at").eq("status", "published"),
     db.from("community_posts").select("id, created_at").eq("status", "live").limit(5000),
+    db.from("magazine_issues").select("slug, published_at").eq("status", "published"),
   ]);
   for (const x of (r.data ?? []) as unknown as { slug: string; updated_at: string; host: { verification_status: string; is_sample: boolean } }[]) {
     if (x.host.verification_status === "verified" || x.host.is_sample) entries.push({ url: `${SITE}/retreats/${x.slug}`, lastModified: x.updated_at, changeFrequency: "weekly", priority: 0.8 });
@@ -36,6 +37,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const x of h.data ?? []) entries.push({ url: `${SITE}/hosts/${x.slug}`, lastModified: x.created_at, priority: 0.6 });
   for (const x of t.data ?? []) entries.push({ url: `${SITE}/teachers/${x.slug}`, lastModified: x.created_at, priority: 0.5 });
   for (const x of a.data ?? []) entries.push({ url: `${SITE}/journal/${x.slug}`, lastModified: x.published_at ?? undefined, priority: 0.6 });
+  for (const x of m.data ?? []) entries.push({ url: `${SITE}/magazine/${x.slug}`, lastModified: x.published_at ?? undefined, priority: 0.6 });
+  entries.push({ url: `${SITE}/magazine/advertise`, lastModified: now, priority: 0.4 });
   for (const x of c.data ?? []) entries.push({ url: `${SITE}/community/${x.id}`, lastModified: x.created_at, priority: 0.4 });
   return entries;
 }

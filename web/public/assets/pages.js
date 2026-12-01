@@ -344,7 +344,7 @@
   }
 
   // ---------- Simple forms that just confirm ----------
-  [['#contactForm', '#contactDone'], ['#groupForm', '#groupDone'], ['#hostForm', '#hostDone']].forEach(([f, done]) => {
+  [['#contactForm', '#contactDone'], ['#groupForm', '#groupDone'], ['#hostForm', '#hostDone'], ['#adForm', '#adDone']].forEach(([f, done]) => {
     const form = $(f);
     if (!form) return;
     form.addEventListener('submit', e => {

@@ -1,0 +1,132 @@
+"use server";
+import { redirect } from "next/navigation";
+import { admin } from "@/lib/supabase/server";
+import { requireModerator } from "@/lib/auth";
+import { sendEmail, p as para, button } from "@/lib/email";
+import { env } from "@/lib/env";
+import { esc } from "@/lib/format";
+import type { PageContent, PageLayout } from "@/lib/magazine";
+
+const s = (f: FormData, k: string, max = 4000) => String(f.get(k) ?? "").trim().slice(0, max);
+
+export async function createIssue(f: FormData) {
+  await requireModerator();
+  const db = admin();
+  const { data: last } = await db.from("magazine_issues").select("number").order("number", { ascending: false }).limit(1).maybeSingle();
+  const number = (last?.number ?? 0) + 1;
+  const { data } = await db.from("magazine_issues").insert({ number, slug: `issue-${number}`, title: s(f, "title", 80) || `Issue ${number}` }).select("id").single();
+  // Every issue starts with a cover, contents and back cover.
+  await db.from("magazine_pages").insert([
+    { issue_id: data!.id, position: 0, layout: "cover", content: { coverlines: [] } },
+    { issue_id: data!.id, position: 1, layout: "contents", content: { title: "From the editor", body: "", by: "The FindYogaRetreats team" } },
+    { issue_id: data!.id, position: 2, layout: "back", content: { kicker: "Next issue", title: "Find your retreat", body: "Honest prices, refunds in plain numbers and hosts we’ve checked." } },
+  ]);
+  redirect(`/moderate/issues/${data!.id}`);
+}
+
+export async function saveIssue(f: FormData) {
+  await requireModerator();
+  const id = s(f, "id");
+  await admin().from("magazine_issues").update({ title: s(f, "title", 80), description: s(f, "description", 400) || null, cover_url: s(f, "cover_url", 500) || null }).eq("id", id);
+  redirect(`/moderate/issues/${id}?saved=1`);
+}
+
+export async function setPdf(f: FormData) {
+  await requireModerator();
+  const id = s(f, "id"), url = s(f, "pdf_url", 600);
+  const remove = f.get("intent") === "remove";
+  if (!remove && !url.startsWith("https://")) redirect(`/moderate/issues/${id}?error=pdf`);
+  await admin().from("magazine_issues").update({ pdf_url: remove ? null : url }).eq("id", id);
+  redirect(`/moderate/issues/${id}?saved=pdf`);
+}
+
+/** Moves a page to `to`, shifting the others (positions stay 0..n-1). */
+async function movePage(issueId: string, pageId: string, to: number) {
+  const db = admin();
+  const { data } = await db.from("magazine_pages").select("id, position").eq("issue_id", issueId).order("position");
+  const order = (data ?? []).map((x) => x.id).filter((x) => x !== pageId);
+  order.splice(Math.max(0, Math.min(to, order.length)), 0, pageId);
+  // Two passes avoid clashing with the unique (issue, position) rule.
+  for (const [i, pid] of order.entries()) await db.from("magazine_pages").update({ position: 1000 + i }).eq("id", pid);
+  for (const [i, pid] of order.entries()) await db.from("magazine_pages").update({ position: i }).eq("id", pid);
+}
+
+export async function addPage(f: FormData) {
+  await requireModerator();
+  const issueId = s(f, "issue_id");
+  const layout = s(f, "layout") as PageLayout;
+  const db = admin();
+  const { data: pages } = await db.from("magazine_pages").select("id, layout, position").eq("issue_id", issueId).order("position");
+  const back = (pages ?? []).find((x) => x.layout === "back");
+  const { data } = await db.from("magazine_pages").insert({ issue_id: issueId, position: 1000, layout, content: {} }).select("id").single();
+  await movePage(issueId, data!.id, back ? back.position : (pages ?? []).length);   // new pages go before the back cover
+  redirect(`/moderate/issues/${issueId}#p-${data!.id}`);
+}
+
+export async function savePage(f: FormData) {
+  await requireModerator();
+  const issueId = s(f, "issue_id"), id = s(f, "id");
+  const db = admin();
+  if (f.get("intent") === "delete") {
+    await db.from("magazine_pages").delete().eq("id", id);
+    const { data } = await db.from("magazine_pages").select("id").eq("issue_id", issueId).order("position");
+    if (data?.[0]) await movePage(issueId, data[0].id, 0);
+    redirect(`/moderate/issues/${issueId}?saved=1`);
+  }
+  const lines = (k: string) => s(f, k).split("\n").map((x) => x.trim()).filter(Boolean);
+  const content: PageContent = {
+    kicker: s(f, "kicker", 80) || undefined, title: s(f, "title", 160) || undefined, standfirst: s(f, "standfirst", 300) || undefined,
+    body: s(f, "body") || undefined, image: s(f, "image", 600) || undefined, caption: s(f, "caption", 200) || undefined,
+    quote: s(f, "quote", 600) || undefined, by: s(f, "by", 120) || undefined, items: lines("items").length ? lines("items") : undefined,
+    link: s(f, "link", 400) || undefined, link_label: s(f, "link_label", 60) || undefined,
+    coverlines: lines("coverlines").length ? lines("coverlines").map((l) => { const [title, ...text] = l.split("|"); return { title: title.trim(), text: text.join("|").trim() }; }) : undefined,
+  };
+  await db.from("magazine_pages").update({
+    content, host_id: s(f, "host_id") || null, article_id: s(f, "article_id") || null, ad_id: s(f, "ad_id") || null,
+  }).eq("id", id);
+  const to = Number(f.get("position"));
+  if (Number.isFinite(to)) await movePage(issueId, id, to);
+  redirect(`/moderate/issues/${issueId}?saved=1#p-${id}`);
+}
+
+/** Publish: the issue goes live, its booked adverts go live, featured hosts and subscribers are emailed. */
+export async function publishIssue(f: FormData) {
+  await requireModerator();
+  const id = s(f, "id");
+  const db = admin();
+  const { data: issue } = await db.from("magazine_issues").select("*").eq("id", id).single();
+  if (!issue) redirect("/moderate/issues");
+  if (f.get("intent") === "unpublish") {
+    await db.from("magazine_issues").update({ status: "draft" }).eq("id", id);
+    redirect(`/moderate/issues/${id}?saved=unpublished`);
+  }
+  const first = !issue.published_at;
+  await db.from("magazine_issues").update({ status: "published", published_at: issue.published_at ?? new Date().toISOString() }).eq("id", id);
+  const { data: pages } = await db.from("magazine_pages").select("ad_id, host:hosts(name, user_id)").eq("issue_id", id);
+  const adIds = (pages ?? []).map((x) => x.ad_id).filter(Boolean) as string[];
+  if (adIds.length) await db.from("magazine_ads").update({ status: "live", issue_id: id }).in("id", adIds);
+  if (first) {
+    const url = `${env.siteUrl}/magazine/${issue.slug}`;
+    for (const h of (pages ?? []).map((x) => x.host as unknown as { name: string; user_id: string | null } | null).filter((x): x is { name: string; user_id: string } => !!x?.user_id)) {
+      const { data: prof } = await db.from("profiles").select("email").eq("id", h.user_id).single();
+      if (prof) await sendEmail(prof.email, `You’re in the FindYogaRetreats Magazine`, para(`Good news: ${esc(h.name)} is featured in Issue ${issue.number}. Your profile and retreats now show an “As seen in the FindYogaRetreats Magazine” badge.`) + button(url, "Read the issue"));
+    }
+    const { data: subs } = await db.from("newsletter_subscribers").select("email").is("unsubscribed_at", null).limit(5000);
+    for (const x of subs ?? []) await sendEmail(x.email, `New: FindYogaRetreats Magazine, Issue ${issue.number}`, para(`Issue ${issue.number} (${esc(issue.title)}) is out. Read it online or download the PDF.`) + button(url, "Read the new issue"));
+  }
+  redirect(`/moderate/issues/${id}?saved=published`);
+}
+
+export async function saveAd(f: FormData) {
+  await requireModerator();
+  const id = s(f, "id");
+  const status = s(f, "status");
+  const price = s(f, "price");
+  await admin().from("magazine_ads").update({
+    status: ["enquiry", "booked", "ready", "live", "declined"].includes(status) ? status : "enquiry",
+    headline: s(f, "headline", 120) || null, body: s(f, "body", 600) || null, image_url: s(f, "image_upload", 600) || s(f, "image_url", 600) || null,
+    link_url: s(f, "link_url", 400) || null, issue_id: s(f, "issue_id") || null, notes: s(f, "notes", 2000) || null,
+    price_pence: price ? Math.round(Number(price) * 100) : null,
+  }).eq("id", id);
+  redirect(`/moderate/ads?saved=1#ad-${id}`);
+}

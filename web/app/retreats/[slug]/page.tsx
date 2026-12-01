@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { BookBox } from "@/components/BookBox";
 import { RefundTable } from "@/components/RefundTable";
 import { VerifiedTick } from "@/components/VerifiedTick";
+import { AsSeenIn } from "@/components/AsSeenIn";
 import { FALLBACK_IMG } from "@/components/RetreatCard";
 import { getRetreatBySlug, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
 import { getViewer, isModerator } from "@/lib/auth";
@@ -86,6 +87,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                   {avg && <span className="rating"><Icon name="star" /> {avg} <a href="#reviews">{revs.length} review{revs.length === 1 ? "" : "s"}</a></span>}
                   <span className="loc"><Icon name="pin" /> {[r.location, r.country].filter(Boolean).join(", ")}</span>
                   <VerifiedTick checks={checks ?? []} isNew={r.host.trust_status === "new"} sample={r.host.is_sample} />
+                  <AsSeenIn hostId={r.host_id} />
                 </div>
               </div>
               <div className="r-actions">

@@ -268,6 +268,42 @@ export async function runDemo(db, password) {
   ]), "articles");
   console.log("Magazine ready");
 
+  // Magazine: Issue 1 (published, Sari featured, one advert) and an open ad enquiry
+  await must(db.from("magazine_issues").delete().eq("slug", "issue-1"), "clear issue");
+  await must(db.from("magazine_ads").delete().like("contact_email", `%@${DOMAIN}`), "clear ads");
+  const ad = await must(db.from("magazine_ads").insert({
+    advertiser: "Terra Mats (sample advertiser)", contact_name: "Sam Field", contact_email: `ads@${DOMAIN}`, size: "full", status: "live",
+    headline: "Grip that lasts all retreat", body: "Natural rubber yoga mats, made to fold into a suitcase.\n\nSample advert for the preview.",
+    image_url: img("photo-1601925260368-ae2f83cf8b7f", 1000), link_url: "https://example.com", price_pence: 45000,
+  }).select("id").single(), "ad");
+  await must(db.from("magazine_ads").insert({ advertiser: "Wander Insurance (sample)", contact_name: "Priya Shah", contact_email: `insurance@${DOMAIN}`, size: "back_cover", wanted_issue: "Spring 2027", message: "Interested in the back cover for spring." }), "enquiry");
+  const issue = await must(db.from("magazine_issues").insert({
+    number: 1, slug: "issue-1", title: "Winter 2026/27", status: "published", published_at: new Date().toISOString(),
+    description: "Host of the season, a first-timer’s guide, the Algarve for yoga lovers, a guest story and planning your first retreat.",
+    cover_url: img("photo-1721989519334-40923a0ee1c0", 1200),
+  }).select("id").single(), "issue");
+  await must(db.from("magazine_ads").update({ issue_id: issue.id }).eq("id", ad.id), "place ad");
+  const arts = await must(db.from("articles").select("id, slug").like("slug", "demo-%"), "articles");
+  const art = (k) => arts.find((a) => a.slug.includes(k))?.id ?? null;
+  const pg = (position, layout, content, extra = {}) => ({ issue_id: issue.id, position, layout, content, ...extra });
+  await must(db.from("magazine_pages").insert([
+    pg(0, "cover", { image: img("photo-1721989519334-40923a0ee1c0", 1200), coverlines: [
+      { title: "Host of the season", text: "Sari Dewi on twelve years in the rice fields" }, { title: "First retreat?", text: "What nobody tells you, and what to pack" }, { title: "The Algarve", text: "Cliffs, coves and slow mornings" }] }),
+    pg(1, "contents", { title: "From the editor", body: "Welcome to our first issue. Every story here comes from real hosts and guests, and our editorial is never paid for. Adverts are always labelled.", by: "The FindYogaRetreats team" }),
+    pg(2, "photo", { image: img("photo-1506126613408-eca07ce68773", 1000), caption: "Host of the season" }, { host_id: H1.hostId }),
+    pg(3, "feature", { kicker: "Host of the season", title: "Sari Dewi, Ubud", standfirst: "From her grandmother’s veranda to a retreat house in the rice fields.",
+      body: "Sari grew up three fields away from the retreat house she runs today. Her first retreat had four guests, two of them cousins.\n\nTwelve years on, she still keeps groups under fourteen.",
+      quote: "If I can’t remember everyone’s name by lunch on day one, the group is too big." }, { host_id: H1.hostId, article_id: art("host-of-the-season") }),
+    pg(4, "feature", { kicker: "Beginner advice", title: "Your first yoga retreat: what nobody tells you", body: "You won’t be the only beginner. On most retreats around half the group is new to yoga.\n\nRead the refund table: every listing shows what you’d get back, in pounds, by date." }, { article_id: art("first-retreat") }),
+    pg(5, "list", { kicker: "Pack list", title: "What to pack", items: ["Two sets of yoga clothes", "One warm layer for evening classes", "Sandals and a refillable water bottle", "A sarong or scarf", "A notebook, not a laptop", "Travel insurance details"], body: "Mats and blocks are almost always provided." }),
+    pg(6, "ad", {}, { ad_id: ad.id }),
+    pg(7, "photo", { image: img("photo-1598535110134-69469a0e71e3", 1000), kicker: "Destination guide", title: "The Algarve for yoga lovers", body: "Best in May, June and late September. The quieter west coast suits retreats." }, { host_id: H2.hostId, article_id: art("algarve") }),
+    pg(8, "quote", { kicker: "Guest story", quote: "I booked it at 7am after a night shift, mostly because the cancellation terms were clear enough that I wasn’t scared of losing money.", by: "Alex, a nurse from Bristol" }, { article_id: art("guest-story") }),
+    pg(9, "back", { kicker: "Next issue: Spring 2027", title: "Find your retreat", body: "Honest prices, refunds in plain numbers and hosts we’ve checked.", link: "/search", link_label: "Search retreats" }),
+  ]), "pages");
+  await must(db.from("newsletter_subscribers").upsert([{ email: `guest1@${DOMAIN}`, source: "magazine:issue-1" }, { email: `guest5@${DOMAIN}`, source: "magazine:issue-1" }], { onConflict: "email" }), "subscribers");
+  console.log("Magazine ready");
+
   // Merch for host 1 (live) and host 2 (waiting for a moderator)
   await db.from("merch_designs").delete().in("host_id", [H1.hostId, H2.hostId]);
   const merch = (host, product, line1, line2, colour, ink, status) => ({ host_id: host, template: "auto-1", product, design: { line1, line2, colour, ink }, price_pence: { tote: 2200, tshirt: 3200, hoodie: 5200, bottle: 2800 }[product], host_approved: status !== "draft", status });

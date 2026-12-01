@@ -1,0 +1,46 @@
+import { MagazineIssue, MagazineBar } from "./MagazineIssue";
+import { downloadIssue } from "@/app/actions/magazine";
+import type { Issue, MagPage } from "@/lib/magazine";
+
+/** Issue reader, PDF download (email sign-up) and back issues. Shared by /magazine and /magazine/[issue]. */
+export function IssueView({ issue, pages, all, sp }: { issue: Issue; pages: MagPage[]; all: Issue[]; sp: Record<string, string | undefined> }) {
+  return (
+    <main>
+      <section className="page-hero mag-hero">
+        <div className="wrap">
+          <p className="eyebrow">The Magazine · Issue {issue.number} · {issue.title}</p>
+          <h1>The FindYogaRetreats Magazine</h1>
+          {issue.description && <p className="lede">{issue.description}</p>}
+          <div className="row mt-2"><a className="btn btn-primary" href="#read">Read Issue {issue.number}</a><a className="btn btn-outline" href="#download">Download the PDF</a><a className="btn btn-ghost" href="/magazine/advertise">Advertise with us</a></div>
+        </div>
+      </section>
+      <section className="mag-reader-wrap" id="read" aria-labelledby="readTitle">
+        <h2 id="readTitle" className="visually-hidden">Read Issue {issue.number}</h2>
+        <MagazineIssue issue={issue} pages={pages} />
+        <MagazineBar />
+      </section>
+      <section className="band" id="download">
+        <div className="wrap grid-2" style={{ gap: 48, alignItems: "start" }}>
+          <form action={downloadIssue} className="panel stack">
+            <h2>Download Issue {issue.number} as a PDF</h2>
+            <p className="muted" style={{ margin: 0 }}>Free. Leave your email and we’ll send you each new issue, four times a year.</p>
+            {sp.download === "email" && <p className="notice error">Please enter a valid email.</p>}
+            {sp.download === "consent" && <p className="notice error">Please tick the box so we can send you future issues.</p>}
+            <input type="hidden" name="slug" value={issue.slug} />
+            <div className="fld"><label htmlFor="dlEmail">Email</label><input id="dlEmail" name="email" type="email" autoComplete="email" required /></div>
+            <label className="check"><input type="checkbox" name="consent" required /> Send me the magazine and occasional news from FindYogaRetreats. I can unsubscribe at any time.</label>
+            <button className="btn btn-primary" type="submit">Download the PDF</button>
+          </form>
+          <div>
+            <h2>Back issues</h2>
+            {all.length > 1 ? <ul className="timeline">{all.map((i) => <li key={i.id}><a href={`/magazine/${i.slug}`}>Issue {i.number}: {i.title}</a>{i.slug === issue.slug ? <span className="badge green">Reading</span> : null}</li>)}</ul>
+              : <p className="muted">This is our first issue.</p>}
+            <h2 className="mt-3" style={{ fontSize: 24 }}>Magazine or Journal?</h2>
+            <p className="muted">The Magazine is our quarterly edition of long reads. The <a href="/journal" style={{ textDecoration: "underline" }}>Journal</a> has practical guides every week.</p>
+          </div>
+        </div>
+      </section>
+      <script src="/assets/magazine.js" defer />
+    </main>
+  );
+}

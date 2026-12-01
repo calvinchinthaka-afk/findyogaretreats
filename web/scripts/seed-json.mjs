@@ -15,7 +15,7 @@ create table storage.objects (id uuid default gen_random_uuid(), bucket_id text,
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
 create role authenticated; create role anon;`);
-for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "seed.sql"]) await pg.exec(readFileSync(dir + f, "utf8"));
+for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "seed.sql"]) await pg.exec(readFileSync(dir + f, "utf8"));
 const out = {};
 for (const t of ["hosts", "venues", "rooms", "retreats", "retreat_room_options", "retreat_dates"]) {
   out[t] = (await pg.query(`select * from public.${t}`)).rows.map((r) => (t === "retreat_dates" ? { ...r, spots_left: undefined } : r));
