@@ -2,13 +2,19 @@
 // See .env.example for the full list.
 import { clampRates } from "./money.ts";
 
+// Pasted keys sometimes carry labels or spaces: keep just the key itself.
+const key = (v: string | undefined) => {
+  const t = (v ?? "").trim();
+  return t.match(/sb_secret_[A-Za-z0-9_-]+|eyJ[\w-]+\.[\w-]+\.[\w-]+/)?.[0] ?? t;
+};
+
 const num = (v: string | undefined, d: number) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
 
 export const env = {
   siteUrl: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, ""),
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-  supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+  supabaseServiceKey: key(process.env.SUPABASE_SERVICE_ROLE_KEY),
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
   resendApiKey: process.env.RESEND_API_KEY || "",

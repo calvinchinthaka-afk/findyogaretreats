@@ -20,7 +20,7 @@ export async function POST() {
   for (const table of ORDER) {
     const rows = data[table].map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)));
     // Sample rows only: existing demo hosts keep their logins and details.
-    const { error } = await db.from(table).upsert(rows, { onConflict: "id", ignoreDuplicates: true });
+    const { error } = await db.from(table).upsert(rows, { onConflict: "id", ignoreDuplicates: true, defaultToNull: false });
     if (error) return Response.json({ ok: false, table, error: error.message }, { status: 500 });
   }
   const lines: string[] = [];

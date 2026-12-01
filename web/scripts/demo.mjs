@@ -12,7 +12,24 @@
 import { splitPayment, payoutSchedule, DEFAULT_RATES } from "../lib/money.ts";
 
 /** Creates or refreshes all demo data. `db` is a Supabase client with the service key. */
+function withDefaults(db) {
+  return new Proxy(db, {
+    get(t, p) {
+      if (p !== "from") { const v = t[p]; return typeof v === "function" ? v.bind(t) : v; }
+      return (name) => {
+        const q = t.from(name);
+        const ins = q.insert.bind(q), ups = q.upsert.bind(q);
+        q.insert = (v, o) => ins(v, { defaultToNull: false, ...o });
+        q.upsert = (v, o) => ups(v, { defaultToNull: false, ...o });
+        return q;
+      };
+    },
+  });
+}
+
 export async function runDemo(db, password) {
+  // Bulk inserts with mixed columns: missing columns take their defaults, not NULL.
+  db = withDefaults(db);
   const must = async (p, what) => { const { data, error } = await p; if (error) throw new Error(`${what}: ${error.message}`); return data; };
   const day = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const img = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
