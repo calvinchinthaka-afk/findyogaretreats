@@ -3,8 +3,8 @@ import { RetreatCard } from "@/components/RetreatCard";
 import { readContent } from "@/lib/content";
 import { JsonLdRaw } from "@/components/JsonLd";
 import { searchRetreats } from "@/lib/retreats";
-import { featuredTeachers } from "@/lib/teachers";
-import { TeacherCard } from "@/components/TeacherCard";
+import { listTeachers } from "@/lib/teachers";
+import { TeacherTiles } from "@/components/TeacherCard";
 import { Emily } from "@/components/Emily";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const c = readContent("index")!;
-  const [live, teachers] = await Promise.all([searchRetreats({}, 6), featuredTeachers(6)]);
+  const [live, teachers] = await Promise.all([searchRetreats({}, 6), listTeachers({}, 16)]);
   // Put real, newly listed retreats straight after the hero.
   const cut = c.html.indexOf("</section>") + "</section>".length;
   return (
@@ -49,8 +49,8 @@ export default async function Home() {
           <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: rest.slice(0, a) }} />
           <section className="discover-teachers" id="teachers">
             <div className="wrap">
-              <div className="section-head"><div><p className="eyebrow">Find a teacher</p><h2>Discover yoga teachers</h2><p className="lede">Choose the person, then the place. Every teacher is checked by us.</p></div><a className="link-arrow" href="/teachers">See all teachers</a></div>
-              <div className="teacher-grid">{teachers.map((t) => <TeacherCard key={t.id} t={t} />)}</div>
+              <div className="section-head"><div><p className="eyebrow">Find a teacher</p><h2>Discover yoga teachers</h2></div><a className="link-arrow" href="/teachers">All yoga teachers <svg className="icon" style={{ width: 18 }}><use href="#i-arrow" /></svg></a></div>
+              <TeacherTiles teachers={teachers} />
             </div>
           </section>
           <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: rest.slice(b + "<!--/teachers-->".length) }} />

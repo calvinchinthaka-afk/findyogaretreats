@@ -1,4 +1,5 @@
 import { Icon } from "./Icon";
+import { BadgeIcon } from "./VerifiedBadge";
 
 const LABEL: Record<string, string> = {
   id: "Identity checked by Stripe", bank: "Bank account checked by Stripe", certificate: "Teaching certificates checked against the register",
@@ -12,7 +13,7 @@ export function VerifiedTick({ checks, isNew, sample }: { checks: { type: string
     <span className="row" style={{ gap: 6 }}>
       {checks.length > 0 && (
         <details className="verified-tick">
-          <summary><span className="tick-badge" aria-hidden="true"><Icon name="check" /></span> Verified host</summary>
+          <summary><BadgeIcon title="Verified host" /> Verified host</summary>
           <div className="tick-pop">
             <b>What we checked</b>
             <ul>{checks.map((c) => <li key={c.type}>✓ {LABEL[c.type] ?? c.type}{c.checked_at ? <small> · {new Date(c.checked_at).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}</small> : null}</li>)}</ul>

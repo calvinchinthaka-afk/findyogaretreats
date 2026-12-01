@@ -8,7 +8,7 @@ import { isConfigured } from "@/lib/env";
 import { searchRetreats } from "@/lib/retreats";
 import { env } from "@/lib/env";
 import { langName, withChecks } from "@/lib/teachers";
-import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { VerifiedBadge, NameWithBadge } from "@/components/VerifiedBadge";
 
 type Props = { params: Promise<{ slug: string }> };
 type Teacher = { id: string; slug: string; display_name: string; photo_url: string | null; styles: string[]; certifications: { name: string; body?: string; verified?: boolean }[]; years_teaching: number | null; languages: string[]; story: Record<string, string>; host_id: string | null;
@@ -56,7 +56,7 @@ export default async function TeacherPage({ params }: Props) {
         <div className="kp">
           <div className="kp-main">
             <p className="eyebrow">Yoga teacher</p>
-            <div className="tc-name"><h1>{t.display_name}</h1><VerifiedBadge name={t.display_name} checks={v.checks} checkedOn={v.checkedOn} /></div>
+            <h1><NameWithBadge name={t.display_name} badge={<VerifiedBadge name={t.display_name} checks={v.checks} checkedOn={v.checkedOn} />} /></h1>
             {(t.location || t.country) && <p className="muted" style={{ margin: "4px 0 0" }}>{[t.location, t.country].filter(Boolean).join(", ")}</p>}
             {t.tagline && <p className="lede" style={{ marginTop: 10 }}>{t.tagline}</p>}
             <h2>About {t.display_name.split(" ")[0]}</h2>
