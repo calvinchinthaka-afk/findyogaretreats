@@ -1,9 +1,10 @@
 // Emily, the digital yogi: a chat guide that finds retreats and teachers from our own listings.
-// Uses OpenAI when OPENAI_API_KEY is set; without it, Emily falls back to a simple keyword search.
+// Uses Claude (Anthropic API) when ANTHROPIC_API_KEY is set; without it, Emily falls back to a simple keyword search.
 import { searchRetreats, getRetreatBySlug, TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
 import { POLICY_LABEL } from "@/lib/format";
 import { listTeachers, langName } from "@/lib/teachers";
 import { env } from "@/lib/env";
+import Anthropic from "@anthropic-ai/sdk";
 
 export type EmilyMsg = { role: "user" | "assistant"; content: string };
 export type EmilyRetreat = { slug: string; title: string; place: string; days: number; from: number | null; image: string | null; next: string | null };
@@ -27,7 +28,7 @@ const HELP: [RegExp, string][] = [
 ];
 export const helpAnswer = (q: string) => { for (const [re, a] of HELP) if (re.test(q)) return typeof a === "function" ? (a as () => string)() : a; return null; };
 
-const MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+export const EMILY_MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 
 const toRetreat = (r: RetreatWithParts): EmilyRetreat => {
   const prices = r.dates.map((d) => d.price_pp_pence).filter((p) => p > 0);
@@ -74,25 +75,24 @@ People book on the retreat page: say so, and that the full price, deposit and re
 You can also answer questions about using the site. Facts: ${HELP.map(([, a]) => (typeof a === "function" ? (a as () => string)() : a)).join(" ")}
 No medical advice: suggest they check with their doctor and the host. If you don't know, say so and suggest the Help page or contacting the team.`;
 
-const TOOLS = [
-  { type: "function", function: { name: "search_retreats", description: "Search live retreats on FindYogaRetreats.", parameters: { type: "object", properties: {
+const TOOLS: Anthropic.Tool[] = [
+  { name: "search_retreats", description: "Search live retreats on FindYogaRetreats.", input_schema: { type: "object", properties: {
     where: { type: "string", description: "Country, region or town, e.g. Portugal, Bali" },
     type: { type: "string", enum: Object.keys(TYPE_LABEL) },
     month: { type: "string", description: "Start month as YYYY-MM" },
     max_price_gbp: { type: "number", description: "Maximum price per person in pounds" },
-    level: { type: "string", enum: ["beginner", "intermediate", "advanced", "all"] } } } } },
-  { type: "function", function: { name: "search_teachers", description: "Search yoga teachers by name, place, style, expertise or language.", parameters: { type: "object", properties: {
-    query: { type: "string", description: "Words to match, e.g. 'Yin Bali' or 'Spanish'" } } } } },
-  { type: "function", function: { name: "get_retreat_details", description: "Full details of one retreat: venue, rooms, food and inclusions, dates, prices, deposit and refund terms.", parameters: { type: "object", properties: {
-    slug: { type: "string", description: "The retreat's slug, from search results or the page the person is on" } }, required: ["slug"] } } },
-] as const;
+    level: { type: "string", enum: ["beginner", "intermediate", "advanced", "all"] } } } },
+  { name: "search_teachers", description: "Search yoga teachers by name, place, style, expertise or language.", input_schema: { type: "object", properties: {
+    query: { type: "string", description: "Words to match, e.g. 'Yin Bali' or 'Spanish'" } } } },
+  { name: "get_retreat_details", description: "Full details of one retreat: venue, rooms, food and inclusions, dates, prices, deposit and refund terms.", input_schema: { type: "object", properties: {
+    slug: { type: "string", description: "The retreat's slug, from search results or the page the person is on" } }, required: ["slug"] } },
+];
 
-type OAIMsg = { role: string; content: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[]; tool_call_id?: string };
 
 export async function emilyReply(history: EmilyMsg[], ctx: EmilyContext = {}): Promise<EmilyResult> {
   const msgs = history.slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
   const last = [...msgs].reverse().find((m) => m.role === "user")?.content ?? "";
-  const key = process.env.OPENAI_API_KEY;
+  const key = process.env.ANTHROPIC_API_KEY;
   const retreats: EmilyRetreat[] = [], teachers: EmilyTeacher[] = [];
 
   const slug = ctx.retreat?.replace(/[^a-z0-9-]/g, "");
@@ -124,27 +124,32 @@ export async function emilyReply(history: EmilyMsg[], ctx: EmilyContext = {}): P
     : ctx.area === "host" ? "The person is a host in their host dashboard. Help them with hosting questions and using the dashboard; send them to the Help page or the team for account-specific problems."
     : ctx.area === "moderate" ? "The person is on our moderation team. Help with how the site works; don't reveal guests' personal details."
     : ctx.area === "account" ? "The person is signed in and looking at their own account (trips, messages, wishlist)." : "";
-  const convo: OAIMsg[] = [{ role: "system", content: SYSTEM() + (where ? `\n${where}` : "") }, ...msgs];
-  for (let round = 0; round < 4; round++) {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, messages: convo, tools: TOOLS, temperature: 0.5, max_tokens: 400 }),
-    });
-    if (!res.ok) { console.error("Emily:", res.status, await res.text()); break; }
-    const msg = (await res.json()).choices?.[0]?.message as OAIMsg | undefined;
-    if (!msg) break;
-    if (!msg.tool_calls?.length) return { reply: msg.content ?? "", retreats, teachers, live: true };
-    convo.push(msg);
-    for (const call of msg.tool_calls) {
-      let args: Record<string, unknown> = {};
-      try { args = JSON.parse(call.function.arguments || "{}"); } catch {}
-      let out: unknown = [];
-      if (call.function.name === "search_retreats") { const r = await findRetreats(args); out = r; for (const x of r) if (!retreats.some((y) => y.slug === x.slug)) retreats.push(x); }
-      if (call.function.name === "get_retreat_details") out = (await retreatDetails(String(args.slug ?? slug ?? ""))) ?? { error: "Not found" };
-      if (call.function.name === "search_teachers") { const t = await findTeachers(args as { query?: string }); out = t; for (const x of t) if (!teachers.some((y) => y.slug === x.slug)) teachers.push(x); }
-      convo.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(out).slice(0, 6000) });
+  const client = new Anthropic({ apiKey: key });
+  const messages: Anthropic.MessageParam[] = msgs.map((m) => ({ role: m.role, content: m.content }));
+  try {
+    for (let round = 0; round < 5; round++) {
+      const res = await client.messages.create({
+        model: EMILY_MODEL, max_tokens: 4000, output_config: { effort: "low" },
+        system: SYSTEM() + (where ? `\n${where}` : ""), tools: TOOLS, messages,
+      });
+      if (res.stop_reason === "refusal") break;
+      const text = res.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join("\n").trim();
+      const calls = res.content.filter((c): c is Anthropic.ToolUseBlock => c.type === "tool_use");
+      if (res.stop_reason !== "tool_use" || !calls.length) return { reply: text || "Could you tell me a little more about what you’re looking for?", retreats: retreats.slice(0, 6), teachers: teachers.slice(0, 6), live: true };
+      messages.push({ role: "assistant", content: res.content });
+      const results: Anthropic.ToolResultBlockParam[] = [];
+      for (const call of calls) {
+        const args = (call.input ?? {}) as Record<string, unknown>;
+        let out: unknown = [];
+        if (call.name === "search_retreats") { const r = await findRetreats(args); out = r; for (const x of r) if (!retreats.some((y) => y.slug === x.slug)) retreats.push(x); }
+        if (call.name === "get_retreat_details") out = (await retreatDetails(String(args.slug ?? slug ?? ""))) ?? { error: "Not found" };
+        if (call.name === "search_teachers") { const t = await findTeachers(args as { query?: string }); out = t; for (const x of t) if (!teachers.some((y) => y.slug === x.slug)) teachers.push(x); }
+        results.push({ type: "tool_result", tool_use_id: call.id, content: JSON.stringify(out).slice(0, 8000) });
+      }
+      messages.push({ role: "user", content: results });
     }
+  } catch (e) {
+    console.error("Emily:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
   }
   return { reply: "Sorry, I’m having trouble right now. You can still search retreats and teachers above.", retreats: retreats.slice(0, 6), teachers: teachers.slice(0, 6), live: true };
 }
