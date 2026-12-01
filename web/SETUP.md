@@ -13,7 +13,7 @@
 | Community and magazine | Q&A board with topics, votes, accepted answers, verified-guest and host badges, retreat questions on listings, SEO pages; magazine with articles and featured hosts |
 | Safety | Contact details blocked in messages before booking (logged to the host's risk score), scanning of listings, schedules and merch, no personal data in emails, hosts lose access to guest details 30 days after the retreat |
 
-Not built yet (need outside services or later phases): WhatsApp and push notifications, Emily voice assistant, AI writing assistant and translation, local-currency display, print partners (booklet and merch orders are recorded but not sent), complaints and Safe Exit, travel alerts, courses, retreat cards, mystery tests. Reels and video are next: see the to-do list below.
+Not built yet (need outside services or later phases): WhatsApp and push notifications, Emily voice assistant (voice search itself is built, using the browser), the three Retreat Leader Academy courses, AI writing assistant and translation, local-currency display, print partners (booklet and merch orders are recorded but not sent), complaints and Safe Exit, travel alerts, courses, retreat cards, mystery tests. Reels and video are next: see the to-do list below.
 
 ## To do
 

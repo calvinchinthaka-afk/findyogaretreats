@@ -119,7 +119,9 @@
       let n = 0;
       cards.forEach(c => {
         const ok = q === 'all' || (q === 'budget' ? +c.dataset.price < 500 : c.dataset.tags.split(' ').includes(q));
-        c.hidden = !ok; if (ok) n++;
+        const text = norm(c.textContent + ' ' + d.location);
+      const hit = ok && words.every((w) => text.includes(w));
+      c.hidden = !hit; if (hit) n++;
       });
       setCount(n);
     }));
@@ -391,4 +393,33 @@
     $('#gMsg').addEventListener('input', e => { $('#gMsgPrev').textContent = e.target.value ? `“${e.target.value}”` : ''; });
     $('#giftForm').addEventListener('submit', e => { e.preventDefault(); window.fyrTrack && fyrTrack('gift_card_checkout', { currency: 'GBP', value: +$('#gTotal').textContent.replace(/[^0-9]/g, '') }); $('[type="submit"]', e.target).textContent = 'Prototype: payment would open here'; });
   }
+})();
+
+/* Find a teacher: filter the cards on the page (static preview). */
+(() => {
+  const form = document.getElementById('teacherFilters');
+  if (!form) return;
+  const cards = [...document.querySelectorAll('#teacherGrid .teacher-card')];
+  const val = (id) => document.getElementById(id).value;
+  const apply = () => {
+    const where = val('tfWhere'), style = val('tfStyle'), exp = val('tfExp'), lang = val('tfLang'), years = +val('tfYears');
+    const norm = (x) => x.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const words = norm(document.getElementById('tfQ')?.value || '').split(/\s+/).filter((w) => w.length > 1 && !['in', 'and', 'the', 'yoga', 'teacher'].includes(w));
+    let n = 0;
+    cards.forEach((c) => {
+      const d = c.dataset;
+      const ok = (!where || d.country === where) && (!style || d.styles.split('|').includes(style)) &&
+        (!exp || d.expertise.split('|').includes(exp)) && (!lang || d.langs.split('|').includes(lang)) && +d.years >= years;
+      const text = norm(c.textContent + ' ' + d.location);
+      const hit = ok && words.every((w) => text.includes(w));
+      c.hidden = !hit; if (hit) n++;
+    });
+    document.getElementById('teacherCount').textContent = n === 1 ? '1 teacher' : `${n} teachers`;
+    document.getElementById('teacherNone').hidden = n > 0;
+  };
+  form.addEventListener('change', apply);
+  form.addEventListener('reset', () => setTimeout(apply));
+  form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
+  const q = document.getElementById('tfQ');
+  if (q) { q.addEventListener('input', apply); document.getElementById('tfGo').addEventListener('click', apply); }
 })();

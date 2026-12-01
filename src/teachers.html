@@ -1,0 +1,133 @@
+<!--meta {"title": "Find a Yoga Teacher: Retreat Teachers by Style and Place", "description": "Find a yoga teacher you’ll love, then join their retreat. Search verified teachers by location, yoga style, expertise, experience and the languages they speak.", "css": ["pages"], "js": ["pages", "voice"], "nav": "teachers", "crumb": "Find a teacher", "page_type": "CollectionPage", "schema": [{"@type": "ItemList", "@id": "{url}#teachers", "name": "Featured yoga teachers", "itemListElement": [{"@type": "ListItem", "position": 1, "item": {"@type": "Person", "name": "Kadek Ayu", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Ubud, Bali, Indonesia"}, "knowsLanguage": ["English", "Indonesian"]}}, {"@type": "ListItem", "position": 2, "item": {"@type": "Person", "name": "Sari Dewi", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Ubud, Bali, Indonesia"}, "knowsLanguage": ["English", "Indonesian"]}}, {"@type": "ListItem", "position": 3, "item": {"@type": "Person", "name": "Inês Costa", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Algarve, Portugal"}, "knowsLanguage": ["English", "Portuguese", "Spanish"]}}, {"@type": "ListItem", "position": 4, "item": {"@type": "Person", "name": "Eleni Markou", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Corfu, Greece"}, "knowsLanguage": ["English", "Greek"]}}, {"@type": "ListItem", "position": 5, "item": {"@type": "Person", "name": "Arjun Mehta", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Rishikesh, India"}, "knowsLanguage": ["English", "Hindi"]}}, {"@type": "ListItem", "position": 6, "item": {"@type": "Person", "name": "Lucía Romero", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Tulum, Mexico"}, "knowsLanguage": ["English", "Spanish"]}}, {"@type": "ListItem", "position": 7, "item": {"@type": "Person", "name": "Tom Hargreaves", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Lake District, United Kingdom"}, "knowsLanguage": ["English"]}}, {"@type": "ListItem", "position": 8, "item": {"@type": "Person", "name": "Malee Srisuk", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Koh Phangan, Thailand"}, "knowsLanguage": ["English", "Thai"]}}, {"@type": "ListItem", "position": 9, "item": {"@type": "Person", "name": "Nadia Benali", "jobTitle": "Yoga teacher", "homeLocation": {"@type": "Place", "name": "Taghazout, Morocco"}, "knowsLanguage": ["English", "French", "Arabic"]}}]}]} -->
+<main>
+<section class="page-hero">
+  <div class="wrap">
+    <p class="eyebrow">Find a teacher</p>
+    <h1>Find the yoga teacher that’s right for you</h1>
+    <p class="lede">Some people choose a place. Others choose a teacher. Find someone whose style, experience and language suit you, then see the retreats they lead.</p>
+  </div>
+</section>
+
+<section style="padding-top:8px">
+  <div class="wrap">
+    <h2 class="visually-hidden">Search teachers</h2>
+    <div class="teacher-search">
+      <label for="tfQ" class="visually-hidden">Search teachers</label>
+      <input id="tfQ" type="search" list="teacherSuggest" autocomplete="off" data-voice placeholder="Search by name, place, style or language, e.g. “Yin in Bali”">
+      <datalist id="teacherSuggest"><option value="Kadek Ayu"><option value="Arjun Mehta"><option value="Bali"><option value="Portugal"><option value="Yin"><option value="Vinyasa"><option value="Teacher training"><option value="Spanish"></datalist>
+      <button class="btn btn-primary" type="button" id="tfGo">Search</button>
+    </div>
+    <form class="teacher-filters" id="teacherFilters" role="search">
+      <div class="fld"><label for="tfWhere">Location</label><select id="tfWhere"><option value="">Anywhere</option><option>Greece</option><option>India</option><option>Indonesia</option><option>Mexico</option><option>Morocco</option><option>Portugal</option><option>Thailand</option><option>United Kingdom</option></select></div>
+      <div class="fld"><label for="tfStyle">Yoga style</label><select id="tfStyle"><option value="">Any style</option><option>Ashtanga</option><option>Hatha</option><option>Kundalini</option><option>Meditation</option><option>Pranayama</option><option>Restorative</option><option>Vinyasa</option><option>Yin</option></select></div>
+      <div class="fld"><label for="tfExp">Expertise</label><select id="tfExp"><option value="">Any expertise</option><option>Beginners</option><option>Breathwork</option><option>Detox & wellness</option><option>Meditation</option><option>Mindfulness</option><option>Philosophy</option><option>Retreat hosting</option><option>Silent retreats</option><option>Sound healing</option><option>Surf & yoga</option><option>Teacher training</option><option>Women's retreats</option></select></div>
+      <div class="fld"><label for="tfYears">Experience</label><select id="tfYears"><option value="0">Any</option><option value="5">5+ years</option><option value="10">10+ years</option><option value="15">15+ years</option></select></div>
+      <div class="fld"><label for="tfLang">Language</label><select id="tfLang"><option value="">Any language</option><option>Arabic</option><option>English</option><option>French</option><option>Greek</option><option>Hindi</option><option>Indonesian</option><option>Portuguese</option><option>Spanish</option><option>Thai</option></select></div>
+      <button class="btn btn-outline" type="reset">Clear</button>
+    </form>
+    <p class="teacher-count" id="teacherCount" aria-live="polite">9 teachers</p>
+    <div class="teacher-grid" id="teacherGrid">
+      <a class="teacher-card" href="teacher.html" data-location="ubud, bali, indonesia" data-country="Indonesia" data-styles="Hatha|Yin" data-expertise="Beginners|Breathwork" data-years="12" data-langs="English|Indonesian">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=700&q=70" alt="Kadek Ayu, yoga teacher in Ubud, Bali" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Kadek Ayu</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Ubud, Bali, Indonesia</span><span>12 years teaching</span><span>English, Indonesian</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Slow, breath-led classes in the rice fields.</p>
+          <div class="tc-tags"><span>Hatha</span><span>Yin</span><span>Beginners</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="ubud, bali, indonesia" data-country="Indonesia" data-styles="Hatha|Yin|Pranayama" data-expertise="Retreat hosting|Meditation" data-years="12" data-langs="English|Indonesian">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1773332611628-9e1bdce4881b?auto=format&fit=crop&w=700&q=70" alt="Sari Dewi, yoga teacher in Ubud, Bali" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Sari Dewi</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Ubud, Bali, Indonesia</span><span>12 years teaching</span><span>English, Indonesian</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Twelve years of small-group retreats near her family home.</p>
+          <div class="tc-tags"><span>Hatha</span><span>Yin</span><span>Pranayama</span><span>Retreat hosting</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="algarve, portugal" data-country="Portugal" data-styles="Vinyasa|Yin" data-expertise="Surf & yoga|Beginners" data-years="8" data-langs="English|Portuguese|Spanish">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=700&q=70" alt="Inês Costa, yoga teacher in Algarve" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Inês Costa</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Algarve, Portugal</span><span>8 years teaching</span><span>English, Portuguese, Spanish</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Morning flow, cliff walks and long lunches by the sea.</p>
+          <div class="tc-tags"><span>Vinyasa</span><span>Yin</span><span>Surf & yoga</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="corfu, greece" data-country="Greece" data-styles="Hatha|Yin|Pranayama" data-expertise="Women's retreats|Breathwork" data-years="5" data-langs="English|Greek">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1760774714285-61ff516f86c5?auto=format&fit=crop&w=700&q=70" alt="Eleni Markou, yoga teacher in Corfu" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Eleni Markou</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Corfu, Greece</span><span>5 years teaching</span><span>English, Greek</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Gentle practice for women who want time to rest.</p>
+          <div class="tc-tags"><span>Hatha</span><span>Yin</span><span>Pranayama</span><span>Women's retreats</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="rishikesh, india" data-country="India" data-styles="Ashtanga|Hatha" data-expertise="Teacher training|Philosophy" data-years="15" data-langs="English|Hindi">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1758274526045-2bd03dcc64d2?auto=format&fit=crop&w=700&q=70" alt="Arjun Mehta, yoga teacher in Rishikesh" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Arjun Mehta</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Rishikesh, India</span><span>15 years teaching</span><span>English, Hindi</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Traditional Ashtanga and teacher training by the Ganges.</p>
+          <div class="tc-tags"><span>Ashtanga</span><span>Hatha</span><span>Teacher training</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="tulum, mexico" data-country="Mexico" data-styles="Vinyasa|Kundalini" data-expertise="Detox & wellness|Sound healing" data-years="9" data-langs="English|Spanish">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1522075782449-e45a34f1ddfb?auto=format&fit=crop&w=700&q=70" alt="Lucía Romero, yoga teacher in Tulum" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Lucía Romero</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Tulum, Mexico</span><span>9 years teaching</span><span>English, Spanish</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Jungle cenotes, sound baths and slow vinyasa.</p>
+          <div class="tc-tags"><span>Vinyasa</span><span>Kundalini</span><span>Detox & wellness</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="lake district, united kingdom" data-country="United Kingdom" data-styles="Hatha|Restorative" data-expertise="Beginners|Mindfulness" data-years="7" data-langs="English">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1758274535230-3641d0632878?auto=format&fit=crop&w=700&q=70" alt="Tom Hargreaves, yoga teacher in Lake District" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Tom Hargreaves</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Lake District, United Kingdom</span><span>7 years teaching</span><span>English</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Weekend retreats for busy people who need a reset.</p>
+          <div class="tc-tags"><span>Hatha</span><span>Restorative</span><span>Beginners</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="koh phangan, thailand" data-country="Thailand" data-styles="Yin|Meditation" data-expertise="Silent retreats|Meditation" data-years="10" data-langs="English|Thai">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1588286840104-8957b019727f?auto=format&fit=crop&w=700&q=70" alt="Malee Srisuk, yoga teacher in Koh Phangan" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Malee Srisuk</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Koh Phangan, Thailand</span><span>10 years teaching</span><span>English, Thai</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Silent and meditation retreats on a quiet island.</p>
+          <div class="tc-tags"><span>Yin</span><span>Meditation</span><span>Silent retreats</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="taghazout, morocco" data-country="Morocco" data-styles="Vinyasa|Hatha" data-expertise="Surf & yoga|Women's retreats" data-years="6" data-langs="English|French|Arabic">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1545205597-3d9d02c29597?auto=format&fit=crop&w=700&q=70" alt="Nadia Benali, yoga teacher in Taghazout" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Nadia Benali</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Taghazout, Morocco</span><span>6 years teaching</span><span>English, French, Arabic</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Surf in the morning, flow at sunset.</p>
+          <div class="tc-tags"><span>Vinyasa</span><span>Hatha</span><span>Surf & yoga</span></div>
+        </div>
+      </a>
+    </div>
+    <p class="muted" id="teacherNone" hidden>No teachers match yet. Try fewer filters.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap grid-2" style="gap:48px;align-items:center">
+    <div>
+      <h2>Are you a yoga teacher?</h2>
+      <p class="muted">Every host gets a free portfolio page that Google can find, verified credentials, three free courses from our Retreat Leader Academy and more.</p>
+      <div class="row mt-2"><a class="btn btn-primary" href="for-hosts.html#benefits">See what you get</a><a class="btn btn-outline" href="for-hosts.html#sign-in">Host sign in</a></div>
+    </div>
+    <div class="panel">
+      <h3>How we check teachers</h3>
+      <ul class="cred-list">
+        <li><svg class="icon"><use href="#i-check"/></svg><span>Teaching certificates checked against the issuing school</span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span>Public liability insurance, renewed every year</span></li>
+        <li><svg class="icon"><use href="#i-check"/></svg><span>Identity checked by Stripe before any payout</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>

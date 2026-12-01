@@ -1,17 +1,18 @@
-<!--meta {"title":"Find Yoga Retreats | Honest prices, real reviews, verified hosts","description":"Search and book yoga retreats worldwide. See the full price, deposit and cancellation terms up front. No booking fees, verified hosts and real reviews.","header":"hero"} -->
+<!--meta {"title": "Find Yoga Retreats | Honest prices, real reviews, verified hosts", "description": "Search and book yoga retreats worldwide. See the full price, deposit and cancellation terms up front. No booking fees, verified hosts and real reviews.", "header": "hero", "js": ["voice"]} -->
 <main>
 
 <!-- ============ HERO ============ -->
 <section class="hero">
   <div class="hero-bg"><img src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=2000&q=75" alt="Woman practising yoga at sunset"></div>
   <div class="wrap hero-inner">
-    <h1>Find the yoga retreat that’s <i>right for you.</i></h1>
-    <p class="sub">Hand-picked retreats from verified hosts. See the full price, deposit and cancellation terms in pounds before you book.</p>
+    <h1>Find the yoga retreat and teacher that’s <i>right for you.</i></h1>
+    <p class="sub">Hand-picked retreats and teachers, all verified by us. See the full price, deposit and cancellation terms in pounds before you book.</p>
 
+    <div class="hero-tabs" role="navigation" aria-label="Search by"><a class="on" href="search.html">Find a retreat</a><a href="teachers.html">Find a teacher</a></div>
     <form class="search" role="search" onsubmit="event.preventDefault()">
       <div class="field">
         <label for="q-where">Where</label>
-        <input id="q-where" type="text" placeholder="Anywhere: Bali, Portugal, India…" list="dest-list">
+        <input id="q-where" type="text" placeholder="Anywhere: Bali, Portugal, India…" list="dest-list" data-voice>
         <datalist id="dest-list">
           <option value="Bali, Indonesia"><option value="Portugal"><option value="Costa Rica"><option value="India"><option value="Thailand"><option value="Greece"><option value="Mexico"><option value="Sri Lanka"><option value="Spain"><option value="Morocco">
         </datalist>
@@ -207,6 +208,70 @@
 </section>
 
 <!-- ============ OUR PROMISE ============ -->
+<!--teachers-->
+<section class="discover-teachers" id="teachers">
+  <div class="wrap">
+    <div class="section-head reveal"><div><p class="eyebrow">Find a teacher</p><h2>Discover yoga teachers</h2><p class="lede">Choose the person, then the place. Every teacher is checked by us.</p></div><a class="link-arrow" href="teachers.html">See all teachers</a></div>
+    <div class="teacher-grid">
+      <a class="teacher-card" href="teacher.html" data-location="ubud, bali, indonesia" data-country="Indonesia" data-styles="Hatha|Yin" data-expertise="Beginners|Breathwork" data-years="12" data-langs="English|Indonesian">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=700&q=70" alt="Kadek Ayu, yoga teacher in Ubud, Bali" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Kadek Ayu</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Ubud, Bali, Indonesia</span><span>12 years teaching</span><span>English, Indonesian</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Slow, breath-led classes in the rice fields.</p>
+          <div class="tc-tags"><span>Hatha</span><span>Yin</span><span>Beginners</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="ubud, bali, indonesia" data-country="Indonesia" data-styles="Hatha|Yin|Pranayama" data-expertise="Retreat hosting|Meditation" data-years="12" data-langs="English|Indonesian">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1773332611628-9e1bdce4881b?auto=format&fit=crop&w=700&q=70" alt="Sari Dewi, yoga teacher in Ubud, Bali" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Sari Dewi</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Ubud, Bali, Indonesia</span><span>12 years teaching</span><span>English, Indonesian</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Twelve years of small-group retreats near her family home.</p>
+          <div class="tc-tags"><span>Hatha</span><span>Yin</span><span>Pranayama</span><span>Retreat hosting</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="algarve, portugal" data-country="Portugal" data-styles="Vinyasa|Yin" data-expertise="Surf & yoga|Beginners" data-years="8" data-langs="English|Portuguese|Spanish">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=700&q=70" alt="Inês Costa, yoga teacher in Algarve" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Inês Costa</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Algarve, Portugal</span><span>8 years teaching</span><span>English, Portuguese, Spanish</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Morning flow, cliff walks and long lunches by the sea.</p>
+          <div class="tc-tags"><span>Vinyasa</span><span>Yin</span><span>Surf & yoga</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="corfu, greece" data-country="Greece" data-styles="Hatha|Yin|Pranayama" data-expertise="Women's retreats|Breathwork" data-years="5" data-langs="English|Greek">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1760774714285-61ff516f86c5?auto=format&fit=crop&w=700&q=70" alt="Eleni Markou, yoga teacher in Corfu" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Eleni Markou</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Corfu, Greece</span><span>5 years teaching</span><span>English, Greek</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Gentle practice for women who want time to rest.</p>
+          <div class="tc-tags"><span>Hatha</span><span>Yin</span><span>Pranayama</span><span>Women's retreats</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="rishikesh, india" data-country="India" data-styles="Ashtanga|Hatha" data-expertise="Teacher training|Philosophy" data-years="15" data-langs="English|Hindi">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1758274526045-2bd03dcc64d2?auto=format&fit=crop&w=700&q=70" alt="Arjun Mehta, yoga teacher in Rishikesh" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Arjun Mehta</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Rishikesh, India</span><span>15 years teaching</span><span>English, Hindi</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Traditional Ashtanga and teacher training by the Ganges.</p>
+          <div class="tc-tags"><span>Ashtanga</span><span>Hatha</span><span>Teacher training</span></div>
+        </div>
+      </a>
+      <a class="teacher-card" href="teacher.html" data-location="tulum, mexico" data-country="Mexico" data-styles="Vinyasa|Kundalini" data-expertise="Detox & wellness|Sound healing" data-years="9" data-langs="English|Spanish">
+        <div class="tc-photo"><img src="https://images.unsplash.com/photo-1522075782449-e45a34f1ddfb?auto=format&fit=crop&w=700&q=70" alt="Lucía Romero, yoga teacher in Tulum" loading="lazy"></div>
+        <div class="tc-body">
+          <div class="tc-name"><h3>Lucía Romero</h3><span class="vbadge"><span class="vbadge-static"><span class="vtick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6.1-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Verified</span></span></div>
+          <div class="tc-meta"><span>Tulum, Mexico</span><span>9 years teaching</span><span>English, Spanish</span></div>
+          <p class="muted" style="margin:2px 0 0;font-size:15px">Jungle cenotes, sound baths and slow vinyasa.</p>
+          <div class="tc-tags"><span>Vinyasa</span><span>Kundalini</span><span>Detox & wellness</span></div>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+<!--/teachers-->
+
 <section class="promise">
   <div class="wrap">
     <p class="eyebrow">The FindYogaRetreats promise</p>

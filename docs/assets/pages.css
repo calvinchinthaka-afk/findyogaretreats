@@ -726,3 +726,22 @@
 .mag-print-sheets .mag-page { width: 210mm; max-width: none; height: 297mm; aspect-ratio: auto; display: flex !important; font-size: 17px; }
 .mag-print-sheets .mag-page h3 { font-size: 38px; }
 @media print { .mag-print-sheets .mag-book { display: block; padding: 0; } .mag-print-sheets .mag-page { box-shadow: none; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* ---------- Host benefits and Retreat Leader Academy ---------- */
+.academy { background: #1d2320; color: #fff; border-radius: var(--radius); padding: 32px; display: grid; gap: 24px; }
+.academy .muted { color: rgba(255,255,255,.75); }
+.academy h3 { font-size: 26px; margin: 10px 0 6px; color: #fff; }
+.academy-badge { display: inline-flex; align-items: center; gap: 8px; background: var(--terra); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; }
+.academy-badge .icon { width: 16px; height: 16px; }
+.academy-courses { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.academy-courses li { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 20px; }
+.academy-courses h4 { font-family: var(--serif); font-size: 21px; font-weight: 500; margin: 6px 0 8px; color: #fff; }
+.academy-courses p { margin: 0; color: rgba(255,255,255,.78); font-size: 15px; }
+.course-no { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #f1b48f; font-weight: 600; }
+.benefit-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.benefit-grid .panel { padding: 22px; }
+.benefit-grid .panel > .icon { width: 26px; height: 26px; color: var(--terra); margin-bottom: 10px; }
+.benefit-grid h3 { font-size: 19px; }
+.benefit-grid p { margin: 0; font-size: 15px; }
+@media (max-width: 980px) { .benefit-grid { grid-template-columns: repeat(2, 1fr); } .academy-courses { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .benefit-grid { grid-template-columns: 1fr; } .academy { padding: 22px; } }

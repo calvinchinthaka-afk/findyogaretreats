@@ -126,7 +126,13 @@ export async function runDemo(db, password) {
       user_id: ids[k], host_id: r.host_id, slug: `${p.first.toLowerCase().normalize("NFKD").replace(/[^a-z]/g, "")}-${p.last.toLowerCase()}-demo`, display_name: `${p.first} ${p.last}`,
       photo_url: img(HOST_INFO[k].photo, 600), styles: k === "host2" ? ["Vinyasa", "Yin"] : ["Hatha", "Yin", "Pranayama"], years_teaching: k === "host1" ? 12 : k === "host2" ? 8 : 5,
       languages: k === "host1" ? ["en", "id"] : k === "host2" ? ["en", "pt", "es"] : ["en", "el"],
-      certifications: [{ name: "Yoga Alliance RYT-500", verified: true }, { name: "Yin Yoga 50h", verified: k !== "host3" }],
+      certifications: [{ name: "RYT-500 (500-hour Registered Yoga Teacher)", body: "Yoga Alliance", verified: true }, { name: "Yin Yoga 50-hour certificate", body: "Yin Yoga Alliance", verified: k !== "host3" }],
+      ...({
+        host1: { location: "Ubud, Bali", country: "Indonesia", expertise: ["Retreat hosting", "Meditation"], tagline: "Twelve years of small-group retreats near her family home." },
+        host2: { location: "Algarve", country: "Portugal", expertise: ["Surf & yoga", "Beginners"], tagline: "Morning flow, cliff walks and long lunches by the sea." },
+        host3: { location: "Corfu", country: "Greece", expertise: ["Women's retreats", "Breathwork"], tagline: "Gentle practice for women who want time to rest." },
+      })[k],
+      featured: true,
       story: {
         started: "A friend dragged me to a class after an injury. I came back the next day, and the day after.",
         why: "Watching someone arrive tired and leave a week later standing taller is the best job I know.",
@@ -268,6 +274,41 @@ export async function runDemo(db, password) {
   await post("guest1", "first_retreat", "What did you pack that you were glad you had?", "", [], null, H1.retreat.id);
   await post("guest9", "destinations", "Cheaper if you book direct?", "Someone told me to message the host on insta @cheapyoga to book direct", [], null, null, "flagged");
   console.log("Community ready");
+
+  // Find a teacher: sample teachers who lead the sample retreats (no logins).
+  await must(db.from("teachers").delete().eq("is_sample", true), "clear sample teachers");
+  const SAMPLE_TEACHERS = [
+    { name: "Kadek Ayu", host: "ubud-yoga-academy-ttc-ba", location: "Ubud, Bali", country: "Indonesia", styles: ["Hatha", "Yin"], expertise: ["Teacher training", "Breathwork"], years: 12, languages: ["en", "id"], photo: "photo-1773332611628-9e1bdce4881b", featured: true, tagline: "Slow, breath-led classes in the rice fields." },
+    { name: "Arjun Mehta", host: "ganga-yoga-school-ttc-ri", location: "Rishikesh", country: "India", styles: ["Ashtanga", "Hatha"], expertise: ["Teacher training", "Philosophy"], years: 15, languages: ["en", "hi"], photo: "photo-1758274526045-2bd03dcc64d2", featured: true, tagline: "Traditional Ashtanga and teacher training by the Ganges." },
+    { name: "Lucía Romero", host: "tulum-yoga-house-tulum-", location: "Tulum", country: "Mexico", styles: ["Vinyasa", "Kundalini"], expertise: ["Detox & wellness", "Sound healing"], years: 9, languages: ["en", "es"], photo: "photo-1522075782449-e45a34f1ddfb", featured: true, tagline: "Jungle cenotes, sound baths and slow vinyasa." },
+    { name: "Malee Srisuk", host: "koh-phangan-yoga-house-phanga", location: "Koh Phangan", country: "Thailand", styles: ["Yin", "Meditation"], expertise: ["Silent retreats", "Meditation"], years: 10, languages: ["en", "th"], photo: "photo-1588286840104-8957b019727f", featured: false, tagline: "Silent and meditation retreats on a quiet island." },
+    { name: "Nadia Benali", host: "taghazout-yoga-house-taghaz", location: "Taghazout", country: "Morocco", styles: ["Vinyasa", "Hatha"], expertise: ["Surf & yoga", "Women's retreats"], years: 6, languages: ["en", "fr", "ar"], photo: "photo-1545205597-3d9d02c29597", featured: false, tagline: "Surf in the morning, flow at sunset." },
+    { name: "Ana Solano", host: "nosara-yoga-house-nosara", location: "Nosara", country: "Costa Rica", styles: ["Vinyasa", "Restorative"], expertise: ["Beginners", "Mindfulness"], years: 7, languages: ["en", "es"], photo: "photo-1758274535230-3641d0632878", featured: false, tagline: "Beach classes for first-timers and tired city people." },
+    { name: "Nimal Perera", host: "kandy-yoga-house-kandy-", location: "Kandy", country: "Sri Lanka", styles: ["Hatha", "Meditation"], expertise: ["Meditation", "Ayurveda"], years: 11, languages: ["en", "si"], photo: "photo-1506126613408-eca07ce68773", featured: false, tagline: "Hill-country meditation with Ayurvedic food." },
+  ];
+  for (const t of SAMPLE_TEACHERS) {
+    const host = (await must(db.from("hosts").select("id").eq("slug", t.host).limit(1), "sample host"))[0];
+    if (!host) continue;
+    const slug = t.name.toLowerCase().normalize("NFKD").replace(/[^a-z ]/g, "").trim().replace(/ +/g, "-");
+    const row = (await must(db.from("teachers").insert({
+      host_id: host.id, slug, display_name: t.name, photo_url: img(t.photo, 600), styles: t.styles, expertise: t.expertise,
+      years_teaching: t.years, languages: t.languages, location: t.location, country: t.country, tagline: t.tagline,
+      featured: t.featured, is_sample: true, certifications: [{ name: t.years >= 10 ? "RYT-500 (500-hour Registered Yoga Teacher)" : "RYT-200 (200-hour Registered Yoga Teacher)", body: "Yoga Alliance", verified: true }],
+      story: { why: t.tagline, style: `${t.styles.join(" and ")}, taught with plenty of options for every level.` },
+    }).select("id").single(), "sample teacher"));
+    // Sample hosts get the same checks as real ones, so the Verified badge has something to show.
+    await must(db.from("verifications").delete().eq("host_id", host.id), "clear sample checks");
+    const when = new Date(Date.now() - 20 * 86400000).toISOString();
+    await must(db.from("verifications").insert([
+      { host_id: host.id, type: "id", status: "passed", note: "Stripe identity check", checked_at: when },
+      { host_id: host.id, type: "certificate", status: "passed", note: "Checked with Yoga Alliance", checked_at: when },
+      { host_id: host.id, type: "insurance", status: "passed", expires_at: day(240), checked_at: when },
+    ]), "sample checks");
+    const rs = await must(db.from("retreats").select("id").eq("host_id", host.id), "sample retreats");
+    if (rs.length) await must(db.from("retreat_teachers").upsert(rs.map((r) => ({ retreat_id: r.id, teacher_id: row.id })), { onConflict: "retreat_id,teacher_id" }), "link sample teacher");
+  }
+  console.log("Teachers ready");
+
 
   // Magazine
   const A = (slug, kind, title, excerpt, cover, body, extra = {}) => ({ slug: `demo-${slug}`, kind, title, excerpt, cover_url: img(cover), body, author_name: "FindYogaRetreats team", status: "published", published_at: new Date(Date.now() - Math.random() * 40 * 86400000).toISOString(), ...extra });
