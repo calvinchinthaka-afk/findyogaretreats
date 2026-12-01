@@ -39,6 +39,6 @@ export async function sendAdEnquiry(f: FormData) {
     size: d.size, wanted_issue: d.wanted_issue || null, message: d.message || null,
   });
   await notify.moderators(await moderatorEmails(), `Magazine ad enquiry: ${d.advertiser}`, "/moderate/ads", "A new advertising enquiry for the magazine.");
-  await sendEmail(d.contact_email, "Thanks for your interest in advertising", p("Thanks for getting in touch about advertising in the FindYogaRetreats Magazine. We’ll reply with our media pack and rates within two working days."));
+  await sendEmail(d.contact_email, "Thanks for your interest in advertising", p("Thanks for getting in touch about advertising in Slow Miles. We’ll reply with our media pack and rates within two working days."));
   redirect("/magazine/advertise?sent=1#enquire");
 }

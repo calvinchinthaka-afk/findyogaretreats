@@ -20,7 +20,7 @@ export function MagazineIssue({ issue, pages }: { issue: Issue; pages: MagPage[]
               return (
                 <article key={p.id} className="mag-page mag-cover" data-title="Cover">
                   {(c.image || issue.cover_url) && <img src={c.image || issue.cover_url!} alt="" />}
-                  <div className="mag-masthead"><span>findyoga<em>retreats</em></span><b>MAGAZINE</b></div>
+                  <div className="mag-masthead"><span>findyoga<em>retreats</em></span><b>Slow Miles</b></div>
                   <p className="mag-issue">Issue {issue.number} · {issue.title}</p>
                   <ul className="mag-coverlines">{(c.coverlines ?? []).map((l, i) => <li key={i}><b>{l.title}</b> {l.text}</li>)}</ul>
                 </article>

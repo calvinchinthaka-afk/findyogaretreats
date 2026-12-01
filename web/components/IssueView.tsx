@@ -8,8 +8,8 @@ export function IssueView({ issue, pages, all, sp }: { issue: Issue; pages: MagP
     <main>
       <section className="page-hero mag-hero">
         <div className="wrap">
-          <p className="eyebrow">The Magazine · Issue {issue.number} · {issue.title}</p>
-          <h1>The FindYogaRetreats Magazine</h1>
+          <p className="eyebrow">Slow Miles · Issue {issue.number} · {issue.title}</p>
+          <h1>Slow Miles</h1>
           {issue.description && <p className="lede">{issue.description}</p>}
           <div className="row mt-2"><a className="btn btn-primary" href="#read">Read Issue {issue.number}</a><a className="btn btn-outline" href="#download">Download the PDF</a><a className="btn btn-ghost" href="/magazine/advertise">Advertise with us</a></div>
         </div>

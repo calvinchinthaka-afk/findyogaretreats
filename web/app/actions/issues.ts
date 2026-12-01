@@ -109,10 +109,10 @@ export async function publishIssue(f: FormData) {
     const url = `${env.siteUrl}/magazine/${issue.slug}`;
     for (const h of (pages ?? []).map((x) => x.host as unknown as { name: string; user_id: string | null } | null).filter((x): x is { name: string; user_id: string } => !!x?.user_id)) {
       const { data: prof } = await db.from("profiles").select("email").eq("id", h.user_id).single();
-      if (prof) await sendEmail(prof.email, `You’re in the FindYogaRetreats Magazine`, para(`Good news: ${esc(h.name)} is featured in Issue ${issue.number}. Your profile and retreats now show an “As seen in the FindYogaRetreats Magazine” badge.`) + button(url, "Read the issue"));
+      if (prof) await sendEmail(prof.email, `You’re in Slow Miles`, para(`Good news: ${esc(h.name)} is featured in Issue ${issue.number}. Your profile and retreats now show an “As seen in Slow Miles” badge.`) + button(url, "Read the issue"));
     }
     const { data: subs } = await db.from("newsletter_subscribers").select("email").is("unsubscribed_at", null).limit(5000);
-    for (const x of subs ?? []) await sendEmail(x.email, `New: FindYogaRetreats Magazine, Issue ${issue.number}`, para(`Issue ${issue.number} (${esc(issue.title)}) is out. Read it online or download the PDF.`) + button(url, "Read the new issue"));
+    for (const x of subs ?? []) await sendEmail(x.email, `New: Slow Miles, Issue ${issue.number}`, para(`Issue ${issue.number} (${esc(issue.title)}) is out. Read it online or download the PDF.`) + button(url, "Read the new issue"));
   }
   redirect(`/moderate/issues/${id}?saved=published`);
 }

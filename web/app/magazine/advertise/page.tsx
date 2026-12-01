@@ -6,7 +6,7 @@ import { sendAdEnquiry } from "@/app/actions/magazine";
 import { publishedIssues } from "@/lib/magazine";
 
 export const metadata: Metadata = {
-  title: "Advertise in the FindYogaRetreats Magazine",
+  title: "Advertise in Slow Miles, our yoga retreat magazine",
   description: "Reach people planning yoga retreats. Full-page, half-page and cover adverts in our quarterly magazine, read online and downloaded as a PDF.",
   alternates: { canonical: "/magazine/advertise" },
 };
@@ -17,13 +17,13 @@ export default async function Advertise({ searchParams }: { searchParams: Promis
   return (
     <Shell nav="magazine">
       <JsonLd data={[breadcrumb("/magazine/advertise", [["Magazine", "/magazine"], ["Advertise", "/magazine/advertise"]]),
-        webPage("/magazine/advertise", { name: "Advertise in the FindYogaRetreats Magazine", description: "Adverts in our quarterly yoga retreat magazine." })]} />
+        webPage("/magazine/advertise", { name: "Advertise in Slow Miles", description: "Adverts in our quarterly yoga retreat magazine." })]} />
       <main>
         <section className="page-hero">
           <div className="wrap">
             <p className="eyebrow">Advertise with us</p>
-            <h1>Advertise in the FindYogaRetreats Magazine</h1>
-            <p className="lede">Our quarterly magazine reaches people who are planning a yoga retreat: readers online, and subscribers who download every issue as a PDF.</p>
+            <h1>Advertise in Slow Miles</h1>
+            <p className="lede">Slow Miles, our quarterly magazine, reaches people who are planning a yoga retreat: readers online, and subscribers who download every issue as a PDF.</p>
             <div className="row mt-2"><a className="btn btn-primary" href="#enquire">Ask about advertising</a><a className="btn btn-outline" href="/magazine">See the latest issue</a></div>
           </div>
         </section>

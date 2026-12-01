@@ -12,7 +12,7 @@ const sample = readContent("magazine")!;
 export async function generateMetadata(): Promise<Metadata> {
   const latest = (await publishedIssues())[0];
   return latest
-    ? { title: `The FindYogaRetreats Magazine: Issue ${latest.number}, ${latest.title}`, description: latest.description ?? sample.description, alternates: { canonical: "/magazine" }, openGraph: latest.cover_url ? { images: [latest.cover_url] } : undefined }
+    ? { title: `Slow Miles magazine: Issue ${latest.number}, ${latest.title}`, description: latest.description ?? sample.description, alternates: { canonical: "/magazine" }, openGraph: latest.cover_url ? { images: [latest.cover_url] } : undefined }
     : { title: sample.title, description: sample.description, alternates: { canonical: "/magazine" } };
 }
 
@@ -33,9 +33,9 @@ export default async function Magazine({ searchParams }: { searchParams: Promise
   return (
     <Shell nav="magazine">
       <JsonLd data={[breadcrumb("/magazine", [["Magazine", "/magazine"]]),
-        webPage("/magazine", { type: "CollectionPage", name: "The FindYogaRetreats Magazine", description: issue.description ?? undefined, image: issue.cover_url ?? undefined, mainEntity: `${SITE}/magazine/${issue.slug}#issue` }),
+        webPage("/magazine", { type: "CollectionPage", name: "Slow Miles, the FindYogaRetreats magazine", description: issue.description ?? undefined, image: issue.cover_url ?? undefined, mainEntity: `${SITE}/magazine/${issue.slug}#issue` }),
         { "@type": "PublicationIssue", "@id": `${SITE}/magazine/${issue.slug}#issue`, issueNumber: String(issue.number), name: `Issue ${issue.number}, ${issue.title}`, datePublished: issue.published_at?.slice(0, 10),
-          image: issue.cover_url ?? undefined, url: `${SITE}/magazine/${issue.slug}`, isPartOf: { "@type": "Periodical", name: "The FindYogaRetreats Magazine", publisher: { "@id": `${SITE}/#organization` } } }]} />
+          image: issue.cover_url ?? undefined, url: `${SITE}/magazine/${issue.slug}`, isPartOf: { "@type": "Periodical", name: "Slow Miles", alternateName: "The FindYogaRetreats Magazine", publisher: { "@id": `${SITE}/#organization` } } }]} />
       <IssueView issue={issue} pages={pages} all={all} sp={sp} />
     </Shell>
   );
