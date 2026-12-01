@@ -10,7 +10,7 @@ create extension if not exists pg_net;
 select vault.create_secret(encode(extensions.gen_random_bytes(24), 'hex'), 'cron_secret')
 where not exists (select 1 from vault.secrets where name = 'cron_secret');
 
-select vault.create_secret('https://findyogaretreats.vercel.app', 'site_url')
+select vault.create_secret('https://findyogaretreats.com', 'site_url')
 where not exists (select 1 from vault.secrets where name = 'site_url');
 
 -- Only the server (service key) can read the secret.
