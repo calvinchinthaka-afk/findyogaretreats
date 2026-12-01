@@ -13,7 +13,37 @@
 | Community and magazine | Q&A board with topics, votes, accepted answers, verified-guest and host badges, retreat questions on listings, SEO pages; magazine with articles and featured hosts |
 | Safety | Contact details blocked in messages before booking (logged to the host's risk score), scanning of listings, schedules and merch, no personal data in emails, hosts lose access to guest details 30 days after the retreat |
 
-Not built yet (need outside services or later phases): WhatsApp and push notifications, reels/video, Emily voice assistant, AI writing assistant and translation, local-currency display, print partners (booklet and merch orders are recorded but not sent), complaints and Safe Exit, travel alerts, courses, retreat cards, mystery tests.
+Not built yet (need outside services or later phases): WhatsApp and push notifications, Emily voice assistant, AI writing assistant and translation, local-currency display, print partners (booklet and merch orders are recorded but not sent), complaints and Safe Exit, travel alerts, courses, retreat cards, mystery tests. Reels and video are next: see the to-do list below.
+
+## To do
+
+### Cloudflare Stream: Instagram-style reels and video
+
+**Why Cloudflare Stream:** it stores, encodes and plays video worldwide. It makes phone-friendly versions automatically, so reels start quickly on mobile. The spec names it (or Mux). Pricing is per minute stored and per minute watched. Check current prices at cloudflare.com/products/cloudflare-stream.
+
+**What we'll build with it** (spec 5.5 and 5.7):
+- **Host reels:** vertical videos up to about 60 seconds, uploaded from the host dashboard straight to Cloudflare. They don't pass through our server.
+- **A Reels tab on host and teacher profiles:** autoplays muted and plays full screen when tapped.
+- **Reels on retreat pages and a swipeable discover feed:** like Instagram, one video per screen.
+- **Moderation before anything goes live:** a person checks every reel, using the moderation states already in the `media` table. Automatic checks for on-screen text, QR codes, links and spoken contact details come later (spec 5.7).
+- **Teacher story videos:** an answer recorded on video becomes a reel.
+
+**What you need to do:**
+1. **Create the account:** create a Cloudflare account (or use an existing one) and turn on **Stream** (paid add-on).
+2. **Find the Account ID:** Cloudflare → **Stream** shows it.
+3. **Create an API token:** **My Profile → API Tokens** → create a token with the **Stream: Edit** permission only.
+4. **Add the settings to Vercel:** add them as `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_STREAM_TOKEN` (the token is secret, so paste it yourself).
+5. **Set up the webhook:** we'll add one so Cloudflare tells the site when a video has finished processing.
+
+**How it will work:**
+1. The host taps **Add reel**.
+2. The site asks Cloudflare for a one-time upload link.
+3. The phone uploads directly to Cloudflare.
+4. When processing finishes, the reel appears in the moderators' queue.
+5. Once approved, it shows on the profile, the listing and the feed.
+
+Video is never served from our own servers.
+
 
 ---
 
