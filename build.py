@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 SRC = ROOT / "src"
 PARTIALS = ROOT / "partials"
-NAV_KEYS = ["search", "destinations", "teacher-training", "journal"]
+NAV_KEYS = ["search", "destinations", "teacher-training", "magazine", "journal"]
 
 HEAD = """<!doctype html>
 <html lang="en-GB">

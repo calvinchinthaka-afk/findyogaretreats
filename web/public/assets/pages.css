@@ -634,3 +634,81 @@
   .host-cta { flex-wrap: wrap; }
   .host-cta .btn { margin-left: 0; width: 100%; }
 }
+
+/* ---------- Magazine reader ---------- */
+.mag-hero { padding-bottom: 28px; }
+.mag-reader-wrap { padding: 8px 16px 64px; background: linear-gradient(var(--sand), var(--sand-2)); }
+.mag-reader-wrap:fullscreen { display: flex; flex-direction: column; justify-content: center; background: #1d2320; }
+.mag-reader { position: relative; max-width: 1100px; margin: 0 auto; outline: none; perspective: 2200px; }
+.mag-book { display: flex; justify-content: center; }
+.mag-page { position: relative; width: 100%; max-width: 520px; aspect-ratio: 3 / 4; background: var(--paper); box-shadow: 0 18px 40px rgba(29, 35, 32, .18); overflow: hidden; padding: 38px 36px; display: flex; flex-direction: column; gap: 10px; font-size: 15.5px; line-height: 1.6; color: var(--ink); transform-origin: left center; }
+.mag-reader.is-spread .mag-page { width: 50%; }
+.mag-reader.is-spread .mag-page.left { transform-origin: right center; box-shadow: -18px 18px 40px rgba(29, 35, 32, .14), inset -18px 0 30px -20px rgba(0, 0, 0, .25); }
+.mag-reader.is-spread .mag-page:not(.left) { box-shadow: 18px 18px 40px rgba(29, 35, 32, .14), inset 18px 0 30px -20px rgba(0, 0, 0, .2); }
+.mag-page.turn-next { animation: magNext .55s ease-out; }
+.mag-page.turn-prev { animation: magPrev .55s ease-out; }
+@keyframes magNext { from { transform: rotateY(-35deg); opacity: .2; } to { transform: none; opacity: 1; } }
+@keyframes magPrev { from { transform: rotateY(35deg); opacity: .2; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mag-page.turn-next, .mag-page.turn-prev { animation: none; } }
+.mag-page h3 { font-family: var(--serif); font-size: 30px; line-height: 1.15; margin: 0; }
+.mag-page h4 { font-family: var(--serif); font-size: 19px; margin: 0 0 6px; }
+.mag-page p { margin: 0; }
+.mag-kicker { text-transform: uppercase; letter-spacing: .14em; font-size: 12px; font-weight: 700; color: var(--terra); margin: 0; font-family: var(--sans); }
+.mag-standfirst { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--ink-2); }
+.mag-page blockquote { font-family: var(--serif); font-size: 22px; line-height: 1.35; margin: 8px 0; padding-left: 16px; border-left: 3px solid var(--terra); }
+.mag-link { margin-top: auto; font-weight: 600; color: var(--forest); text-decoration: underline; text-underline-offset: 4px; }
+.mag-link.light { color: #fff; }
+.mag-sign { font-style: italic; color: var(--ink-3); }
+/* cover */
+.mag-cover { padding: 0; color: #fff; justify-content: flex-start; gap: 0; }
+.mag-cover > img, .mag-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mag-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,0) 40%, rgba(0,0,0,.65)); }
+.mag-masthead, .mag-issue, .mag-coverlines { position: relative; z-index: 1; }
+.mag-masthead { padding: 30px 32px 0; font-family: var(--serif); display: grid; }
+.mag-masthead span { font-size: 22px; }
+.mag-masthead b { font-size: clamp(40px, 6vw, 64px); letter-spacing: .08em; line-height: 1; font-weight: 500; }
+.mag-issue { padding: 8px 32px 0; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.mag-coverlines { list-style: none; padding: 0 32px 32px; margin: auto 0 0; display: grid; gap: 12px; }
+.mag-coverlines b { display: block; font-family: var(--serif); font-size: 21px; font-weight: 500; }
+/* contents */
+.mag-toc { list-style: none; padding: 0; margin: 8px 0 18px; border-top: 2px solid var(--ink); }
+.mag-toc li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-family: var(--serif); font-size: 18px; }
+.mag-toc b { color: var(--terra); }
+.mag-letter { margin-top: auto; background: var(--sand); padding: 18px; border-radius: 10px; font-size: 14.5px; }
+/* photo pages */
+.mag-photo { padding: 0; justify-content: flex-end; color: #fff; }
+.mag-caption { position: relative; margin: 0 24px 24px !important; font-family: var(--serif); font-size: 26px; text-shadow: 0 2px 16px rgba(0,0,0,.5); }
+.mag-overlay { position: relative; margin: 20px; padding: 22px; background: rgba(20, 30, 24, .78); border-radius: 12px; display: grid; gap: 8px; }
+.mag-overlay .mag-kicker { color: #f0b58f; }
+.mag-list ul { padding-left: 20px; margin: 6px 0; font-size: 17px; line-height: 1.9; }
+.mag-quote { justify-content: center; background: var(--forest); color: #fff; }
+.mag-quote blockquote { font-size: 28px; border-color: #f0b58f; }
+.mag-quote .mag-kicker { color: #f0b58f; }
+.mag-quote .mag-sign { color: rgba(255,255,255,.8); }
+.mag-back { justify-content: space-between; background: var(--sand-2); }
+.mag-back > div { display: grid; gap: 12px; justify-items: start; margin-top: 30%; }
+.mag-mark { font-family: var(--serif); font-size: 20px; }
+/* controls */
+.mag-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--paper); box-shadow: var(--shadow); font-size: 30px; line-height: 1; color: var(--forest); cursor: pointer; z-index: 3; }
+.mag-nav.prev { left: -8px; }
+.mag-nav.next { right: -8px; }
+.mag-nav:disabled { opacity: .35; cursor: default; }
+.mag-bar { max-width: 1100px; margin: 18px auto 0; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.mag-count { font-weight: 600; font-size: 14.5px; }
+.mag-thumbs { display: flex; gap: 6px; overflow-x: auto; flex: 1; justify-content: center; }
+.mag-thumbs button { border: 1.5px solid var(--line); background: var(--paper); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.mag-thumbs button[aria-current="true"] { background: var(--forest); color: #fff; border-color: var(--forest); }
+.mag-reader-wrap:fullscreen .mag-count { color: #fff; }
+@media (max-width: 640px) {
+  .mag-page { padding: 26px 22px; font-size: 15px; }
+  .mag-page h3 { font-size: 25px; }
+  .mag-nav { width: 42px; height: 42px; font-size: 24px; }
+  .mag-nav.prev { left: -6px; } .mag-nav.next { right: -6px; }
+  .mag-thumbs { justify-content: flex-start; }
+}
+@media print {
+  body.printing-mag > *:not(main), body.printing-mag main > *:not(.mag-reader-wrap), body.printing-mag .mag-bar, body.printing-mag .mag-nav, body.printing-mag .preview-bar { display: none !important; }
+  body.printing-mag .mag-reader-wrap { padding: 0; background: none; }
+  body.printing-mag .mag-book { display: block; }
+  body.printing-mag .mag-page { display: flex !important; width: 100% !important; max-width: none; height: 100vh; aspect-ratio: auto; box-shadow: none; break-after: page; animation: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

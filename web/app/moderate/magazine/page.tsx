@@ -17,7 +17,7 @@ export default async function ModMagazine({ searchParams }: { searchParams: Prom
   const a = sp.edit ? list.find((x) => x.id === sp.edit) : undefined;
   return (
     <ModShell viewer={v} current="/moderate/magazine">
-      <div className="dash-top"><h1>Magazine</h1><a className="btn btn-primary btn-sm" href="/moderate/magazine?new=1">New article</a></div>
+      <div className="dash-top"><h1>Journal articles</h1><a className="btn btn-primary btn-sm" href="/moderate/magazine?new=1">New article</a></div>
       {sp.saved && <p className="notice">Saved.</p>}
       {sp.error && <p className="notice error">Please add a title.</p>}
       {(sp.new || a) && (
@@ -34,7 +34,7 @@ export default async function ModMagazine({ searchParams }: { searchParams: Prom
           <div className="fld"><label>Body</label><textarea name="body" style={{ minHeight: 320 }} defaultValue={a?.body ?? ""} /><span className="hint">Blank line between paragraphs. “## ” starts a heading, “&gt; ” a quote. Sponsored pieces are labelled automatically.</span></div>
           <div className="row"><label className="check"><input type="checkbox" name="featured" defaultChecked={a?.featured} /> Lead story</label>
             <select name="status" className="input" defaultValue={a?.status ?? "draft"}><option value="draft">Draft</option><option value="published">Published</option></select>
-            <button className="btn btn-dark" type="submit">Save</button>{a && <a className="btn btn-outline" href={`/magazine/${a.slug}`} target="_blank">Preview</a>}</div>
+            <button className="btn btn-dark" type="submit">Save</button>{a && <a className="btn btn-outline" href={`/journal/${a.slug}`} target="_blank">Preview</a>}</div>
         </form>
       )}
       <div className="panel"><div className="table-wrap"><table className="data-table">

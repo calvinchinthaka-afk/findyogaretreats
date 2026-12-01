@@ -28,7 +28,7 @@ const AREAS: Record<"account" | "host" | "moderate", Item[]> = {
     { href: "/moderate/retreats", icon: "home", label: "Retreats" },
     { href: "/moderate/bookings", icon: "tag", label: "Bookings & escrow" },
     { href: "/moderate/community", icon: "chat", label: "Community" },
-    { href: "/moderate/magazine", icon: "book", label: "Magazine" },
+    { href: "/moderate/magazine", icon: "book", label: "Journal" },
     { href: "/moderate/merch", icon: "gift", label: "Merch" },
     { href: "/moderate/contact", icon: "mail", label: "Contact messages" },
     { href: "/moderate/team", icon: "user", label: "Team" },

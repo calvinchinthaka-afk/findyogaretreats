@@ -15,7 +15,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
     { url: `${SITE}/search`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE}/community`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
-    { url: `${SITE}/magazine`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${SITE}/magazine`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE}/journal`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${SITE}/for-hosts`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE}/contact`, lastModified: now, changeFrequency: "yearly", priority: 0.4 },
     ...CONTENT_PAGES.filter((p) => !PRIVATE_CONTENT.has(p)).map((p) => ({ url: `${SITE}/${p}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.6 })),
@@ -34,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   for (const x of h.data ?? []) entries.push({ url: `${SITE}/hosts/${x.slug}`, lastModified: x.created_at, priority: 0.6 });
   for (const x of t.data ?? []) entries.push({ url: `${SITE}/teachers/${x.slug}`, lastModified: x.created_at, priority: 0.5 });
-  for (const x of a.data ?? []) entries.push({ url: `${SITE}/magazine/${x.slug}`, lastModified: x.published_at ?? undefined, priority: 0.6 });
+  for (const x of a.data ?? []) entries.push({ url: `${SITE}/journal/${x.slug}`, lastModified: x.published_at ?? undefined, priority: 0.6 });
   for (const x of c.data ?? []) entries.push({ url: `${SITE}/community/${x.id}`, lastModified: x.created_at, priority: 0.4 });
   return entries;
 }

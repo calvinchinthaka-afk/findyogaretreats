@@ -32,6 +32,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
             <a href="/destinations" {...cur("destinations")}>Destinations</a>
             <a href="/community" {...cur("community")}>Community</a>
             <a href="/magazine" {...cur("magazine")}>Magazine</a>
+            <a href="/journal" {...cur("journal")}>Journal</a>
           </nav>
           <div className="nav-right">
             <a className="nav-pill hide-sm" href="/wishlist" aria-label="Wishlist"><Icon name="heart" /></a>
@@ -56,6 +57,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
           <a href="/teacher-training">Teacher training</a>
           <a href="/community">Community</a>
           <a href="/magazine">Magazine</a>
+          <a href="/journal">Journal</a>
           <a href="/wishlist">Wishlist</a>
           {viewer ? <a href="/account">My account</a> : <a href="/signin">Sign in</a>}
           {!viewer?.host && <a href="/for-hosts#sign-in">Host sign in</a>}
@@ -78,7 +80,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
               <div><h2>Explore</h2><ul><li><a href="/search">Find a retreat</a></li><li><a href="/destinations">All destinations</a></li><li><a href="/match">Help me choose</a></li><li><a href="/teacher-training">Teacher training</a></li><li><a href="/group-retreats">Group &amp; private retreats</a></li></ul></div>
               <div><h2>Guests</h2><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/cancellation-policies">Cancellation policies</a></li><li><a href="/reviews-policy">How reviews work</a></li><li><a href="/gift-cards">Gift cards</a></li><li><a href="/help">Help centre</a></li></ul></div>
               <div><h2>Hosts</h2><ul><li><a href="/list-your-retreat">List your retreat</a></li><li><a href="/list-your-retreat#pricing">Pricing</a></li><li><a href="/help#hosts">Host help</a></li><li><a href="/for-hosts#sign-in">Host sign in</a></li><li><a href="/for-hosts#become">Become a host</a></li><li><a href="/for-hosts#need">What you’ll need</a></li></ul></div>
-              <div><h2>Company</h2><ul><li><a href="/about">About us</a></li><li><a href="/magazine">The Magazine</a></li><li><a href="/community">Community</a></li><li><a href="/contact">Contact</a></li><li><a href="/account">My account</a></li></ul></div>
+              <div><h2>Company</h2><ul><li><a href="/about">About us</a></li><li><a href="/magazine">The Magazine</a></li><li><a href="/journal">The Journal</a></li><li><a href="/community">Community</a></li><li><a href="/contact">Contact</a></li><li><a href="/account">My account</a></li></ul></div>
             </div>
             <div className="foot-bottom">
               <span>© {new Date().getFullYear()} FindYogaRetreats.com · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#cookies">Cookies</a> · <button type="button" className="link" data-cookie-settings>Cookie settings</button></span>
