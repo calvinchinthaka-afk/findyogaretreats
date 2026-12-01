@@ -1,0 +1,19 @@
+import type { NextConfig } from "next";
+
+const config: NextConfig = {
+  // Old prototype URLs (/about.html) keep working.
+  async redirects() {
+    return [
+      { source: "/index.html", destination: "/", permanent: true },
+      { source: "/host-dashboard.html", destination: "/host", permanent: true },
+      { source: "/host-dashboard", destination: "/host", permanent: true },
+      { source: "/booking.html", destination: "/search", permanent: true },
+      { source: "/:page([a-z0-9-]+).html", destination: "/:page", permanent: true },
+    ];
+  },
+  images: { unoptimized: true },
+  // Content pages are read from content/*.json at request time; ship them with the server code.
+  outputFileTracingIncludes: { "/**": ["./content/**"] },
+};
+
+export default config;

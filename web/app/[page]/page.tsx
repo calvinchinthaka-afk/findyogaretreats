@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Shell } from "@/components/Shell";
+import { CONTENT_PAGES, readContent } from "@/lib/content";
+
+type Props = { params: Promise<{ page: string }> };
+
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { page } = await params;
+  const c = (CONTENT_PAGES as readonly string[]).includes(page) ? readContent(page) : null;
+  if (!c) return {};
+  return { title: c.title, description: c.description, alternates: { canonical: `/${page}` }, ...(c.private ? { robots: { index: false } } : {}) };
+}
+
+export default async function ContentRoute({ params }: Props) {
+  const { page } = await params;
+  const c = (CONTENT_PAGES as readonly string[]).includes(page) ? readContent(page) : null;
+  if (!c) notFound();
+  return (
+    <Shell nav={c.nav} hero={c.header === "hero"} footer={c.footer} bodyClass={c.body_class || undefined}>
+      <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: c.html }} />
+      {c.js.map((j) => <script key={j} src={`/assets/${j}.js`} defer />)}
+    </Shell>
+  );
+}

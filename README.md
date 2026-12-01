@@ -1,5 +1,7 @@
 # FindYogaRetreats.com: website prototype
 
+> **The live marketplace (accounts, hosts, bookings, payments, moderation) is in [`web/`](web/).** See [web/SETUP.md](web/SETUP.md). This folder's static pages are still used for its content pages: after editing `src/`, run `python3 build.py --web` to copy them into the web app.
+
 A static HTML/CSS/JS design prototype of the whole site. **All retreats, hosts, people, prices, reviews and statistics are sample data.** Replace them with real data before launch. The legal page contains placeholder text only.
 
 ## Editing

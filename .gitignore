@@ -9,3 +9,10 @@
 
 .DS_Store
 .claude/
+/web/node_modules/
+/web/.next/
+/web/.env*
+!/web/.env.example
+/web/.vercel
+/web/next-env.d.ts
+/web/*.tsbuildinfo

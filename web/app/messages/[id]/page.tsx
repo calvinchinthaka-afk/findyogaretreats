@@ -1,0 +1,50 @@
+import { redirect } from "next/navigation";
+import { Shell } from "@/components/Shell";
+import { SideNav } from "@/components/SideNav";
+import { requireViewer, isModerator } from "@/lib/auth";
+import { admin } from "@/lib/supabase/server";
+import { reply } from "@/app/actions/messages";
+import type { Host } from "@/lib/types";
+
+export const metadata = { title: "Conversation | FindYogaRetreats", robots: { index: false } };
+
+export default async function Thread({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const v = await requireViewer(`/messages/${id}`);
+  const db = admin();
+  const { data: t } = await db.from("threads").select("*, host:hosts(*), guest:profiles(full_name, email), retreat:retreats(slug, title)").eq("id", id).maybeSingle();
+  if (!t) redirect("/messages");
+  const host = t.host as Host;
+  const isGuest = t.guest_id === v.id, isHost = host.user_id === v.id;
+  if (!isGuest && !isHost && !isModerator(v)) redirect("/messages");
+  const { data: msgs } = await db.from("messages").select("*").eq("thread_id", id).order("created_at");
+  await db.from("messages").update({ read_at: new Date().toISOString() }).eq("thread_id", id).neq("sender_id", v.id).is("read_at", null);
+  const guest = t.guest as { full_name: string | null; email: string };
+  const other = isGuest ? host.name : guest.full_name || guest.email;
+  return (
+    <Shell>
+      <div className="wrap side-layout">
+        <SideNav viewer={v} current="/messages" area={isHost ? "host" : "account"} />
+        <main>
+          <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}>{t.subject}</p><h1>{other}</h1></div>{t.retreat && <a className="btn btn-outline btn-sm" href={`/retreats/${(t.retreat as { slug: string }).slug}`}>View retreat</a>}</div>
+          {sp.sent && <p className="notice">Message sent. We’ll email you when {other} replies.</p>}
+          {sp.error && <p className="notice error">Please write a message.</p>}
+          <div className="msgs-box">
+            {(msgs ?? []).map((m) => (
+              <div key={m.id} className={`msg ${m.sender_id === v.id ? "me" : "them"}`}>
+                {m.body}<small>{new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>
+              </div>
+            ))}
+          </div>
+          <form action={reply} className="stack mt-2">
+            <input type="hidden" name="thread_id" value={id} />
+            <div className="fld"><label htmlFor="message">Reply</label><textarea id="message" name="message" required maxLength={5000} /></div>
+            <button className="btn btn-dark" type="submit">Send</button>
+          </form>
+          <p className="small muted mt-1">For your safety, keep payments and bookings on FindYogaRetreats. We never ask you to pay by bank transfer.</p>
+        </main>
+      </div>
+    </Shell>
+  );
+}

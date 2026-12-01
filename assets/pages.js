@@ -350,9 +350,30 @@
     form.addEventListener('submit', e => {
       e.preventDefault();
       if (!form.checkValidity()) { form.reportValidity(); return; }
-      $(done).hidden = false;
-      window.fyrTrack && fyrTrack('generate_lead', { lead_type: f.replace('#', '').replace('Form', '') });
-      $('[type="submit"]', form).disabled = true;
+      const type = f.replace('#', '').replace('Form', '');
+      const btn = $('[type="submit"]', form);
+      const finish = () => {
+        $(done).hidden = false;
+        window.fyrTrack && fyrTrack('generate_lead', { lead_type: type });
+        btn.disabled = true;
+      };
+      // On the live site (web/), send the enquiry to the team. Field names come from the labels.
+      if (!window.FYR_FORMS) { finish(); return; }
+      const fields = {};
+      $$('input, select, textarea', form).forEach(el => {
+        if (!el.value || ((el.type === 'radio' || el.type === 'checkbox') && !el.checked)) return;
+        const tidy = s => (s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        const choice = el.type === 'radio' || el.type === 'checkbox';
+        const group = el.closest('.fld') && $('.lbl', el.closest('.fld'));
+        const lbl = (el.id && $(`label[for="${el.id}"]`, form)) || (!choice && el.closest('label')) || group || el.closest('.fld');
+        const key = tidy((lbl && lbl.textContent) || el.name || el.id || 'field');
+        const val = choice && el.value === 'on' ? tidy(el.closest('label') && el.closest('label').textContent) || 'yes' : el.value;
+        fields[key] = fields[key] ? fields[key] + ', ' + val : val;
+      });
+      btn.disabled = true;
+      fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form: type === 'host' ? 'host-lead' : 'group', fields }) })
+        .then(r => r.json()).then(r => { if (r.ok) finish(); else { btn.disabled = false; alert(r.error || 'Sorry, that didn’t send. Please try again.'); } })
+        .catch(() => { btn.disabled = false; alert('Sorry, that didn’t send. Please try again.'); });
     });
   });
 

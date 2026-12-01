@@ -189,6 +189,45 @@ def main() -> None:
             print(f"Note: {label} is empty in partials/site.json (see SETUP-GOOGLE.md).")
     if "--package" in sys.argv:
         package(pages, site)
+    if "--web" in sys.argv:
+        export_web(pages, data)
+
+
+# Pages the Next.js app (web/) builds itself, with real data. Everything else is
+# exported as content for web/app/[page] to show inside the live site's layout.
+WEB_DYNAMIC = {"search", "booking", "signin", "account", "host-dashboard", "contact", "404"}
+
+
+def web_links(body: str) -> str:
+    """index.html → /, about.html#x → /about#x (the Next.js site has no .html in its URLs)."""
+    body = re.sub(r'href="index\.html(#[^"]*)?"', lambda m: f'href="/{m.group(1) or ""}"', body)
+    body = re.sub(r'href="host-dashboard\.html(#[^"]*)?"', lambda m: f'href="/host{m.group(1) or ""}"', body)
+    body = re.sub(r'href="booking\.html[^"]*"', 'href="/search"', body)
+    return re.sub(r'href="([a-z0-9-]+)\.html(#[^"]*)?"', lambda m: f'href="/{m.group(1)}{m.group(2) or ""}"', body)
+
+
+def export_web(pages: list[Path], data: dict) -> None:
+    """Write web/content/<page>.json and copy assets/ into web/public/assets."""
+    out = ROOT / "web" / "content"
+    out.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for p in pages:
+        meta, body = read_meta(p)
+        samples = {m.group(0): expand_cards(m.group(0), data) for m in re.finditer(r"\{\{cards:[^}]+\}\}", body)}
+        doc = {
+            "title": meta["title"], "description": meta.get("description", ""), "header": meta.get("header", "solid"),
+            "body_class": meta.get("body_class", ""), "nav": meta.get("nav", p.stem), "footer": meta.get("footer", True),
+            "private": bool(meta.get("private")), "js": meta.get("js", []),
+            "html": web_links(body.strip()), "samples": {k: web_links(v) for k, v in samples.items()},
+        }
+        (out / f"{p.stem}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+        n += 1
+    (out / "sprite.svg").write_text((PARTIALS / "sprite.svg").read_text())
+    dest = ROOT / "web" / "public" / "assets"
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(ROOT / "assets", dest, ignore=shutil.ignore_patterns(".DS_Store"))
+    print(f"Exported {n} pages to web/content/ and assets to web/public/assets/.")
 
 
 def package(pages: list[Path], site: dict) -> None:

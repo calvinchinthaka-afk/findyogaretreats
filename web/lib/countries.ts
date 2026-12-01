@@ -1,0 +1,2 @@
+// Countries where hosts can receive Stripe payouts (extend as needed).
+export const COUNTRIES: [string, string][] = [["GB", "United Kingdom"], ["IE", "Ireland"], ["PT", "Portugal"], ["ES", "Spain"], ["FR", "France"], ["IT", "Italy"], ["GR", "Greece"], ["DE", "Germany"], ["NL", "Netherlands"], ["US", "United States"], ["CA", "Canada"], ["AU", "Australia"], ["NZ", "New Zealand"], ["MX", "Mexico"], ["CR", "Costa Rica"], ["TH", "Thailand"], ["ID", "Indonesia"], ["IN", "India"], ["LK", "Sri Lanka"], ["MA", "Morocco"], ["ZA", "South Africa"]];

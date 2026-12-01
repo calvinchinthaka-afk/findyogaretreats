@@ -1,0 +1,101 @@
+import { getViewer, isModerator } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { Icon } from "./Icon";
+
+type Nav = "search" | "destinations" | "teacher-training" | "journal" | string;
+
+/** Page frame: preview bar, header, footer and cookie banner. Links are plain <a> on purpose:
+ *  every page is a full load, so the site-wide scripts in /assets keep working. */
+export async function Shell({ children, nav, hero = false, footer = true, bodyClass }: {
+  children: React.ReactNode; nav?: Nav; hero?: boolean; footer?: boolean; bodyClass?: string;
+}) {
+  const viewer = await getViewer();
+  const cur = (k: string) => (k === nav ? { "aria-current": "page" as const } : {});
+  const mod = isModerator(viewer);
+  const hostLink = viewer?.host ? { href: "/host", label: "Host dashboard" } : { href: "/list-your-retreat", label: "List your retreat" };
+  const firstName = viewer?.profile.full_name?.split(" ")[0] || "Account";
+
+  return (
+    <>
+      {bodyClass && <script dangerouslySetInnerHTML={{ __html: `document.body.classList.add(${JSON.stringify(bodyClass)})` }} />}
+      {env.previewMode && (
+        <div className="preview-bar" role="note"><b>Preview</b><span className="pv-long"> · This is a preview of FindYogaRetreats. Some retreats, prices and reviews are examples.</span><span className="pv-short"> · Some content is example content</span></div>
+      )}
+      <header className={`site-header${hero ? "" : " always-solid"}`} id="header">
+        <div className="wrap nav">
+          <a href="/" className="logo" aria-label="Find Yoga Retreats home">
+            <span className="logo-mark"><Icon name="leaf" /></span>
+            <span>findyoga<em>retreats</em></span>
+          </a>
+          <nav className="nav-links" aria-label="Main">
+            <a href="/search" {...cur("search")}>Find a retreat</a>
+            <a href="/destinations" {...cur("destinations")}>Destinations</a>
+            <a href="/teacher-training" {...cur("teacher-training")}>Teacher training</a>
+            <a href="/journal" {...cur("journal")}>Journal</a>
+          </nav>
+          <div className="nav-right">
+            <a className="nav-pill hide-sm" href="/wishlist" aria-label="Wishlist"><Icon name="heart" /></a>
+            {mod && <a className="nav-pill hide-sm" href="/moderate"><Icon name="shield" /> Moderate</a>}
+            <a className="nav-pill nav-host hide-sm" href={hostLink.href}>{hostLink.label}</a>
+            {viewer
+              ? <a className="nav-pill hide-sm" href="/account"><Icon name="user" /> {firstName}</a>
+              : <a className="nav-pill hide-sm" href="/signin"><Icon name="user" /> Sign in</a>}
+            <button className="menu-btn" id="menuOpen" aria-label="Open menu"><Icon name="menu" style={{ width: 26, height: 26 }} /></button>
+          </div>
+        </div>
+      </header>
+
+      <div className="drawer" id="drawer" aria-hidden="true">
+        <div className="drawer-top">
+          <a href="/" className="logo"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
+          <button className="menu-btn" id="menuClose" aria-label="Close menu" style={{ display: "inline-flex" }}><Icon name="x" style={{ width: 26, height: 26 }} /></button>
+        </div>
+        <nav>
+          <a href="/search">Find a retreat</a>
+          <a href="/destinations">Destinations</a>
+          <a href="/teacher-training">Teacher training</a>
+          <a href="/journal">Journal</a>
+          <a href="/wishlist">Wishlist</a>
+          {viewer ? <a href="/account">My account</a> : <a href="/signin">Sign in</a>}
+          {mod && <a href="/moderate">Moderate</a>}
+          {viewer && <a href="/auth/signout">Sign out</a>}
+        </nav>
+        <a className="btn btn-dark" href={hostLink.href}>{hostLink.label}</a>
+      </div>
+
+      {children}
+
+      {footer && (
+        <footer className="site-footer">
+          <div className="wrap">
+            <div className="foot-grid">
+              <div className="foot-brand">
+                <a href="/" className="logo"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
+                <p>The honest way to find and book yoga retreats. You see the real prices, real terms and real reviews before you book.</p>
+              </div>
+              <div><h4>Explore</h4><ul><li><a href="/search">Find a retreat</a></li><li><a href="/destinations">All destinations</a></li><li><a href="/match">Help me choose</a></li><li><a href="/teacher-training">Teacher training</a></li><li><a href="/group-retreats">Group &amp; private retreats</a></li></ul></div>
+              <div><h4>Guests</h4><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/cancellation-policies">Cancellation policies</a></li><li><a href="/reviews-policy">How reviews work</a></li><li><a href="/gift-cards">Gift cards</a></li><li><a href="/help">Help centre</a></li></ul></div>
+              <div><h4>Hosts</h4><ul><li><a href="/list-your-retreat">List your retreat</a></li><li><a href="/list-your-retreat#pricing">Pricing</a></li><li><a href="/help#hosts">Host help</a></li><li><a href="/host">Host login</a></li></ul></div>
+              <div><h4>Company</h4><ul><li><a href="/about">About us</a></li><li><a href="/journal">The Journal</a></li><li><a href="/contact">Contact</a></li><li><a href="/account">My account</a></li></ul></div>
+            </div>
+            <div className="foot-bottom">
+              <span>© {new Date().getFullYear()} FindYogaRetreats.com · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#cookies">Cookies</a> · <button type="button" className="link" data-cookie-settings>Cookie settings</button></span>
+              <div className="pay"><span>VISA</span><span>MASTERCARD</span><span>AMEX</span><span>APPLE PAY</span><span>GOOGLE PAY</span></div>
+            </div>
+          </div>
+        </footer>
+      )}
+
+      <div suppressHydrationWarning className="cookie-banner" id="cookieBanner" role="dialog" aria-live="polite" aria-label="Cookie choices" hidden>
+        <div>
+          <strong>A quick question about cookies</strong>
+          <p>We use essential cookies to make the site work and keep you signed in. With your permission we’d also use Google Analytics cookies to see which pages help people most. No advertising cookies. <a href="/legal#cookies">Cookie policy</a></p>
+        </div>
+        <div className="cookie-actions">
+          <button type="button" className="btn btn-outline btn-sm" data-consent="denied">Essential only</button>
+          <button type="button" className="btn btn-dark btn-sm" data-consent="granted">Accept analytics</button>
+        </div>
+      </div>
+    </>
+  );
+}

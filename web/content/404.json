@@ -1,0 +1,14 @@
+{
+ "title": "Page not found | FindYogaRetreats",
+ "description": "We couldn’t find that page.",
+ "header": "solid",
+ "body_class": "",
+ "nav": "404",
+ "footer": true,
+ "private": true,
+ "js": [
+  "pages"
+ ],
+ "html": "<main>\n<section class=\"page-hero center\" style=\"padding:96px 0\">\n  <div class=\"wrap\">\n    <p class=\"eyebrow\">Error 404</p>\n    <h1>This page has gone on retreat</h1>\n    <p class=\"lede\">We couldn’t find what you were looking for. Take a breath, then try one of these.</p>\n    <div style=\"display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px\">\n      <a class=\"btn btn-primary\" href=\"/search\">Find a retreat</a>\n      <a class=\"btn btn-outline\" href=\"/\">Go to the homepage</a>\n      <a class=\"btn btn-outline\" href=\"/help\">Help centre</a>\n    </div>\n  </div>\n</section>\n</main>",
+ "samples": {}
+}
