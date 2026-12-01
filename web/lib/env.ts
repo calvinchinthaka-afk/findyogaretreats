@@ -27,7 +27,6 @@ export const env = {
   previewMode: process.env.NEXT_PUBLIC_PREVIEW_MODE !== "false",
   // Demo logins: one-click sign-in as the demo guest/host/moderator/admin. Preview deployments only.
   demoLogins: process.env.DEMO_LOGINS === "true",
-  demoPassword: process.env.DEMO_PASSWORD || "",
   gaId: process.env.NEXT_PUBLIC_GA_ID || "",
 };
 

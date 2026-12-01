@@ -9,8 +9,6 @@
 //   admin@demo.findyogaretreats.com, moderator@demo.findyogaretreats.com,
 //   host1@…, host2@…, host3@…, guest1@… to guest9@demo.findyogaretreats.com
 // Never run this against the live database once real guests use it.
-import { readFileSync, existsSync } from "node:fs";
-import { createClient } from "@supabase/supabase-js";
 import { splitPayment, payoutSchedule, DEFAULT_RATES } from "../lib/money.ts";
 
 /** Creates or refreshes all demo data. `db` is a Supabase client with the service key. */
@@ -45,8 +43,8 @@ export async function runDemo(db, password) {
     const meta = { first_name: p.first, last_name: p.last, country: p.country, language: "en" };
     const list = await must(db.auth.admin.listUsers({ perPage: 1000 }), "list users");
     let user = list.users.find((u) => u.email === email);
-    if (user) await must(db.auth.admin.updateUserById(user.id, { password, user_metadata: meta }), `update ${email}`);
-    else user = (await must(db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: meta }), `create ${email}`)).user;
+    if (user) await must(db.auth.admin.updateUserById(user.id, { ...(password ? { password } : {}), user_metadata: meta }), `update ${email}`);
+    else user = (await must(db.auth.admin.createUser({ email, ...(password ? { password } : {}), email_confirm: true, user_metadata: meta }), `create ${email}`)).user;
     await must(db.from("profiles").upsert({
       id: user.id, email, first_name: p.first, last_name: p.last, country_of_residence: p.country, roles: p.roles ?? ["guest"],
       yoga_level: p.level ?? null, bio: p.bio ?? null, why_yoga: p.why || null, retreat_goals: p.goals ?? null, favourite_styles: p.styles ?? [],
@@ -286,18 +284,4 @@ export async function runDemo(db, password) {
   await must(db.from("contact_messages").insert({ name: "Tom Becker", email: `guest3@${DOMAIN}`, topic: "booking", message: "Can my partner and I swap to a private room?" }), "contact");
 
   console.log(`\nDone. Sign in at /signin with any demo account (password = DEMO_PASSWORD), or set DEMO_LOGINS=true for one-click buttons.`);
-}
-
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
-if (isMain) {
-  for (const f of [".env.local", ".env"]) if (existsSync(f)) for (const line of readFileSync(f, "utf8").split("\n")) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
-  }
-  const { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, DEMO_PASSWORD: password } = process.env;
-  if (!url || !key || !password || password.length < 10) {
-    console.error("Set NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and DEMO_PASSWORD (10+ characters) in .env.local");
-    process.exit(1);
-  }
-  await runDemo(createClient(url, key, { auth: { persistSession: false } }), password);
 }

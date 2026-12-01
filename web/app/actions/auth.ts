@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, admin } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 
 /** Only allow redirects to pages on this site. */
@@ -86,9 +86,13 @@ export async function demoSignIn(formData: FormData) {
     moderator: "moderator@demo.findyogaretreats.com", admin: "admin@demo.findyogaretreats.com",
   };
   const home: Record<string, string> = { guest: "/account", host: "/host", moderator: "/moderate", admin: "/moderate" };
-  if (!env.demoLogins || !env.demoPassword || !emails[role]) redirect("/signin");
+  if (!env.demoLogins || !emails[role]) redirect("/signin");
+  // A one-time sign-in link is created on the server and used straight away, so the
+  // demo accounts don't need a password that someone has to share or type.
+  const { data, error } = await admin().auth.admin.generateLink({ type: "magiclink", email: emails[role] });
+  if (error || !data.properties?.hashed_token) redirect(back("in", "/account", "Demo accounts aren’t set up yet."));
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: emails[role], password: env.demoPassword });
-  if (error) redirect(back("in", "/account", "Demo accounts aren’t set up yet. Run: npm run demo"));
+  const { error: e2 } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.properties.hashed_token });
+  if (e2) redirect(back("in", "/account", "Demo sign-in failed. Please try again."));
   redirect(home[role]);
 }

@@ -1,16 +1,25 @@
--- Scheduled jobs with Supabase pg_cron. Every hour, Postgres calls the site's job
--- endpoint, which releases payouts, sends due emails and tidies expired checkouts.
+-- Scheduled jobs with Supabase pg_cron. Every hour, Postgres calls the site's job endpoint,
+-- which releases payouts, sends due emails and tidies expired checkouts.
 --
--- BEFORE RUNNING: replace the two values below, or store them in Supabase Vault
--- (Project → Vault) as 'site_url' and 'cron_secret' and leave this file as it is.
+-- The cron secret is generated here, inside the database (Supabase Vault). The app reads it
+-- with get_cron_secret(), so it never has to be copied. Before running, replace the site address.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
+select vault.create_secret(encode(extensions.gen_random_bytes(24), 'hex'), 'cron_secret')
+where not exists (select 1 from vault.secrets where name = 'cron_secret');
+
 select vault.create_secret('https://findyogaretreats.com', 'site_url')
 where not exists (select 1 from vault.secrets where name = 'site_url');
-select vault.create_secret('REPLACE-WITH-YOUR-CRON_SECRET', 'cron_secret')
-where not exists (select 1 from vault.secrets where name = 'cron_secret');
+
+-- Only the server (service key) can read the secret.
+create or replace function public.get_cron_secret() returns text
+language sql stable security definer set search_path = '' as $$
+  select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'
+$$;
+revoke execute on function public.get_cron_secret() from public, anon, authenticated;
+grant execute on function public.get_cron_secret() to service_role;
 
 select cron.schedule('fyr-hourly-jobs', '7 * * * *', $$
   select net.http_post(

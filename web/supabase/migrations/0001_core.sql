@@ -401,14 +401,14 @@ create table public.moderation_log (
 -- Availability. Places are held while a checkout is open (max 1 hour), so we
 -- never take money for a place that isn't there.
 -- ===========================================================================
-create function public.booked_places(p_date uuid) returns int language sql stable as $$
+create function public.booked_places(p_date uuid) returns int language sql stable set search_path = public as $$
   select coalesce(sum(b.guests_count), 0)::int from public.bookings b
   where b.retreat_date_id = p_date
     and (b.status in ('confirmed','completed')
          or (b.status = 'pending_payment' and b.created_at > now() - interval '65 minutes'))
 $$;
 
-create function public.spaces_left(p_date uuid) returns int language sql stable as $$
+create function public.spaces_left(p_date uuid) returns int language sql stable set search_path = public as $$
   select d.capacity - public.booked_places(d.id) from public.retreat_dates d where d.id = p_date
 $$;
 
@@ -421,7 +421,7 @@ end $$;
 create trigger bookings_refresh_spots after insert or update of status, guests_count or delete on public.bookings
 for each row execute function public.refresh_spots();
 
-create function public.refresh_spots_on_date() returns trigger language plpgsql as $$
+create function public.refresh_spots_on_date() returns trigger language plpgsql set search_path = public as $$
 begin
   new.spots_left := greatest(0, new.capacity - public.booked_places(new.id));
   return new;

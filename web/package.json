@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "sync-content": "python3 ../build.py --web",
     "test": "node --test lib/*.test.ts && node tests/db-check.mjs && node tests/demo-check.mjs",
-    "demo": "node scripts/demo.mjs",
+    "demo": "node scripts/demo-cli.mjs",
     "seed": "python3 scripts/make_seed.py"
   },
   "dependencies": {
