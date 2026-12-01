@@ -7,6 +7,9 @@ type SR = { lang: string; interimResults: boolean; continuous: boolean; start():
 
 const SUGGESTIONS = ["A beginner retreat in Portugal", "Yin teacher who speaks Spanish", "Something in Bali under £1,500", "A women-only retreat this spring"];
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { maximumFractionDigits: 0 })}`;
+/** Emily's replies may use **bold**: show it as bold, and read it aloud without the stars. */
+const rich = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (part.startsWith("**") && part.endsWith("**") ? <b key={i}>{part.slice(2, -2)}</b> : part));
+const plain = (t: string) => t.replace(/\*\*/g, "").replace(/^[-*]\s+/gm, "");
 const shortDate = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 const Mic = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
@@ -33,7 +36,7 @@ export function Emily({ suggestions = SUGGESTIONS, placeholder = "Ask Emily anyt
     const s = window.speechSynthesis;
     if (!s) { then?.(); return; }
     s.cancel();
-    const u = new SpeechSynthesisUtterance(say);
+    const u = new SpeechSynthesisUtterance(plain(say));
     u.lang = "en-GB";
     const v = s.getVoices().find((x) => x.lang === "en-GB" && /female|libby|sonia|serena|kate|martha/i.test(x.name)) ?? s.getVoices().find((x) => x.lang === "en-GB");
     if (v) u.voice = v;
@@ -85,7 +88,7 @@ export function Emily({ suggestions = SUGGESTIONS, placeholder = "Ask Emily anyt
             <div key={i} className={`emily-msg ${t.role}`}>
               {t.role === "assistant" && <span className="emily-av" aria-hidden="true">E</span>}
               <div className="emily-bubble">
-                <p>{t.content}</p>
+                <p style={{ whiteSpace: "pre-line" }}>{t.role === "assistant" ? rich(t.content) : t.content}</p>
                 {t.result && (t.result.retreats.length > 0 || t.result.teachers.length > 0) && (
                   <div className="emily-cards">
                     {t.result.retreats.map((r) => (

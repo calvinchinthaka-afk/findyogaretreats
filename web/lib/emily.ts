@@ -135,7 +135,12 @@ export async function emilyReply(history: EmilyMsg[], ctx: EmilyContext = {}): P
       if (res.stop_reason === "refusal") break;
       const text = res.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join("\n").trim();
       const calls = res.content.filter((c): c is Anthropic.ToolUseBlock => c.type === "tool_use");
-      if (res.stop_reason !== "tool_use" || !calls.length) return { reply: text || "Could you tell me a little more about what you’re looking for?", retreats: retreats.slice(0, 6), teachers: teachers.slice(0, 6), live: true };
+      if (res.stop_reason !== "tool_use" || !calls.length) {
+        // Show the cards Emily actually talks about; if she names none, show what she found.
+        const said = (x: string) => text.toLowerCase().includes(x.toLowerCase());
+        const r = retreats.filter((x) => said(x.title)), t = teachers.filter((x) => said(x.name));
+        return { reply: text || "Could you tell me a little more about what you’re looking for?", retreats: (r.length || t.length ? r : retreats).slice(0, 6), teachers: (r.length || t.length ? t : teachers).slice(0, 6), live: true };
+      }
       messages.push({ role: "assistant", content: res.content });
       const results: Anthropic.ToolResultBlockParam[] = [];
       for (const call of calls) {
