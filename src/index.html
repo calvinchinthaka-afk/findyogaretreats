@@ -5,7 +5,7 @@
 <section class="hero">
   <div class="hero-bg"><img src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1600&q=60" fetchpriority="high" alt="Woman practising yoga at sunset"></div>
   <div class="wrap hero-inner">
-    <h1>Find the yoga retreat and teacher that’s <i>right for you.</i></h1>
+    <h1>Find the yoga retreat and teacher that’s right for you</h1>
     <p class="sub">Hand-picked retreats and teachers, all verified by us. See the full price, deposit and cancellation terms in pounds before you book.</p>
 
     <div class="hero-tabs" role="navigation" aria-label="Search by"><a class="on" href="search.html">Find a retreat</a><a href="teachers.html">Find a teacher</a><a href="#emily">Ask Emily</a></div>
@@ -46,6 +46,52 @@
   </div>
 </section>
 
+<!-- ============ DESTINATIONS ============ -->
+<section id="destinations">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div><p class="eyebrow">Top destinations</p><h2>Where in the world will you slow down?</h2><p class="lede">Not sure where, or when’s best? <a href="#emily" style="text-decoration:underline">Ask Emily</a> for the best time to go and places that suit you.</p></div>
+      <a class="link-arrow" href="destinations.html">All destinations <svg class="icon" style="width:18px"><use href="#i-arrow"/></svg></a>
+    </div>
+    <div class="dest-grid reveal">
+      <a class="dest big" href="destination.html"><img loading="lazy" src="https://images.unsplash.com/photo-1604999333679-b86d54738315?auto=format&fit=crop&w=1200&q=70" alt="Temple on a lake in Bali"><div><span><strong>Bali</strong><small>Rice terraces and jungle shalas</small></span></div></a>
+      <a class="dest" href="search.html?q=Portugal"><img loading="lazy" src="https://images.unsplash.com/photo-1654794333640-0254da2cfb7b?auto=format&fit=crop&w=700&q=70" alt="Portuguese coastline at sunset"><div><span><strong>Portugal</strong><small>Cliffs, surf and short flights</small></span></div></a>
+      <a class="dest" href="search.html?q=Costa%20Rica"><img loading="lazy" src="https://images.unsplash.com/photo-1776192030922-f0d342487045?auto=format&fit=crop&w=700&q=70" alt="Waterfall in a Costa Rican rainforest"><div><span><strong>Costa Rica</strong><small>Rainforest and warm waves</small></span></div></a>
+      <a class="dest" href="search.html?q=India"><img loading="lazy" src="https://images.unsplash.com/photo-1650341259809-9314b0de9268?auto=format&fit=crop&w=700&q=70" alt="Temple on the Ganges in Rishikesh"><div><span><strong>India</strong><small>The home of yoga</small></span></div></a>
+      <a class="dest" href="search.html?q=Thailand"><img loading="lazy" src="https://images.unsplash.com/photo-1596879857570-7b6b9018bcb6?auto=format&fit=crop&w=700&q=70" alt="Thai island beach with longtail boats"><div><span><strong>Thailand</strong><small>Island calm and wellness</small></span></div></a>
+      <a class="dest wide" href="search.html?q=Greece"><img loading="lazy" src="https://images.unsplash.com/photo-1601581875039-e899893d520c?auto=format&fit=crop&w=1000&q=70" alt="Whitewashed Greek island street"><div><span><strong>Greece</strong><small>Quiet coves and olive groves</small></span></div></a>
+      <a class="dest wide" href="search.html?q=Mexico"><img loading="lazy" src="https://images.unsplash.com/photo-1775159363607-c78429fe81af?auto=format&fit=crop&w=1000&q=70" alt="Mayan ruins above the sea in Tulum"><div><span><strong>Mexico</strong><small>Cenotes and Caribbean sea</small></span></div></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MATCH QUIZ ============ -->
+<section class="match">
+  <div class="wrap">
+    <div class="match-box reveal">
+      <div class="match-img"><img loading="lazy" src="https://images.unsplash.com/photo-1773332611628-9e1bdce4881b?auto=format&fit=crop&w=1000&q=70" alt="Woman meditating in a calm room"></div>
+      <div class="match-body">
+        <p class="eyebrow">Not sure where to start?</p>
+        <h2>Find your match in 60 seconds</h2>
+        <p class="lede" style="font-size:17px">Answer 5 quick questions and we’ll shortlist retreats that fit your level, budget and mood.</p>
+        <div class="quiz-card" id="quiz">
+          <div class="quiz-step"><span id="quizStep">Question 1 of 5</span><span>~1 min</span></div>
+          <div class="quiz-progress"><i id="quizBar"></i></div>
+          <p class="quiz-q" id="quizQ">How much yoga have you done?</p>
+          <div class="quiz-opts" id="quizOpts"></div>
+        </div>
+        <div class="match-actions">
+          <a class="btn btn-primary" href="match.html">Start the quiz <svg class="icon"><use href="#i-arrow"/></svg></a>
+          <div class="human">
+            <div class="avatars"><span>AN</span><span>JO</span><span>MI</span></div>
+            <span>or <a href="contact.html" style="text-decoration:underline">talk to a real person</a></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ============ PROOF BAR ============ -->
 <div class="proof">
   <div class="wrap proof-row">
@@ -72,6 +118,70 @@
       <a class="type-tile" href="search.html?type=luxury"><img loading="lazy" src="https://images.unsplash.com/photo-1676794944553-399cade9cd39?auto=format&fit=crop&w=500&q=70" alt=""><div><strong>Luxury</strong><small>Treat yourself</small></div></a>
       <a class="type-tile" href="search.html?max=500"><img loading="lazy" src="https://images.unsplash.com/photo-1545205597-3d9d02c29597?auto=format&fit=crop&w=500&q=70" alt=""><div><strong>Under £500</strong><small>Good value, done well</small></div></a>
       <a class="type-tile" href="search.html?type=teacher_training"><img loading="lazy" src="https://images.unsplash.com/photo-1778694276998-4cfd1f84bfe1?auto=format&fit=crop&w=500&q=70" alt=""><div><strong>Teacher training</strong><small>100 to 500 hours</small></div></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TEACHERS, THEN OUR PROMISE ============ -->
+
+<!--teachers-->
+<section class="discover-teachers" id="teachers">
+  <div class="wrap">
+    <div class="section-head reveal"><div><p class="eyebrow">Find a teacher</p><h2>Discover yoga teachers</h2></div><a class="link-arrow" href="teachers.html">All yoga teachers <svg class="icon" style="width:18px"><use href="#i-arrow"/></svg></a></div>
+    <div class="tile-scroller"><div class="tile-track">
+      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Kadek Ayu<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Ubud</small></div></a>
+      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1773332611628-9e1bdce4881b?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Sari Dewi<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Ubud</small></div></a>
+      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Inês Costa<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Algarve</small></div></a>
+      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1760774714285-61ff516f86c5?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Eleni Markou<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Corfu</small></div></a>
+      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1758274526045-2bd03dcc64d2?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Arjun Mehta<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Rishikesh</small></div></a>
+      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1522075782449-e45a34f1ddfb?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Lucía Romero<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Tulum</small></div></a>
+    </div></div>
+  </div>
+</section>
+<!--/teachers-->
+
+<section class="promise">
+  <div class="wrap">
+    <p class="eyebrow">The FindYogaRetreats promise</p>
+    <h2>No surprises. No small print. No pressure.</h2>
+    <p class="lede">Booking a retreat is a big decision, often a once-a-year one. So we show you everything up front and let you decide in your own time.</p>
+
+    <div class="promise-grid">
+      <div class="promise-card reveal">
+        <span class="promise-num">01</span>
+        <h3>What you see is what you pay</h3>
+        <p>Every price is per person and includes everything listed. We never add booking or card fees.</p>
+        <div class="demo">
+          <div class="demo-row"><span>7 days, shared room</span><b>£890</b></div>
+          <div class="demo-row"><span>Booking fee</span><b>£0</b></div>
+          <div class="demo-row"><span>Pay today (deposit)</span><b>£180</b></div>
+          <div class="demo-row demo-total"><span>Pay on arrival</span><span>£710</span></div>
+        </div>
+      </div>
+      <div class="promise-card reveal">
+        <span class="promise-num">02</span>
+        <h3>Cancellation in plain numbers</h3>
+        <p>Three fixed cancellation policies, a 72-hour cooling-off on every booking made 14+ days ahead, and a refund table in pounds before you pay.</p>
+        <div class="demo">
+          <div style="font-weight:700;margin-bottom:4px">If you cancel…</div>
+          <div class="refund-bar"><i></i><i></i><i></i></div>
+          <div class="refund-legend">
+            <span><b>£180 back</b>30+ days before</span>
+            <span><b>£90 back</b>15–29 days</span>
+            <span><b>£0 back</b>0–14 days</span>
+          </div>
+        </div>
+      </div>
+      <div class="promise-card reveal">
+        <span class="promise-num">03</span>
+        <h3>We’ll never rush you</h3>
+        <p>No made-up countdowns and no fake “12 people are looking” banners. We don’t hide perks behind sign-up forms either.</p>
+        <div class="demo compare-pressure">
+          <div><span class="x"><svg class="icon"><use href="#i-x"/></svg></span><span class="no">Only 2 spots left at this price!</span></div>
+          <div><span class="x"><svg class="icon"><use href="#i-x"/></svg></span><span class="no">27 people are viewing this</span></div>
+          <div><span class="ok"><svg class="icon"><use href="#i-check"/></svg></span><span>6 of 12 places left on 14 Mar</span></div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -208,116 +318,8 @@
   </div>
 </section>
 
-<!-- ============ OUR PROMISE ============ -->
 <!--/sample-picks-->
-
-<!--teachers-->
-<section class="discover-teachers" id="teachers">
-  <div class="wrap">
-    <div class="section-head reveal"><div><p class="eyebrow">Find a teacher</p><h2>Discover yoga teachers</h2></div><a class="link-arrow" href="teachers.html">All yoga teachers <svg class="icon" style="width:18px"><use href="#i-arrow"/></svg></a></div>
-    <div class="tile-scroller"><div class="tile-track">
-      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Kadek Ayu<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Ubud</small></div></a>
-      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1773332611628-9e1bdce4881b?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Sari Dewi<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Ubud</small></div></a>
-      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Inês Costa<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Algarve</small></div></a>
-      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1760774714285-61ff516f86c5?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Eleni Markou<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Corfu</small></div></a>
-      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1758274526045-2bd03dcc64d2?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Arjun Mehta<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Rishikesh</small></div></a>
-      <a class="type-tile teacher-tile" href="teacher.html"><img loading="lazy" src="https://images.unsplash.com/photo-1522075782449-e45a34f1ddfb?auto=format&fit=crop&w=700&q=70" alt=""><div><strong>Lucía Romero<svg class="vbadge-icon" viewBox="0 0 24 24" role="img" aria-label="Verified"><path d="M10.65 0.98Q12.00 0.00 13.35 0.98Q14.69 1.95 16.35 1.78Q18.00 1.61 18.68 3.13Q19.35 4.65 20.87 5.32Q22.39 6.00 22.22 7.65Q22.05 9.31 23.02 10.65Q24.00 12.00 23.02 13.35Q22.05 14.69 22.22 16.35Q22.39 18.00 20.87 18.68Q19.35 19.35 18.68 20.87Q18.00 22.39 16.35 22.22Q14.69 22.05 13.35 23.02Q12.00 24.00 10.65 23.02Q9.31 22.05 7.65 22.22Q6.00 22.39 5.32 20.87Q4.65 19.35 3.13 18.68Q1.61 18.00 1.78 16.35Q1.95 14.69 0.98 13.35Q0.00 12.00 0.98 10.65Q1.95 9.31 1.78 7.65Q1.61 6.00 3.13 5.32Q4.65 4.65 5.32 3.13Q6.00 1.61 7.65 1.78Q9.31 1.95 10.65 0.98Z" fill="#0095F6"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></strong><small>Tulum</small></div></a>
-    </div></div>
-  </div>
-</section>
-<!--/teachers-->
-
-<section class="promise">
-  <div class="wrap">
-    <p class="eyebrow">The FindYogaRetreats promise</p>
-    <h2>No surprises. No small print. No pressure.</h2>
-    <p class="lede">Booking a retreat is a big decision, often a once-a-year one. So we show you everything up front and let you decide in your own time.</p>
-
-    <div class="promise-grid">
-      <div class="promise-card reveal">
-        <span class="promise-num">01</span>
-        <h3>What you see is what you pay</h3>
-        <p>Every price is per person and includes everything listed. We never add booking or card fees.</p>
-        <div class="demo">
-          <div class="demo-row"><span>7 days, shared room</span><b>£890</b></div>
-          <div class="demo-row"><span>Booking fee</span><b>£0</b></div>
-          <div class="demo-row"><span>Pay today (deposit)</span><b>£180</b></div>
-          <div class="demo-row demo-total"><span>Pay on arrival</span><span>£710</span></div>
-        </div>
-      </div>
-      <div class="promise-card reveal">
-        <span class="promise-num">02</span>
-        <h3>Cancellation in plain numbers</h3>
-        <p>Three fixed cancellation policies, a 72-hour cooling-off on every booking made 14+ days ahead, and a refund table in pounds before you pay.</p>
-        <div class="demo">
-          <div style="font-weight:700;margin-bottom:4px">If you cancel…</div>
-          <div class="refund-bar"><i></i><i></i><i></i></div>
-          <div class="refund-legend">
-            <span><b>£180 back</b>30+ days before</span>
-            <span><b>£90 back</b>15–29 days</span>
-            <span><b>£0 back</b>0–14 days</span>
-          </div>
-        </div>
-      </div>
-      <div class="promise-card reveal">
-        <span class="promise-num">03</span>
-        <h3>We’ll never rush you</h3>
-        <p>No made-up countdowns and no fake “12 people are looking” banners. We don’t hide perks behind sign-up forms either.</p>
-        <div class="demo compare-pressure">
-          <div><span class="x"><svg class="icon"><use href="#i-x"/></svg></span><span class="no">Only 2 spots left at this price!</span></div>
-          <div><span class="x"><svg class="icon"><use href="#i-x"/></svg></span><span class="no">27 people are viewing this</span></div>
-          <div><span class="ok"><svg class="icon"><use href="#i-check"/></svg></span><span>6 of 12 places left on 14 Mar</span></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============ DESTINATIONS ============ -->
-<section id="destinations">
-  <div class="wrap">
-    <div class="section-head reveal">
-      <div><p class="eyebrow">Top destinations</p><h2>Where in the world will you slow down?</h2><p class="lede">Not sure where, or when’s best? <a href="#emily" style="text-decoration:underline">Ask Emily</a> for the best time to go and places that suit you.</p></div>
-      <a class="link-arrow" href="destinations.html">All destinations <svg class="icon" style="width:18px"><use href="#i-arrow"/></svg></a>
-    </div>
-    <div class="dest-grid reveal">
-      <a class="dest big" href="destination.html"><img loading="lazy" src="https://images.unsplash.com/photo-1604999333679-b86d54738315?auto=format&fit=crop&w=1200&q=70" alt="Temple on a lake in Bali"><div><span><strong>Bali</strong><small>Rice terraces and jungle shalas</small></span></div></a>
-      <a class="dest" href="search.html?q=Portugal"><img loading="lazy" src="https://images.unsplash.com/photo-1654794333640-0254da2cfb7b?auto=format&fit=crop&w=700&q=70" alt="Portuguese coastline at sunset"><div><span><strong>Portugal</strong><small>Cliffs, surf and short flights</small></span></div></a>
-      <a class="dest" href="search.html?q=Costa%20Rica"><img loading="lazy" src="https://images.unsplash.com/photo-1776192030922-f0d342487045?auto=format&fit=crop&w=700&q=70" alt="Waterfall in a Costa Rican rainforest"><div><span><strong>Costa Rica</strong><small>Rainforest and warm waves</small></span></div></a>
-      <a class="dest" href="search.html?q=India"><img loading="lazy" src="https://images.unsplash.com/photo-1650341259809-9314b0de9268?auto=format&fit=crop&w=700&q=70" alt="Temple on the Ganges in Rishikesh"><div><span><strong>India</strong><small>The home of yoga</small></span></div></a>
-      <a class="dest" href="search.html?q=Thailand"><img loading="lazy" src="https://images.unsplash.com/photo-1596879857570-7b6b9018bcb6?auto=format&fit=crop&w=700&q=70" alt="Thai island beach with longtail boats"><div><span><strong>Thailand</strong><small>Island calm and wellness</small></span></div></a>
-      <a class="dest wide" href="search.html?q=Greece"><img loading="lazy" src="https://images.unsplash.com/photo-1601581875039-e899893d520c?auto=format&fit=crop&w=1000&q=70" alt="Whitewashed Greek island street"><div><span><strong>Greece</strong><small>Quiet coves and olive groves</small></span></div></a>
-      <a class="dest wide" href="search.html?q=Mexico"><img loading="lazy" src="https://images.unsplash.com/photo-1775159363607-c78429fe81af?auto=format&fit=crop&w=1000&q=70" alt="Mayan ruins above the sea in Tulum"><div><span><strong>Mexico</strong><small>Cenotes and Caribbean sea</small></span></div></a>
-    </div>
-  </div>
-</section>
-
-<!-- ============ MATCH QUIZ ============ -->
-<section class="match">
-  <div class="wrap">
-    <div class="match-box reveal">
-      <div class="match-img"><img loading="lazy" src="https://images.unsplash.com/photo-1773332611628-9e1bdce4881b?auto=format&fit=crop&w=1000&q=70" alt="Woman meditating in a calm room"></div>
-      <div class="match-body">
-        <p class="eyebrow">Not sure where to start?</p>
-        <h2>Find your match in 60 seconds</h2>
-        <p class="lede" style="font-size:17px">Answer 5 quick questions and we’ll shortlist retreats that fit your level, budget and mood.</p>
-        <div class="quiz-card" id="quiz">
-          <div class="quiz-step"><span id="quizStep">Question 1 of 5</span><span>~1 min</span></div>
-          <div class="quiz-progress"><i id="quizBar"></i></div>
-          <p class="quiz-q" id="quizQ">How much yoga have you done?</p>
-          <div class="quiz-opts" id="quizOpts"></div>
-        </div>
-        <div class="match-actions">
-          <a class="btn btn-primary" href="match.html">Start the quiz <svg class="icon"><use href="#i-arrow"/></svg></a>
-          <div class="human">
-            <div class="avatars"><span>AN</span><span>JO</span><span>MI</span></div>
-            <span>or <a href="contact.html" style="text-decoration:underline">talk to a real person</a></span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
+<!--live-retreats-->
 
 <!-- ============ HOW IT WORKS ============ -->
 <section class="how">

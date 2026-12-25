@@ -10,17 +10,20 @@ import { Emily } from "@/components/Emily";
 export const dynamic = "force-dynamic";
 export const metadata = { alternates: { canonical: "/" } };
 
+const Html = ({ html }: { html: string }) => <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />;
+
 export default async function Home() {
   const c = readContent("index")!;
   // The static preview's example cards: this site shows real retreats in "Just listed" instead.
   c.html = c.html.replace(/<!--sample-picks-->[\s\S]*?<!--\/sample-picks-->/, "");
   const [live, teachers] = await Promise.all([searchRetreats({}, 6), listTeachers({}, 16)]);
-  // Put real, newly listed retreats straight after the hero.
+  // Order: hero, Emily, destinations and quiz, teachers, promise, real retreats, then the rest.
   const cut = c.html.indexOf("</section>") + "</section>".length;
+  const [places = "", sampleTeachers = "", promise = "", rest = ""] = c.html.slice(cut).split(/<!--\/?teachers-->|<!--live-retreats-->/);
   return (
     <Shell hero>
       <JsonLdRaw json={c.jsonld ?? ""} />
-      <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: c.html.slice(0, cut) }} />
+      <Html html={c.html.slice(0, cut)} />
       <section className="emily-section" id="emily" aria-labelledby="emilyTitle">
         <div className="wrap">
           <div className="emily-intro">
@@ -34,30 +37,25 @@ export default async function Home() {
           <Emily />
         </div>
       </section>
+      <Html html={places} />
+      {teachers.length < 3 ? <Html html={sampleTeachers} /> : (
+        <section className="discover-teachers" id="teachers">
+          <div className="wrap">
+            <div className="section-head"><div><p className="eyebrow">Find a teacher</p><h2>Discover yoga teachers</h2></div><a className="link-arrow" href="/teachers">All yoga teachers <svg className="icon" style={{ width: 18 }}><use href="#i-arrow" /></svg></a></div>
+            <TeacherTiles teachers={teachers} />
+          </div>
+        </section>
+      )}
+      <Html html={promise} />
       {live.length > 0 && (
-        <section>
+        <section id="retreats">
           <div className="wrap">
             <div className="section-head"><div><p className="eyebrow">Just listed</p><h2>Book these retreats now</h2></div><a className="link-arrow" href="/search">See all retreats</a></div>
             <div className="cards">{live.map((r) => <RetreatCard key={r.id} r={r} />)}</div>
           </div>
         </section>
       )}
-      {(() => {
-        // The "Discover yoga teachers" block in the content is sample cards: show real teachers when we have them.
-        const rest = c.html.slice(cut);
-        const a = rest.indexOf("<!--teachers-->"), b = rest.indexOf("<!--/teachers-->");
-        if (a < 0 || b < 0 || teachers.length < 3) return <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: rest }} />;
-        return (<>
-          <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: rest.slice(0, a) }} />
-          <section className="discover-teachers" id="teachers">
-            <div className="wrap">
-              <div className="section-head"><div><p className="eyebrow">Find a teacher</p><h2>Discover yoga teachers</h2></div><a className="link-arrow" href="/teachers">All yoga teachers <svg className="icon" style={{ width: 18 }}><use href="#i-arrow" /></svg></a></div>
-              <TeacherTiles teachers={teachers} />
-            </div>
-          </section>
-          <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: rest.slice(b + "<!--/teachers-->".length) }} />
-        </>);
-      })()}
+      <Html html={rest} />
       <script src="/assets/voice.js" defer />
     </Shell>
   );

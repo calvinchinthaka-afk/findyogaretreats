@@ -35,7 +35,7 @@ HEAD = """<!doctype html>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 {styles}
 </head>
 <body{body_class}>
@@ -115,7 +115,7 @@ def seo_tags(meta: dict, stem: str, site: dict, body: str = "") -> str:
         f'  <meta property="og:url" content="{url}">',
         f'  <meta property="og:image" content="{meta.get("image", site["default_share_image"])}">',
         '  <meta name="twitter:card" content="summary_large_image">',
-        '  <meta name="theme-color" content="#23402f">',
+        '  <meta name="theme-color" content="#33383c">',
     ]
     if site.get("search_console_verification"):
         lines.append(f'  <meta name="google-site-verification" content="{site["search_console_verification"]}">')

@@ -29,12 +29,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="/assets/styles.css" />
         <link rel="stylesheet" href="/assets/pages.css" />
         <link rel="stylesheet" href="/assets/retreat.css" />
         <link rel="stylesheet" href="/assets/app.css" />
-        <meta name="theme-color" content="#23402f" />
+        <meta name="theme-color" content="#33383c" />
         <script dangerouslySetInnerHTML={{ __html: `window.FYR_GA_ID=${JSON.stringify(env.gaId)};window.FYR_FORMS=true;` }} />
       </head>
       <body className={env.previewMode ? "preview" : undefined}>
