@@ -79,7 +79,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
             <div className="foot-grid">
               <div className="foot-brand">
                 <a href="/" className="logo"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
-                <p>The honest way to find and book yoga retreats. You see the real prices, real terms and real reviews before you book.</p>
+                <p>The honest way to find and book yoga retreats. You see the real prices and real terms before you book.</p>
               </div>
               <div><h2>Explore</h2><ul><li><a href="/search">Find a retreat</a></li><li><a href="/teachers">Find a teacher</a></li><li><a href="/destinations">All destinations</a></li><li><a href="/match">Help me choose</a></li><li><a href="/teacher-training">Teacher training</a></li><li><a href="/group-retreats">Group &amp; private retreats</a></li></ul></div>
               <div><h2>Guests</h2><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/cancellation-policies">Cancellation policies</a></li><li><a href="/reviews-policy">How reviews work</a></li><li><a href="/gift-cards">Gift cards</a></li><li><a href="/help">Help centre</a></li></ul></div>

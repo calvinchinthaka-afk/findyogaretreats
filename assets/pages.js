@@ -191,7 +191,7 @@
     const finish = () => {
       // On the live site the answers are matched against real listings.
       if (window.FYR_FORMS) {
-        window.fyrTrack && fyrTrack('quiz_complete', { level: answers[0], need: answers[1], who: answers[2], budget: answers[3], where: answers[4] });
+        window.fyrTrack && fyrTrack('quiz_complete');
         location.href = '/search?fit=' + answers.map((a, n) => Q[n].o.findIndex(o => o[0] === a)).join('');
         return;
       }
@@ -200,7 +200,7 @@
       const s = $('#matchSummary');
       s.innerHTML = answers.map(a => `<span class="badge green">${a}</span>`).join('');
       $('#matchResults').classList.add('show');
-      window.fyrTrack && fyrTrack('quiz_complete', { level: answers[0], need: answers[1], who: answers[2], budget: answers[3], where: answers[4] });
+      window.fyrTrack && fyrTrack('quiz_complete');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     $('#qBack').addEventListener('click', () => { if (i > 0) { i--; render(); } });
