@@ -809,3 +809,22 @@
 }
 .mag-masthead .logo-word { width: 160px; margin-bottom: 14px; }
 .mag-mark .logo-word { width: 180px; }
+
+/* All policies: numbered list beside the text, two columns on tablets, one on phones */
+.pol-layout { grid-template-columns: 260px minmax(0, 1fr); }
+.pol-nav { position: sticky; top: 100px; align-self: start; max-height: calc(100vh - 120px); overflow-y: auto; font-size: 15px; }
+.pol-nav p { margin: 0 0 8px; }
+.pol-nav ol { margin: 0; padding-left: 26px; }
+.pol-nav li::marker { color: var(--ink-3); }
+.pol-nav a { display: block; padding: 5px 0 5px 4px; color: var(--ink-2); }
+.pol-nav a:hover { text-decoration: underline; }
+.pol-n { opacity: .6; }
+.pol-layout .prose ol { padding-left: 22px; }
+.pol-layout .prose ol li { margin-bottom: 10px; }
+@media (max-width: 1100px) {
+  .pol-layout { grid-template-columns: 1fr; }
+  .pol-nav { position: static; max-height: none; }
+  .pol-nav ol { columns: 2; column-gap: 40px; }
+  .pol-nav a { padding: 11px 0 11px 4px; }
+}
+@media (max-width: 560px) { .pol-nav ol { columns: 1; } }

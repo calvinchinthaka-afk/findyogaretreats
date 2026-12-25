@@ -36,7 +36,7 @@ The site is a preview. It is not taking real bookings or payments yet, and some 
 
 ## Policies
 
-- [All policies](https://findyogaretreats.com/policies)
+- [All policies](https://findyogaretreats.com/policies): safety, equality, safeguarding, host code of conduct, modern slavery and complaints
 - [Terms, privacy and cookies](https://findyogaretreats.com/legal)
 - [Accessibility](https://findyogaretreats.com/accessibility)
 - [Images and AI](https://findyogaretreats.com/image-and-ai-use)
