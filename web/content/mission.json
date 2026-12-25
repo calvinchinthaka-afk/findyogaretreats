@@ -1,0 +1,16 @@
+{
+ "jsonld": "{\"@context\": \"https://schema.org\", \"@graph\": [{\"@type\": \"BreadcrumbList\", \"@id\": \"https://findyogaretreats.com/mission#breadcrumb\", \"itemListElement\": [{\"@type\": \"ListItem\", \"position\": 1, \"name\": \"Home\", \"item\": \"https://findyogaretreats.com/\"}, {\"@type\": \"ListItem\", \"position\": 2, \"name\": \"Our mission\", \"item\": \"https://findyogaretreats.com/mission\"}]}, {\"@type\": \"WebPage\", \"@id\": \"https://findyogaretreats.com/mission#webpage\", \"url\": \"https://findyogaretreats.com/mission\", \"name\": \"Our Mission | FindYogaRetreats\", \"description\": \"Our mission is to make yoga retreats easy to compare and safe to book, with full prices, clear refund terms and fair treatment for independent hosts.\", \"isPartOf\": {\"@id\": \"https://findyogaretreats.com/#website\"}, \"inLanguage\": \"en-GB\", \"primaryImageOfPage\": {\"@type\": \"ImageObject\", \"url\": \"https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1200&h=630&q=75\"}, \"dateModified\": \"2026-12-25\", \"breadcrumb\": {\"@id\": \"https://findyogaretreats.com/mission#breadcrumb\"}}]}",
+ "title": "Our Mission | FindYogaRetreats",
+ "description": "Our mission is to make yoga retreats easy to compare and safe to book, with full prices, clear refund terms and fair treatment for independent hosts.",
+ "header": "solid",
+ "body_class": "",
+ "nav": "mission",
+ "footer": true,
+ "private": false,
+ "updated": "2026-12-25",
+ "js": [
+  "pages"
+ ],
+ "html": "<main>\n<section class=\"page-hero\" style=\"padding-bottom:24px\">\n  <div class=\"wrap\">\n    <h1>Our mission</h1>\n    <p class=\"lede\">To help people find a yoga retreat they can trust, and help good hosts fill their places fairly.</p>\n    <p class=\"updated\">Last updated <time datetime=\"2026-12-25\">25 December 2026</time></p>\n  </div>\n</section>\n<div class=\"wrap\" style=\"padding-bottom:88px\">\n  <div class=\"prose\">\n<h2>For guests</h2>\n    <p>You should be able to choose with a clear head. So every listing shows the full price in pounds, the deposit and what you’d get back if you cancel. We don’t use countdown timers or charge booking fees.</p>\n    <h2>For hosts</h2>\n    <p>Many retreats are run by one teacher or a small family venue. Listing is free. We earn a commission only when a booking is confirmed, and hosts set their own prices. See <a href=\"/list-your-retreat#pricing\">what hosts pay</a>.</p>\n    <h2>How we decide things</h2>\n    <ul>\n      <li><b>Checks come first.</b> A retreat goes live only after we’ve <a href=\"/for-hosts#checks\">checked the host</a>.</li>\n      <li><b>Search places aren’t for sale.</b> Hosts can’t pay to appear higher in search results.</li>\n      <li><b>Reviews are earned.</b> Only guests who booked and stayed can leave one. Read <a href=\"/reviews-policy\">how reviews work</a>.</li>\n      <li><b>We say what we don’t know.</b> If we can’t prove something, we leave it out.</li>\n    </ul>\n    <h2>What we ask of ourselves</h2>\n    <p>We want travel to do more good than harm. Our <a href=\"/environmental-responsibility\">environmental responsibility</a> page says what we do and what we can’t claim yet. If you’d like to help, read about <a href=\"/partnerships\">partnerships and collaborations</a>.</p>\n  </div>\n</div>\n</main>",
+ "samples": {}
+}

@@ -1,3 +1,4 @@
+import { photo, CARD } from "@/lib/photo.ts";
 import { VerifiedBadge, BadgeIcon, NameWithBadge } from "./VerifiedBadge";
 import { TeacherRow } from "./TeacherRow";
 import { langName, type TeacherCardData } from "@/lib/teachers";
@@ -7,8 +8,8 @@ export function TeacherCard({ t }: { t: TeacherCardData }) {
   const href = `/teachers/${t.slug}`;
   return (
     <article className="teacher-card">
-      <a className="tc-photo" href={href} tabIndex={-1} aria-hidden="true">
-        {t.photo_url && <img src={t.photo_url} alt="" loading="lazy" />}
+      <a className="tc-photo" href={href} tabIndex={-1} aria-label={t.display_name}>
+        {t.photo_url && <img {...photo(t.photo_url, CARD)} alt={`${t.display_name}, yoga teacher${place ? ` in ${place}` : ""}`} loading="lazy" />}
       </a>
       <div className="tc-body">
         <h3><NameWithBadge href={href} name={t.display_name} badge={<VerifiedBadge name={t.display_name} checks={t.checks} checkedOn={t.checkedOn} />} /></h3>
@@ -29,7 +30,7 @@ export function TeacherTile({ t }: { t: TeacherCardData }) {
   const verified = t.checks.some((c) => c.ok);
   return (
     <a className="type-tile teacher-tile" href={`/teachers/${t.slug}`}>
-      {t.photo_url && <img loading="lazy" src={t.photo_url} alt="" />}
+      {t.photo_url && <img loading="lazy" {...photo(t.photo_url, CARD)} alt={`${t.display_name}, yoga teacher`} />}
       <div>
         <strong><NameWithBadge name={t.display_name} badge={verified ? <BadgeIcon title="Verified teacher" /> : null} /></strong>
         <small>{[t.location, t.country].filter(Boolean)[0] ?? t.country}{t.styles[0] ? ` · ${t.styles[0]}` : ""}</small>

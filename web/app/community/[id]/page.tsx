@@ -8,6 +8,7 @@ import { getViewer, isModerator } from "@/lib/auth";
 import { answer, vote, accept, report } from "@/app/actions/community";
 import { TOPICS } from "@/lib/community";
 import { env } from "@/lib/env";
+import { describe, withBrand } from "@/lib/seo.ts";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 type Post = { id: string; title: string; body: string; topic: string; status: string; author_id: string; accepted_answer_id: string | null; created_at: string; retreat: { slug: string; title: string; host_id: string } | null };
@@ -21,7 +22,7 @@ async function load(id: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load((await params).id);
-  return p ? { title: `${p.title} | FindYogaRetreats community`, description: p.body.slice(0, 160) || p.title, alternates: { canonical: `/community/${p.id}` } } : {};
+  return p ? { title: withBrand(p.title), description: describe([p.body || p.title, "Read answers from guests, hosts and teachers, or add your own"]), alternates: { canonical: `/community/${p.id}` } } : {};
 }
 
 /** Each answered question is its own indexable page (QAPage structured data). */
@@ -33,7 +34,7 @@ export default async function PostPage({ params, searchParams }: Props) {
   const v = await getViewer();
   if (p.status !== "live" && p.author_id !== v?.id && !isModerator(v)) notFound();
   const db = admin();
-  const { data: answers } = await db.from("community_answers").select("id, body, created_at, author_id, status, author:profiles(first_name), votes(value, user_id)").eq("post_id", id).order("created_at");
+  const { data: answers } = await db.from("community_answers").select("id, body, created_at, author_id, status, author:profiles!community_answers_author_id_fkey(first_name), votes(value, user_id)").eq("post_id", id).order("created_at");
   const authorIds = [p.author_id, ...(answers ?? []).map((a) => a.author_id as string)];
   const [{ data: hosts }, { data: verified }, { data: asker }] = await Promise.all([
     db.from("hosts").select("user_id, name, slug").in("user_id", authorIds),
@@ -43,7 +44,7 @@ export default async function PostPage({ params, searchParams }: Props) {
   const hostOf = new Map((hosts ?? []).map((h) => [h.user_id as string, h]));
   const verifiedGuests = new Set((verified ?? []).map((b) => b.guest_id as string));
   const badge = (uid: string) => hostOf.has(uid) ? <span className="badge dark">Host · {hostOf.get(uid)!.name}</span> : verifiedGuests.has(uid) ? <span className="badge green">Verified guest</span> : null;
-  const list = ((answers ?? []) as unknown as { id: string; body: string; created_at: string; author_id: string; status: string; author: { first_name: string | null }; votes: { value: number; user_id: string }[] }[])
+  const list = ((answers ?? []) as unknown as { id: string; body: string; created_at: string; author_id: string; status: string; author: { first_name: string | null } | null; votes: { value: number; user_id: string }[] }[])
     .filter((a) => a.status === "live" || a.author_id === v?.id || isModerator(v))
     .map((a) => ({ ...a, score: a.votes.reduce((s, x) => s + x.value, 0), mine: a.votes.some((x) => x.user_id === v?.id) }))
     .sort((a, b) => Number(b.id === p.accepted_answer_id) - Number(a.id === p.accepted_answer_id) || b.score - a.score);
@@ -58,17 +59,17 @@ export default async function PostPage({ params, searchParams }: Props) {
       <JsonLd data={[breadcrumb(`/community/${p.id}`, [["Community", "/community"], [TOPICS[p.topic], `/community?topic=${p.topic}`], [p.title, `/community/${p.id}`]]),
         ...(jsonLd ? [jsonLd] : [webPage(`/community/${p.id}`, { name: p.title })])]} />
       <main className="wrap app-page" style={{ maxWidth: 820 }}>
-        <a className="link-arrow small" href={`/community?topic=${p.topic}`}>← {TOPICS[p.topic]}</a>
+        <a className="link-arrow" href={`/community?topic=${p.topic}`}>← All {TOPICS[p.topic].toLowerCase()} questions</a>
         {sp.held && <p className="notice warn mt-1">Your post looks like it contains contact details, so a moderator will check it before it’s public.</p>}
         {sp.reported && <p className="notice mt-1">Thanks, our team will take a look.</p>}
         <h1 className="mt-1">{p.title}</h1>
-        <div className="status-line">Asked by {asker?.first_name ?? "a guest"} {badge(p.author_id)} · {new Date(p.created_at).toLocaleDateString("en-GB")}{p.retreat && <> · about <a href={`/retreats/${p.retreat.slug}`}>{p.retreat.title}</a></>}</div>
+        <div className="status-line">Asked by {asker?.first_name ?? "a guest"} {badge(p.author_id)} · {new Date(p.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}{p.retreat && <> · about <a href={`/retreats/${p.retreat.slug}`}>{p.retreat.title}</a></>}</div>
         {p.body && <p style={{ whiteSpace: "pre-line" }} className="mt-1">{p.body}</p>}
         <h2 className="mt-3" id="answers">{list.length} answer{list.length === 1 ? "" : "s"}</h2>
         {list.map((a) => (
           <div key={a.id} id={`a-${a.id}`} className={`panel answer${a.id === p.accepted_answer_id ? " accepted" : ""}`}>
-            <div className="row between"><div className="status-line"><b>{a.author.first_name ?? "Member"}</b>{badge(a.author_id)}{a.id === p.accepted_answer_id && <span className="badge green">✓ Accepted answer</span>}{a.status !== "live" && <span className="badge amber">Held for review</span>}</div>
-              <span className="small muted">{new Date(a.created_at).toLocaleDateString("en-GB")}</span></div>
+            <div className="row between"><div className="status-line"><b>{a.author?.first_name ?? "Member"}</b>{badge(a.author_id)}{a.id === p.accepted_answer_id && <span className="badge green">✓ Accepted answer</span>}{a.status !== "live" && <span className="badge amber">Held for review</span>}</div>
+              <span className="small muted">{new Date(a.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span></div>
             <p style={{ whiteSpace: "pre-line" }}>{a.body}</p>
             <div className="row">
               <form action={vote}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className={`btn btn-sm ${a.mine ? "btn-dark" : "btn-outline"}`}>▲ Helpful · {a.score}</button></form>

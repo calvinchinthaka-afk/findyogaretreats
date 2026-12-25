@@ -1,3 +1,4 @@
+import { photo, CARD } from "@/lib/photo.ts";
 import { Shell } from "@/components/Shell";
 import { searchRetreats, fromPrice, TYPE_LABEL } from "@/lib/retreats";
 import { money, POLICY_LABEL, dateRange } from "@/lib/format";
@@ -29,7 +30,7 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
         {list.length < 2 ? <p className="muted">Tick “Compare” on up to three retreats in <a href="/search">search</a>, then press “Compare ticked”.</p> : null}
         {list.length > 0 && (
           <div className="table-wrap"><table className="data-table compare-grid">
-            <thead><tr><th></th>{list.map((r) => <th key={r.id}><a href={`/retreats/${r.slug}`}>{r.images[0] && <img src={r.images[0]} alt="" />}<br />{r.title}</a></th>)}</tr></thead>
+            <thead><tr><th></th>{list.map((r) => <th key={r.id}><a href={`/retreats/${r.slug}`}>{r.images[0] && <img {...photo(r.images[0], CARD)} alt="" />}<br />{r.title}</a></th>)}</tr></thead>
             <tbody>{rows.map(([label, f]) => <tr key={label}><th>{label}</th>{list.map((r) => <td key={r.id}>{f(r)}</td>)}</tr>)}</tbody>
           </table></div>
         )}

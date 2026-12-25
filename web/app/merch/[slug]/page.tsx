@@ -7,7 +7,7 @@ import { orderMerch } from "@/app/actions/merch";
 import { PRODUCTS, type MerchDesign } from "@/lib/merch";
 import { money } from "@/lib/format";
 
-export const metadata = { title: "Merch | FindYogaRetreats" };
+export const metadata = { title: "Retreat merchandise | FindYogaRetreats", robots: { index: false } };
 
 export default async function MerchShop({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { slug } = await params;

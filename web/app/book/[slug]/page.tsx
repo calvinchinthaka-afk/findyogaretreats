@@ -1,3 +1,4 @@
+import { photo, CARD } from "@/lib/photo.ts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
@@ -85,7 +86,7 @@ export default async function Book({ params, searchParams }: Props) {
           </div>
 
           <aside className="summary" aria-label="Booking summary">
-            {r.images[0] && <img src={r.images[0]} alt="" />}
+            {r.images[0] && <img {...photo(r.images[0], CARD)} alt="" />}
             <div className="summary-body">
               <h3>{r.title}</h3>
               <div className="small muted">{r.host.name} · {[r.location, r.country].filter(Boolean).join(", ")}</div>

@@ -1,3 +1,4 @@
+import { photo, THUMB } from "@/lib/photo.ts";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
@@ -7,7 +8,8 @@ import { VerifiedTick } from "@/components/VerifiedTick";
 import { AsSeenIn } from "@/components/AsSeenIn";
 import { RetreatCard } from "@/components/RetreatCard";
 import { admin } from "@/lib/supabase/server";
-import { isConfigured } from "@/lib/env";
+import { env, isConfigured } from "@/lib/env";
+import { describe, withBrand } from "@/lib/seo.ts";
 import { getViewer, isModerator } from "@/lib/auth";
 import { searchRetreats } from "@/lib/retreats";
 import type { Host } from "@/lib/types";
@@ -23,9 +25,9 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const h = await load((await params).slug);
   if (!h) return {};
-  const description = (h.bio ?? `Yoga retreats hosted by ${h.name}${h.location ? ` in ${h.location}` : ""}. See dates, prices, reviews and what we verified.`).slice(0, 160);
-  return { title: `${h.name}: Yoga Retreats | FindYogaRetreats`, description, alternates: { canonical: `/hosts/${h.slug}` },
-    openGraph: { type: "profile", title: `${h.name}: yoga retreats`, description, images: h.photo_url ? [h.photo_url] : undefined } };
+  const description = describe([`${h.name} hosts yoga retreats${h.location ? ` in ${h.location}` : ""}`, h.bio && h.bio.length < 110 ? h.bio : null, "See their retreats, dates, prices and refund terms, and follow them for new dates"]);
+  return { title: withBrand(`${h.name}: Yoga Retreats`), description, alternates: { canonical: `/hosts/${h.slug}` },
+    openGraph: { type: "profile", title: `${h.name}: yoga retreats`, description, images: [h.photo_url || "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=1200&h=630&q=70"] } };
 }
 
 /** Instagram-style host profile: stats, highlights, photo grid, retreats, follow. */
@@ -46,22 +48,24 @@ export default async function HostProfile({ params }: Props) {
   const following = v ? !!(await db.from("host_follows").select("host_id").eq("user_id", v.id).eq("host_id", h.id).maybeSingle()).data : false;
   const ratings = (reviews ?? []).map((r) => r.rating as number);
   const avg = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : "–";
-  const photos = retreats.flatMap((r) => r.images).slice(0, 12);
+  // While the site is a preview, reviews and checks are examples, so they are not shown as facts.
+  const isExample = env.previewMode || h.is_sample;
+  const photos = retreats.flatMap((r) => r.images.map((src, i) => ({ src, alt: `${r.title}: photo ${i + 1}` }))).slice(0, 12);
   return (
     <Shell>
       <JsonLd data={[breadcrumb(`/hosts/${h.slug}`, [[h.name, `/hosts/${h.slug}`]]),
         webPage(`/hosts/${h.slug}`, { type: "ProfilePage", name: `${h.name} yoga retreats`, description: h.bio?.slice(0, 160), mainEntity: `${SITE}/hosts/${h.slug}#host` }),
         { "@type": "Organization", "@id": `${SITE}/hosts/${h.slug}#host`, name: h.name, url: `${SITE}/hosts/${h.slug}`, description: h.bio ?? undefined, image: h.photo_url ?? undefined,
           address: h.location ? { "@type": "PostalAddress", addressLocality: h.location } : undefined,
-          ...(ratings.length ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: ratings.length, bestRating: 5 } } : {}) },
+          ...(ratings.length && !isExample ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: ratings.length, bestRating: 5 } } : {}) },
         ...(retreats.length > 1 ? [itemList(`/hosts/${h.slug}`, `Retreats by ${h.name}`, retreats.map((r) => ({ name: r.title, url: `/retreats/${r.slug}` })))] : [])]} />
       <main className="wrap app-page" style={{ maxWidth: 980 }}>
         <div className="ig-head">
-          {h.photo_url ? <img className="ig-avatar" src={h.photo_url} alt="" /> : <span className="ig-avatar">{h.name.charAt(0)}</span>}
+          {h.photo_url ? <img className="ig-avatar" {...photo(h.photo_url, THUMB)} alt={h.name} /> : <span className="ig-avatar">{h.name.charAt(0)}</span>}
           <div className="ig-info">
-            <div className="row"><h1 style={{ margin: 0 }}>{h.name}</h1><VerifiedTick checks={checks ?? []} isNew={h.trust_status === "new"} sample={h.is_sample} />{h.trust_status === "trusted" && <span className="badge green">Trusted host</span>}</div>
+            <div className="row"><h1 style={{ margin: 0 }}>{h.name}</h1><VerifiedTick checks={checks ?? []} isNew={h.trust_status === "new"} sample={isExample} />{h.trust_status === "trusted" && <span className="badge green">Trusted host</span>}</div>
             <div><AsSeenIn hostId={h.id} /></div>
-            <div className="ig-stats"><span><b>{retreats.length}</b> retreats</span><span><b>{ratings.length}</b> reviews</span><span><b>{avg}</b> rating</span><span><b>{followers ?? 0}</b> followers</span></div>
+            <div className="ig-stats"><span><b>{retreats.length}</b> {retreats.length === 1 ? "retreat" : "retreats"}</span>{!isExample && ratings.length > 0 && <><span><b>{ratings.length}</b> {ratings.length === 1 ? "review" : "reviews"}</span><span><b>{avg}</b> rating</span></>}{(followers ?? 0) > 0 && <span><b>{followers}</b> {followers === 1 ? "follower" : "followers"}</span>}</div>
             {h.location && <p className="muted" style={{ margin: "4px 0" }}><Icon name="pin" /> {h.location}</p>}
             {h.bio && <p style={{ whiteSpace: "pre-line" }}>{h.bio}</p>}
             <form action="/api/follow" method="post"><input type="hidden" name="host_id" value={h.id} /><input type="hidden" name="slug" value={h.slug} />
@@ -70,10 +74,10 @@ export default async function HostProfile({ params }: Props) {
         </div>
         {retreats.length > 0 && (
           <div className="ig-highlights">{retreats.map((r) => (
-            <a key={r.id} href={`/retreats/${r.slug}`}><img src={r.images[0]} alt="" /><small>{r.location}</small></a>
+            <a key={r.id} href={`/retreats/${r.slug}`}><img {...photo(r.images[0], THUMB)} alt={r.title} loading="lazy" /><small>{r.location}</small></a>
           ))}</div>
         )}
-        {photos.length > 0 && <div className="ig-grid">{photos.map((src, i) => <img key={i} src={src} alt="" loading="lazy" />)}</div>}
+        {photos.length > 0 && <div className="ig-grid">{photos.map((p, i) => <img key={i} {...photo(p.src, "(max-width: 700px) 33vw, 320px")} alt={p.alt} loading="lazy" />)}</div>}
         <h2 className="mt-3">Retreats</h2>
         {retreats.length ? <div className="cards">{retreats.map((r) => <RetreatCard key={r.id} r={r} />)}</div> : <p className="muted">No dates open right now. Follow to hear first.</p>}
         {(merch ?? []).length > 0 && <p className="mt-2"><a className="btn btn-outline" href={`/merch/${h.slug}`}><Icon name="gift" /> {h.name} merch</a></p>}

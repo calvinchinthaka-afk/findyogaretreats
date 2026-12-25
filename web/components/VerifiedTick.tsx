@@ -16,7 +16,7 @@ export function VerifiedTick({ checks, isNew, sample }: { checks: { type: string
           <summary><BadgeIcon title="Verified host" /> Verified host</summary>
           <div className="tick-pop">
             <b>What we checked</b>
-            <ul>{checks.map((c) => <li key={c.type}>✓ {LABEL[c.type] ?? c.type}{c.checked_at ? <small> · {new Date(c.checked_at).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}</small> : null}</li>)}</ul>
+            <ul>{checks.map((c) => <li key={c.type}>✓ {LABEL[c.type] ?? c.type}{c.checked_at ? <small> · {new Date(c.checked_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</small> : null}</li>)}</ul>
             <a href="/how-it-works" className="small">How we verify hosts</a>
           </div>
         </details>

@@ -1,4 +1,5 @@
 "use client";
+import { photo, THUMB } from "@/lib/photo.ts";
 import { useEffect, useRef, useState } from "react";
 import type { EmilyMsg, EmilyResult, EmilyContext } from "@/lib/emily";
 
@@ -93,13 +94,13 @@ export function Emily({ suggestions = SUGGESTIONS, placeholder = "Ask Emily anyt
                   <div className="emily-cards">
                     {t.result.retreats.map((r) => (
                       <a key={r.slug} className="emily-card" href={`/retreats/${r.slug}`}>
-                        {r.image && <img src={r.image} alt="" loading="lazy" />}
+                        {r.image && <img {...photo(r.image, THUMB)} alt="" loading="lazy" />}
                         <span><b>{r.title}</b><small>{r.place} · {r.days} days{r.next ? ` · from ${shortDate(r.next)}` : ""}</small>{r.from != null && <small className="price">from {gbp(r.from)} pp</small>}</span>
                       </a>
                     ))}
                     {t.result.teachers.map((x) => (
                       <a key={x.slug} className="emily-card" href={`/teachers/${x.slug}`}>
-                        {x.photo && <img src={x.photo} alt="" loading="lazy" />}
+                        {x.photo && <img {...photo(x.photo, THUMB)} alt="" loading="lazy" />}
                         <span><b>{x.name}</b><small>Teacher · {x.place}</small><small>{x.styles.join(", ")}</small></span>
                       </a>
                     ))}

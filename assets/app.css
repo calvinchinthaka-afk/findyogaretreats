@@ -23,8 +23,8 @@
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .photo-grid figure { margin: 0; position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; background: var(--sand-2); }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; }
-.photo-grid button { position: absolute; top: 6px; right: 6px; border: 0; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; width: 28px; height: 28px; font-size: 16px; line-height: 1; }
-.photo-grid figure:first-child::after { content: "Cover"; position: absolute; left: 6px; bottom: 6px; background: var(--forest); color: #fff; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; }
+.photo-grid button { position: absolute; top: 6px; right: 6px; border: 0; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; width: 40px; height: 40px; font-size: 18px; line-height: 1; }
+.photo-grid figure:first-child::after { content: "Cover"; position: absolute; left: 6px; bottom: 6px; background: var(--forest); color: #fff; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; }
 .status-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
 .search-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: end; background: var(--paper); padding: 16px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 28px; }
 .search-form .btn { padding: 12px 20px; }
@@ -32,7 +32,7 @@
 .mod-actions { display: grid; gap: 10px; }
 .mod-actions textarea { min-height: 90px; }
 .inline-form { display: inline; }
-.link-btn { background: none; border: 0; padding: 0; color: var(--forest); text-decoration: underline; font: inherit; cursor: pointer; }
+.link-btn { background: none; border: 0; padding: 10px 0; margin: -10px 0; color: var(--forest); text-decoration: underline; font: inherit; cursor: pointer; }
 .table-wrap form { display: inline; }
 .msgs-box { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--sand); border-radius: var(--radius-sm); max-height: 520px; overflow: auto; }
 .msg small { display: block; opacity: .7; font-size: 12px; margin-top: 4px; }
@@ -120,7 +120,7 @@
 .merch-media { background: var(--sand); padding: 16px; aspect-ratio: auto; }
 .demo-box { background: var(--sand); box-shadow: none; }
 /* Schedule */
-.sched { --s-ink: #23402f; --s-accent: #c4693d; --s-paper: #fffdf9; background: var(--s-paper); color: var(--s-ink); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+.sched { --s-ink: #33383c; --s-accent: #596065; --s-paper: #ffffff; background: var(--s-paper); color: var(--s-ink); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
 .sched h1 { font-size: 30px; color: var(--s-ink); }
 .sched h2 { font-size: 18px; color: var(--s-accent); margin: 0 0 8px; }
 .sched-eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: var(--s-accent); margin: 0; }
@@ -129,7 +129,7 @@
 .sched-day ul { list-style: none; padding: 0; margin: 0; }
 .sched-day li { display: grid; grid-template-columns: 52px 22px 1fr; gap: 6px; padding: 4px 0; font-size: 14.5px; }
 .sched-day .t { font-variant-numeric: tabular-nums; font-weight: 500; }
-.sched-mark { text-align: center; font-size: 11px; opacity: .6; margin: 14px 0 0; }
+.sched-mark { text-align: center; font-size: 12px; opacity: .6; margin: 14px 0 0; }
 .sched-edit-day { display: grid; gap: 8px; }
 .sched-day-title { font-weight: 500; }
 .sched-edit-item { display: grid; grid-template-columns: 20px 100px 1fr 120px auto; gap: 8px; align-items: center; }
@@ -191,4 +191,63 @@
 @media (max-width: 640px) {
   .apply-steps { grid-template-columns: 1fr 1fr; }
   .choice-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- Fit and finish ---------- */
+.search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-bottom: 16px; }
+.kp-main section { padding: 0; }
+.kp-main h2 { margin: 40px 0 0; }
+.kp-main .cards { margin-top: 18px; }
+.review { padding: 22px 24px; margin-bottom: 14px; border-bottom: 0; }
+.review .host-reply { margin-top: 14px; }
+.mag-lead .badge { justify-self: start; }
+.ig-avatar { align-self: flex-start; }
+.board-table select.input, .board-table textarea.input { font-size: 16px; }
+.verified-tick summary { padding: 8px 0; }
+.tick-pop { top: 44px; }
+.example-note { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; font-size: 15px; color: var(--ink-2); background: var(--paper); margin: 18px 0; }
+.prose ul { margin-bottom: 20px; }
+.article-faq { margin-top: 48px; }
+.article-faq h2 { font-size: 27px; margin-bottom: 8px; }
+.article-dates { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 14px 0 0; font-size: 14.5px; color: var(--ink-3); }
+.weather-table td:not(:first-child), .weather-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.editor-row > *, .review-row > *, .stats > * { min-width: 0; }
+.thread small { -webkit-line-clamp: 2; }
+.thread strong { font-size: 16.5px; font-weight: 500; }
+@media screen and (max-width: 1100px) {
+  .sched-fold2, .sched-fold3, .sched-booklet { width: auto; margin: 16px; columns: auto; font-size: 100%; }
+  .sched-booklet .sched-cover { min-height: 0; }
+}
+@media (max-width: 760px) {
+  .editor-row, .editor-row.dates { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .editor-row .btn { grid-column: 1 / -1; }
+  .tick-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 88px; width: auto; }
+  .review { padding: 18px 18px; }
+  .timeline li { flex-wrap: wrap; gap: 2px 12px; }
+  .timeline a, .cred-list a, .kv a { display: inline-block; padding: 6px 0; }
+  .app-page { padding-top: 24px; padding-bottom: 72px; }
+  .compare-tick { min-height: 44px; font-size: 15px; }
+  .compare-tick input, .check-grid input { width: 22px; height: 22px; }
+  .check-grid label { min-height: 40px; }
+}
+
+.link-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.link-list a { display: inline-block; padding: 10px 0; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Teacher page on phones and iPads: photo and facts come before the story */
+@media (max-width: 900px) {
+  .kp-box { order: -1; }
+  .kp-box .small { margin-bottom: 0; }
+}
+@media (min-width: 640px) and (max-width: 900px) {
+  .kp-box { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 0 28px; align-items: start; }
+  .kp-box img { grid-row: 1 / span 2; margin: 0; }
+}
+img.article-cover { aspect-ratio: 16 / 9; height: auto; max-width: 100%; object-fit: cover; padding: 0; }
+
+/* Magazine cover on phones: room for the title and the stories without overlapping */
+@media (max-width: 600px) {
+  .mag-page.mag-cover { aspect-ratio: auto; min-height: 480px; }
+  .mag-coverlines { padding: 32px 52px 24px; gap: 10px; }
+  .mag-coverlines b { font-size: 19px; }
 }

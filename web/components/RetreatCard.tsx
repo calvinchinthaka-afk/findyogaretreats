@@ -1,3 +1,4 @@
+import { photo, CARD } from "@/lib/photo.ts";
 import { Icon } from "./Icon";
 import { fromPrice, TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
 import { money, POLICY_LABEL } from "@/lib/format";
@@ -12,7 +13,7 @@ export function RetreatCard({ r, saved, compare, fits }: { r: RetreatWithParts; 
   return (
     <article className="card" data-id={r.id}>
       <div className="card-media">
-        <img loading="lazy" src={r.images[0] || FALLBACK_IMG} alt={r.title} />
+        <img loading="lazy" {...photo(r.images[0] || FALLBACK_IMG, CARD)} alt={r.title} />
         {r.host.trust_status === "new" && !r.is_sample ? <span className="card-badge">New host</span> : r.types[0] ? <span className="card-badge">{TYPE_LABEL[r.types[0]]}</span> : null}
         <form action="/api/wishlist" method="post" className="heart-form">
           <input type="hidden" name="retreat_id" value={r.id} />

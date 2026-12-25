@@ -8,7 +8,7 @@ import { sendEmail, p, rows } from "@/lib/email";
 import { esc } from "@/lib/format";
 
 const Contact = z.object({
-  name: z.string().trim().min(1).max(120), email: z.string().trim().email(), topic: z.enum(["choosing", "booking", "hosting", "other"]),
+  name: z.string().trim().min(1).max(120), email: z.string().trim().email(), topic: z.enum(["choosing", "booking", "hosting", "partnership", "other"]),
   ref: z.string().max(40).optional(), when: z.string().max(120).optional(), message: z.string().trim().min(5).max(5000),
   website: z.string().max(0).optional(), // honeypot: real people leave it empty
 });
@@ -29,5 +29,5 @@ export async function saveAndNotify(m: { name: string; email: string; topic: str
   if (env.supportEmail) {
     await sendEmail(env.supportEmail, `[${m.topic}] ${m.name}`, rows([["From", `${m.name} <${m.email}>`], ["Topic", m.topic]]) + `<p style="white-space:pre-line">${esc(m.message)}</p>`, m.email);
   }
-  await sendEmail(m.email, "We’ve got your message", p(`Hi ${esc(m.name.split(" ")[0])}, thanks for getting in touch. A real person will reply within one working day.`) + `<p style="white-space:pre-line;color:#6b726d">${esc(m.message)}</p>`);
+  await sendEmail(m.email, "We’ve got your message", p(`Hi ${esc(m.name.split(" ")[0])}, thanks for getting in touch. A real person will reply within one working day.`) + `<p style="white-space:pre-line;color:#666b70">${esc(m.message)}</p>`);
 }

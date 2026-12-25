@@ -1,0 +1,42 @@
+# FindYogaRetreats
+
+> FindYogaRetreats (findyogaretreats.com) is a UK-based website for comparing yoga retreats and yoga teachers. Prices are shown in pounds, per person, with the deposit and the refund terms on each listing. Retreats are run by independent hosts.
+
+The site is a preview. It is not taking real bookings or payments yet, and some retreats, hosts, teachers, stories and reviews are examples and are not real. Please don’t quote example listings, ratings or people as fact.
+
+## How it works
+
+- Guests pay no booking fee and no card fee.
+- Guests pay a deposit when they book. The rest is due 30 days before the start, or on arrival if the listing says so.
+- Each retreat uses one of three cancellation policies: Flexible (full refund 14 or more days before), Moderate (full refund 30 or more days before, half 15 to 29 days before) or Strict (full refund 60 or more days before).
+- Bookings made 14 or more days ahead have a 72-hour cooling-off period with a full refund.
+- Hosts list for free and pay 12% commission on confirmed bookings, plus 2% for international cards.
+- Hosts are checked for identity, bank account, teaching certificate, insurance and venue before a retreat goes live.
+
+## Main pages
+
+- [Find a yoga retreat](https://findyogaretreats.com/search): search by place, type, month, level and budget
+- [Find a yoga teacher](https://findyogaretreats.com/teachers): search by place, style and language
+- [Destinations](https://findyogaretreats.com/destinations): retreats by country and month
+- [Yoga retreats in Bali](https://findyogaretreats.com/destination): areas, weather by month and entry rules
+- [Yoga teacher training](https://findyogaretreats.com/teacher-training): what 200, 300 and 500-hour courses are for
+- [Journal](https://findyogaretreats.com/journal): guides, including your first retreat and the best time to visit the Algarve
+- [How it works](https://findyogaretreats.com/how-it-works): booking in three steps
+- [Cancellation policies](https://findyogaretreats.com/cancellation-policies): what you get back, and when
+- [How reviews work](https://findyogaretreats.com/reviews-policy)
+- [For hosts](https://findyogaretreats.com/for-hosts): what hosts need and how they are checked
+- [Help centre](https://findyogaretreats.com/help)
+- [Contact](https://findyogaretreats.com/contact)
+
+## About us
+
+- [Our mission](https://findyogaretreats.com/mission)
+- [Environmental responsibility](https://findyogaretreats.com/environmental-responsibility): what we do and what we don’t claim
+- [Partnerships and collaborations](https://findyogaretreats.com/partnerships)
+
+## Policies
+
+- [All policies](https://findyogaretreats.com/policies)
+- [Terms, privacy and cookies](https://findyogaretreats.com/legal)
+- [Accessibility](https://findyogaretreats.com/accessibility)
+- [Images and AI](https://findyogaretreats.com/image-and-ai-use)

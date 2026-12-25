@@ -1,3 +1,4 @@
+import { photo } from "@/lib/photo.ts";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { searchRetreats } from "@/lib/retreats";
 import { env } from "@/lib/env";
+import { describe, withBrand } from "@/lib/seo.ts";
 import { langName, onlyPublic, withChecks } from "@/lib/teachers";
 import { getViewer, isModerator } from "@/lib/auth";
 import { VerifiedBadge, NameWithBadge } from "@/components/VerifiedBadge";
@@ -30,8 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await load((await params).slug);
   if (!t) return {};
   const place = [t.location, t.country].filter(Boolean).join(", ");
-  const description = `${t.display_name} teaches ${t.styles.join(", ") || "yoga"}${place ? ` in ${place}` : ""}. ${t.tagline ?? t.story.why ?? ""} Verified certificates and upcoming retreats.`.replace(/\s+/g, " ").slice(0, 160);
-  return { title: `${t.display_name}, Yoga Teacher | FindYogaRetreats`, description, alternates: { canonical: `/teachers/${t.slug}` },
+  const description = describe([`${t.display_name} teaches ${t.styles.join(", ") || "yoga"}${place ? ` in ${place}` : ""}`, t.tagline, "See their story, languages, certificates and upcoming retreats"]);
+  return { title: withBrand(`${t.display_name}, Yoga Teacher`), description, alternates: { canonical: `/teachers/${t.slug}` },
     openGraph: { type: "profile", title: `${t.display_name}, yoga teacher`, description, images: t.photo_url ? [t.photo_url] : undefined } };
 }
 
@@ -69,11 +71,11 @@ export default async function TeacherPage({ params }: Props) {
             {retreats.length ? <div className="cards cols-2">{retreats.map((r) => <RetreatCard key={r.id} r={r} />)}</div> : <p className="muted">No upcoming retreats.</p>}
           </div>
           <aside className="kp-box panel">
-            {t.photo_url && <img src={t.photo_url} alt={t.display_name} />}
+            {t.photo_url && <img {...photo(t.photo_url, "(max-width: 700px) 92vw, 340px")} alt={`${t.display_name}, yoga teacher${t.location ? ` in ${t.location}` : ""}`} />}
             <dl className="kv">
               <dt>Styles</dt><dd>{t.styles.join(", ") || "—"}</dd>
               {t.expertise?.length ? <><dt>Expertise</dt><dd>{t.expertise.join(", ")}</dd></> : null}
-              {t.years_teaching && <><dt>Teaching</dt><dd>{t.years_teaching} years</dd></>}
+              {t.years_teaching ? <><dt>Teaching</dt><dd>{t.years_teaching} years</dd></> : null}
               <dt>Languages</dt><dd>{t.languages.map(langName).join(", ")}</dd>
               <dt>Certificates</dt><dd>{t.certifications.map((c) => <div key={c.name}>{c.name}{c.verified ? " ✓" : ""}</div>)}</dd>
             </dl>

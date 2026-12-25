@@ -1,6 +1,6 @@
 // Page-turning magazine reader. Two-page spreads on wide screens (cover and back cover alone),
 // one page at a time on phones. Arrows, keyboard, swipe, page strip, full screen, print to PDF.
-(() => {
+const fyr_magazine = () => {
   const reader = document.querySelector('[data-mag]');
   if (!reader) return;
   const pages = [...reader.querySelectorAll('.mag-page')];
@@ -92,4 +92,7 @@
   let w = wide();
   window.addEventListener('resize', () => { if (wide() !== w) { w = wide(); layout(); } });
   layout();
-})();
+};
+// Wait until the page has finished starting up, so nothing else is still building these parts.
+if (document.readyState === 'complete') setTimeout(fyr_magazine, 150);
+else window.addEventListener('load', () => setTimeout(fyr_magazine, 150));

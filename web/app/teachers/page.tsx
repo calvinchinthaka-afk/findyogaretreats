@@ -9,7 +9,7 @@ import { listTeachers, teacherOptions, langName } from "@/lib/teachers";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Find a Yoga Teacher: Retreat Teachers by Style and Place",
-  description: "Find a yoga teacher you’ll love, then join their retreat. Search verified teachers by location, yoga style, expertise, experience and the languages they speak.",
+  description: "Find a yoga teacher who suits you, then join their retreat. Search by place, yoga style, experience and the languages they speak, and see their certificates.",
   alternates: { canonical: "/teachers" },
 };
 
@@ -47,7 +47,7 @@ export default async function Teachers({ searchParams }: { searchParams: Promise
         <section className="page-hero">
           <div className="wrap">
             <p className="eyebrow">Find a teacher</p>
-            <h1>Find the yoga teacher that’s right for you</h1>
+            <h1>Find a yoga teacher</h1>
             <p className="lede">Some people choose a place. Others choose a teacher. Find someone whose style, experience and language suit you, then see the retreats they lead.</p>
           </div>
         </section>
@@ -86,13 +86,13 @@ export default async function Teachers({ searchParams }: { searchParams: Promise
           <div className="wrap grid-2" style={{ gap: 48, alignItems: "center" }}>
             <div>
               <h2>Are you a yoga teacher?</h2>
-              <p className="muted">Every host gets a free portfolio page that Google can find, verified credentials, three free courses from our Retreat Leader Academy and more.</p>
+              <p className="muted">Every host gets a free profile page, checked credentials and tools to run their retreats. Three free courses are coming soon.</p>
               <div className="row mt-2"><a className="btn btn-primary" href="/for-hosts#benefits">See what you get</a><a className="btn btn-outline" href="/for-hosts#sign-in">Host sign in</a></div>
             </div>
             <div className="panel">
               <h3>How we check teachers</h3>
               <ul className="cred-list">
-                <li><Icon name="check" /><span>Teaching certificates checked against the issuing school</span></li>
+                <li><Icon name="check" /><span>Teaching certificates checked against the register of the body that issued them</span></li>
                 <li><Icon name="check" /><span>Public liability insurance, renewed every year</span></li>
                 <li><Icon name="check" /><span>Identity checked by Stripe before any payout</span></li>
               </ul>

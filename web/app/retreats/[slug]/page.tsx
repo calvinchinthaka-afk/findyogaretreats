@@ -1,3 +1,4 @@
+import { photo, THUMB } from "@/lib/photo.ts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
@@ -18,6 +19,8 @@ import { policySummary } from "@/lib/policy.ts";
 import { quote } from "@/lib/pricing.ts";
 import { env } from "@/lib/env";
 import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
+import { describe, withBrand } from "@/lib/seo.ts";
+import { COUNTRIES } from "@/lib/countries";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
@@ -26,12 +29,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!r) return {};
   const price = fromPrice(r);
   return {
-    title: `${r.title} | FindYogaRetreats`,
-    description: r.summary ?? `${r.days}-day yoga retreat in ${r.location}. From ${price ? money(price) : ""} per person.`,
+    title: withBrand(r.title),
+    description: about(r, price),
     openGraph: { images: r.images[0] ? [r.images[0]] : [] },
     alternates: { canonical: `/retreats/${r.slug}` },
   };
 }
+
+/** What Google and shared links say about a retreat: only facts from the listing. */
+const about = (r: NonNullable<Awaited<ReturnType<typeof getRetreatBySlug>>>, price: number | null | undefined) => describe([
+  `${r.days}-day ${r.styles[0] ? `${r.styles[0]} ` : ""}yoga retreat in ${[r.location, r.country].filter(Boolean).join(", ")}`.replace(/yoga yoga/i, "yoga"),
+  price ? `From ${money(price)} per person` : null,
+  r.inclusions.length ? `Includes ${r.inclusions.slice(0, 3).map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(", ")}` : null,
+  "See rooms, dates and refund terms",
+]);
+const countryName = (code: string | null) => (code ? COUNTRIES.find(([c]) => c === code)?.[1] ?? code : null);
 
 const LEVEL: Record<string, string> = { all: "All levels", beginner: "Beginners welcome", intermediate: "Intermediate", advanced: "Advanced" };
 
@@ -50,10 +62,12 @@ export default async function RetreatPage({ params, searchParams }: Props) {
   const [{ data: checks }, { data: reviews }, { data: questions }, { data: teachers }] = await Promise.all([
     db.from("verifications").select("type, checked_at").eq("host_id", r.host_id).eq("status", "passed"),
     db.from("reviews").select("rating, text, guest_level, travelled_solo, host_reply, created_at, booking:bookings!inner(retreat_id, guest:profiles(first_name, country_of_residence))").eq("booking.retreat_id", r.id).eq("published", true).order("created_at", { ascending: false }).limit(20),
-    db.from("community_posts").select("id, title, created_at, answers:community_answers(count)").eq("retreat_id", r.id).eq("status", "live").order("created_at", { ascending: false }).limit(10),
+    db.from("community_posts").select("id, title, created_at, answers:community_answers!community_answers_post_id_fkey(count)").eq("retreat_id", r.id).eq("status", "live").order("created_at", { ascending: false }).limit(10),
     db.from("retreat_teachers").select("teacher:teachers(slug, display_name, photo_url, styles, years_teaching)").eq("retreat_id", r.id),
   ]);
   const revs = (reviews ?? []) as unknown as { rating: number; text: string | null; guest_level: string | null; travelled_solo: boolean | null; host_reply: string | null; created_at: string; booking: { guest: { first_name: string | null; country_of_residence: string | null } } }[];
+  // While the site is a preview, bookings and reviews are examples: say so, and never tell Google they are real ratings.
+  const isExample = env.previewMode || r.is_sample || r.host.is_sample;
   const avg = revs.length ? (revs.reduce((s, x) => s + x.rating, 0) / revs.length).toFixed(1) : null;
   const first = r.dates[0];
   const example = first ? quote({ pricePp: first.price_pp_pence, depositPp: first.deposit_pp_pence, guests: 1, startDate: first.start_date, balanceRule: r.balance_rule }) : null;
@@ -63,19 +77,19 @@ export default async function RetreatPage({ params, searchParams }: Props) {
 
   const jsonLd = {
     "@type": "Event", "@id": `${SITE}/retreats/${r.slug}#event`, mainEntityOfPage: { "@id": `${SITE}/retreats/${r.slug}#webpage` }, name: r.title,
-    eventStatus: "https://schema.org/EventScheduled", description: r.summary ?? undefined, image: imgs,
+    eventStatus: "https://schema.org/EventScheduled", description: about(r, fromPrice(r)), image: imgs,
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: r.venue?.name ?? r.location, address: [r.location, r.country].filter(Boolean).join(", ") },
     organizer: { "@type": "Organization", name: r.host.name, url: `${SITE}/hosts/${r.host.slug}` },
     ...(first ? { startDate: first.start_date, endDate: first.end_date, offers: { "@type": "Offer", price: first.price_pp_pence / 100, priceCurrency: "GBP", availability: first.spots_left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut", url: `${SITE}/retreats/${r.slug}` } } : {}),
-    ...(avg ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: revs.length } } : {}),
+    ...(avg && !isExample ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: revs.length } } : {}),
   };
 
   return (
     <Shell bodyClass="has-mbar">
       <JsonLd data={[
         breadcrumb(`/retreats/${r.slug}`, [["Yoga retreats", "/search"], ...(r.country ? [[r.country, `/search?q=${encodeURIComponent(r.country)}`] as [string, string]] : []), [r.title, `/retreats/${r.slug}`]]),
-        webPage(`/retreats/${r.slug}`, { name: r.title, description: r.summary ?? undefined, image: imgs[0], mainEntity: `${SITE}/retreats/${r.slug}#event` }),
+        webPage(`/retreats/${r.slug}`, { name: r.title, description: about(r, fromPrice(r)), image: imgs[0], mainEntity: `${SITE}/retreats/${r.slug}#event` }),
         jsonLd,
       ]} />
       <main>
@@ -88,9 +102,9 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               <div>
                 <h1>{r.title}</h1>
                 <div className="r-sub">
-                  {avg && <span className="rating"><Icon name="star" /> {avg} <a href="#reviews">{revs.length} review{revs.length === 1 ? "" : "s"}</a></span>}
+                  {avg && <span className="rating"><Icon name="star" /> {avg} <a href="#reviews">{revs.length} {isExample ? "example " : ""}review{revs.length === 1 ? "" : "s"}</a></span>}
                   <span className="loc"><Icon name="pin" /> {[r.location, r.country].filter(Boolean).join(", ")}</span>
-                  <VerifiedTick checks={checks ?? []} isNew={r.host.trust_status === "new"} sample={r.host.is_sample} />
+                  <VerifiedTick checks={checks ?? []} isNew={r.host.trust_status === "new"} sample={isExample} />
                   <AsSeenIn hostId={r.host_id} />
                 </div>
               </div>
@@ -100,7 +114,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                 <a href={`/compare?ids=${r.id}`} className="r-action-link"><Icon name="compare" /><span>Compare</span></a>
               </div>
             </div>
-            <div className={`gallery${imgs.length < 5 ? ` g-${imgs.length}` : ""}`}>{imgs.slice(0, 5).map((src, i) => <img key={src + i} className={i === 0 ? "g-main" : undefined} src={src} alt={i === 0 ? r.title : ""} />)}</div>
+            <div className={`gallery${imgs.length < 5 ? ` g-${imgs.length}` : ""}`}>{imgs.slice(0, 5).map((src, i) => <img key={src + i} className={i === 0 ? "g-main" : undefined} {...photo(src, i === 0 ? "(max-width: 1100px) 100vw, 1200px" : "(max-width: 700px) 50vw, 320px")} alt={i === 0 ? `${r.title}, ${[r.location, r.country].filter(Boolean).join(", ")}` : `${r.title}: photo ${i + 1}`} {...(i ? { loading: "lazy" as const } : { fetchPriority: "high" as const })} />)}</div>
           </div>
         </div>
 
@@ -123,7 +137,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               <div className="r-desc">{(r.description ?? "").split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
               {videoEmbed(d.video_url) && <div className="r-video"><iframe src={videoEmbed(d.video_url)!} title={`Video: ${r.title}`} loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               <div className="host-line">
-                {r.host.photo_url ? <img className="host-av" src={r.host.photo_url} alt="" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
+                {r.host.photo_url ? <img className="host-av" {...photo(r.host.photo_url, THUMB)} alt={r.host.name} loading="lazy" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
                 <div><strong>Hosted by <a href={`/hosts/${r.host.slug}`} style={{ textDecoration: "underline" }}>{r.host.name}</a></strong><small>{r.host.location}</small></div>
                 <a className="btn btn-ghost" href={`/hosts/${r.host.slug}`} style={{ color: "var(--forest)" }}>View profile</a>
               </div>
@@ -133,7 +147,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               <section id="teachers"><h2>Teachers</h2>
                 <div className="grid-3">{(teachers ?? []).map((row) => { const t = row.teacher as unknown as { slug: string; display_name: string; photo_url: string | null; styles: string[]; years_teaching: number | null }; return (
                   <a key={t.slug} href={`/teachers/${t.slug}`} className="panel teacher-mini">
-                    {t.photo_url && <img src={t.photo_url} alt="" />}
+                    {t.photo_url && <img {...photo(t.photo_url, THUMB)} alt={`${t.display_name}, yoga teacher`} loading="lazy" />}
                     <b>{t.display_name}</b><small className="muted">{t.styles.join(", ")}{t.years_teaching ? ` · ${t.years_teaching} years teaching` : ""}</small>
                   </a>); })}</div>
               </section>
@@ -171,20 +185,21 @@ export default async function RetreatPage({ params, searchParams }: Props) {
             <section id="host">
               <h2>Your host</h2>
               <div className="host-line">
-                {r.host.photo_url ? <img className="host-av" src={r.host.photo_url} alt="" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
+                {r.host.photo_url ? <img className="host-av" {...photo(r.host.photo_url, THUMB)} alt={r.host.name} loading="lazy" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
                 <div><strong><a href={`/hosts/${r.host.slug}`} style={{ textDecoration: "underline" }}>{r.host.name}</a></strong><small>{r.host.location}</small>
-                  <div className="mt-1"><VerifiedTick checks={(checks ?? []) as { type: string; checked_at: string | null }[]} sample={r.host.is_sample && !(checks ?? []).length} /></div></div>
+                  <div className="mt-1"><VerifiedTick checks={(checks ?? []) as { type: string; checked_at: string | null }[]} sample={isExample} /></div></div>
               </div>
               {r.host.bio && <p className="mt-1">{r.host.bio}</p>}
-              <p className="small muted">FindYogaRetreats verified: we check every host’s identity, teaching certificates, insurance and venue before their retreats go live.</p>
+              <p className="small muted">We check every host’s identity, teaching certificates, insurance and venue before their retreats go live.</p>
             </section>
 
             <section id="reviews">
-              <h2>Reviews {avg && <span className="rating" style={{ fontSize: 20 }}><Icon name="star" /> {avg}</span>}</h2>
+              <h2>{isExample && revs.length ? "Example reviews" : "Reviews"} {avg && <span className="rating" style={{ fontSize: 20 }}><Icon name="star" /> {avg}</span>}</h2>
+              {isExample && revs.length > 0 && <p className="muted">These are examples to show how reviews will look. They are not from real guests.</p>}
               {revs.length ? revs.map((rv, i) => (
                 <div key={i} className="review">
-                  <div className="row between"><b>{rv.booking.guest.first_name ?? "Guest"}{rv.booking.guest.country_of_residence ? ` · ${rv.booking.guest.country_of_residence}` : ""}</b><span>{"★".repeat(rv.rating)}{"☆".repeat(5 - rv.rating)}</span></div>
-                  <small className="muted">Verified stay · {new Date(rv.created_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}{rv.guest_level ? ` · ${rv.guest_level}` : ""}{rv.travelled_solo ? " · travelled solo" : ""}</small>
+                  <div className="row between"><b>{rv.booking.guest.first_name ?? "Guest"}{rv.booking.guest.country_of_residence ? ` · ${countryName(rv.booking.guest.country_of_residence)}` : ""}</b><span role="img" aria-label={`${rv.rating} out of 5`}>{"★".repeat(rv.rating)}{"☆".repeat(5 - rv.rating)}</span></div>
+                  <small className="muted">{isExample ? "Example" : "Verified stay"} · {new Date(rv.created_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}{rv.guest_level ? ` · ${rv.guest_level}` : ""}{rv.travelled_solo ? " · travelled solo" : ""}</small>
                   {rv.text && <p>{rv.text}</p>}
                   {rv.host_reply && <p className="host-reply"><b>{r.host.name} replied:</b> {rv.host_reply}</p>}
                 </div>

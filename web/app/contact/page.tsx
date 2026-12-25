@@ -4,7 +4,7 @@ import { Icon } from "@/components/Icon";
 import { getViewer } from "@/lib/auth";
 import { sendContact } from "@/app/actions/contact";
 
-export const metadata = { title: "Contact Us: Talk to a Real Person | FindYogaRetreats", description: "Talk to a real person about choosing or booking a yoga retreat. Send us a message and we reply within one working day, 7 days a week.", alternates: { canonical: "/contact" } };
+export const metadata = { title: "Contact Us: Talk to a Real Person | FindYogaRetreats", description: "Ask us about choosing a yoga retreat, changing a booking or listing your own. Send a message and a real person will reply within one working day.", alternates: { canonical: "/contact" } };
 
 export default async function Contact({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -15,7 +15,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
       <main>
         <section className="page-hero"><div className="wrap">
           <p className="eyebrow">Contact</p>
-          <h1>Talk to a real person</h1>
+          <h1>Contact FindYogaRetreats</h1>
           <p className="lede">Ask us anything, from “which one should I choose?” to “I need to change my booking”. We reply within one working day.</p>
         </div></section>
         <section className="band" style={{ paddingTop: 40 }}>
@@ -29,9 +29,10 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
                 <div className="fld"><label htmlFor="cEmail">Email</label><input id="cEmail" name="email" type="email" autoComplete="email" required defaultValue={v?.email ?? ""} /></div>
                 <div className="fld full"><span className="lbl">What’s it about?</span>
                   <div className="radio-cards">
-                    <label className="radio-card"><input type="radio" name="topic" value="choosing" defaultChecked /><b>Choosing</b><small>Help me pick</small></label>
+                    <label className="radio-card"><input type="radio" name="topic" value="choosing" defaultChecked={sp.topic !== "partnership"} /><b>Choosing</b><small>Help me pick</small></label>
                     <label className="radio-card"><input type="radio" name="topic" value="booking" /><b>My booking</b><small>Change or cancel</small></label>
                     <label className="radio-card"><input type="radio" name="topic" value="hosting" /><b>Hosting</b><small>List a retreat</small></label>
+                    <label className="radio-card"><input type="radio" name="topic" value="partnership" defaultChecked={sp.topic === "partnership"} /><b>Working together</b><small>Partner or collaborate</small></label>
                   </div>
                 </div>
                 <div className="fld"><label htmlFor="cRef">Booking reference <span className="muted">(optional)</span></label><input id="cRef" name="ref" placeholder="FYR-…" /></div>

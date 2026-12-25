@@ -1,3 +1,4 @@
+import { photo } from "@/lib/photo.ts";
 import type { Issue, MagPage } from "@/lib/magazine";
 
 const paras = (s?: string) => (s ?? "").split(/\n{2,}/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>);
@@ -19,7 +20,7 @@ export function MagazineIssue({ issue, pages }: { issue: Issue; pages: MagPage[]
             case "cover":
               return (
                 <article key={p.id} className="mag-page mag-cover" data-title="Cover">
-                  {(c.image || issue.cover_url) && <img src={c.image || issue.cover_url!} alt="" />}
+                  {(c.image || issue.cover_url) && <img {...photo(c.image || issue.cover_url!, "(max-width: 700px) 92vw, 640px")} alt="" />}
                   <div className="mag-masthead"><span>findyoga<em>retreats</em></span><b>Slow Miles</b></div>
                   <p className="mag-issue">Issue {issue.number} · {issue.title}</p>
                   <ul className="mag-coverlines">{(c.coverlines ?? []).map((l, i) => <li key={i}><b>{l.title}</b> {l.text}</li>)}</ul>
@@ -36,7 +37,7 @@ export function MagazineIssue({ issue, pages }: { issue: Issue; pages: MagPage[]
             case "photo":
               return (
                 <article key={p.id} className="mag-page mag-photo" data-title={pageTitle(p)}>
-                  {c.image && <img src={c.image} alt={c.caption ?? ""} />}
+                  {c.image && <img {...photo(c.image, "(max-width: 700px) 92vw, 640px")} alt={c.caption ?? ""} />}
                   {c.title || c.body
                     ? <div className="mag-overlay">{c.kicker && <p className="mag-kicker">{c.kicker}</p>}{c.title && <h3>{c.title}</h3>}{paras(c.body)}{link(p)}</div>
                     : c.caption && <p className="mag-caption">{c.caption}</p>}

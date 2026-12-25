@@ -1,7 +1,9 @@
+import { photo, THUMB } from "@/lib/photo.ts";
 import { Icon } from "./Icon";
 import { MapEmbed } from "./MapEmbed";
 import { RetreatCard } from "./RetreatCard";
 import { money } from "@/lib/format";
+import { britishTime } from "@/lib/seo.ts";
 import { BEDS, ROOM_KINDS, ELECTRICITY, type RetreatDetails } from "@/lib/retreat-details";
 import type { RetreatWithParts } from "@/lib/retreats";
 
@@ -30,7 +32,7 @@ export function Accommodation({ r }: { r: R }) {
       <div className="rc-list">
         {rooms.map((o) => (
           <article key={o.id} className="rc-card">
-            {(o.photos?.[0] ?? r.images[1] ?? r.images[0]) && <img src={o.photos?.[0] ?? r.images[1] ?? r.images[0]} alt={o.name} loading="lazy" />}
+            {(o.photos?.[0] ?? r.images[1] ?? r.images[0]) && <img {...photo(o.photos?.[0] ?? r.images[1] ?? r.images[0], "(max-width: 700px) 92vw, 320px")} alt={o.name} loading="lazy" />}
             <div className="rc-body">
               <p className="eyebrow" style={{ margin: 0 }}>{ROOM_KINDS[o.kind] ?? "Room"}</p>
               <h3>{o.name}</h3>
@@ -79,7 +81,7 @@ export function Programme({ d }: { d: RetreatDetails }) {
   return (
     <section id="programme">
       <h2>Programme</h2>
-      {(d.check_in || d.check_out) && <p className="small"><b>Check-in</b> {d.check_in ?? "—"} · <b>Check-out</b> {d.check_out ?? "—"}</p>}
+      {(d.check_in || d.check_out) && <p className="small">{d.check_in && <><b>Check-in</b> {britishTime(d.check_in)}</>}{d.check_in && d.check_out && " · "}{d.check_out && <><b>Check-out</b> {britishTime(d.check_out)}</>}</p>}
       <Para text={d.program_intro} />
       {d.program?.length ? (
         <details className="prog" open={d.program.length <= 3}>
@@ -98,7 +100,7 @@ export function Food({ d }: { d: RetreatDetails }) {
     <section id="food">
       <h2>Food</h2>
       <Para text={d.food_about} />
-      {d.food_photos?.length ? <div className="food-photos">{d.food_photos.slice(0, 6).map((u) => <img key={u} src={u} alt="A meal at the retreat" loading="lazy" />)}</div> : null}
+      {d.food_photos?.length ? <div className="food-photos">{d.food_photos.slice(0, 6).map((u, i) => <img key={u} {...photo(u, "(max-width: 700px) 46vw, 260px")} alt={`Food at the retreat, photo ${i + 1}`} loading="lazy" />)}</div> : null}
       <div className="grid-2 mt-1">
         {d.meals?.length ? <div><h3>Meals provided</h3><Chips items={d.meals} /></div> : null}
         {d.diets?.length ? <div><h3>Diets catered for</h3><Chips items={d.diets} /></div> : null}
@@ -115,7 +117,7 @@ export function Team({ d }: { d: RetreatDetails }) {
       <h2>Team</h2>
       <div className="team-list">{d.team.map((t) => (
         <div key={t.name} className="team-member">
-          {t.photo ? <img src={t.photo} alt="" /> : <span className="team-av" aria-hidden="true">{t.name.charAt(0)}</span>}
+          {t.photo ? <img {...photo(t.photo, THUMB)} alt={`${t.name}, ${t.role}`} loading="lazy" /> : <span className="team-av" aria-hidden="true">{t.name.charAt(0)}</span>}
           <div><h3>{t.name}</h3><p className="eyebrow" style={{ margin: "0 0 6px" }}>{t.role}</p><p className="small">{t.bio}</p></div>
         </div>
       ))}</div>
@@ -170,7 +172,7 @@ const GENERAL_FAQS: [string, string][] = [
   ["Is my money safe?", "You pay FindYogaRetreats, not the host. Stripe holds your payment and we release it to the host on a fixed schedule as the retreat starts."],
   ["What if I need to cancel?", "Every retreat uses one of our three cancellation policies, and the table above shows what you’d get back by date, in pounds. Book 14+ days ahead and you get a 72-hour cooling-off period too."],
   ["Are solo travellers welcome?", "Yes. Many guests travel alone; reviews show whether the writer travelled solo."],
-  ["Can I message the host before booking?", "Yes. Use “Ask the host a question”. Keep payments on FindYogaRetreats so you’re protected."],
+  ["Can I message the host before booking?", "Yes. Use the “Questions” section below. Keep payments on FindYogaRetreats so you’re protected."],
 ];
 
 export function Faqs({ d }: { d: RetreatDetails }) {
@@ -195,7 +197,7 @@ export function WhyBook() {
       <div className="first-time panel mt-2">
         <h3>Booking your first retreat?</h3>
         <ul className="cred-list">
-          <li><Icon name="check" /><span>Pick a retreat marked “Beginner friendly” or “All levels”: around half the guests are new.</span></li>
+          <li><Icon name="check" /><span>Pick a retreat marked “Beginner friendly” or “All levels”.</span></li>
           <li><Icon name="check" /><span>Read the programme and the rooms, then ask the host anything before you book.</span></li>
           <li><Icon name="check" /><span>Pay a deposit today and the rest later. Book 14+ days ahead for a 72-hour cooling-off period.</span></li>
           <li><Icon name="check" /><span>Not sure? Ask Emily, our digital yogi, or read our <a href="/journal" style={{ textDecoration: "underline" }}>first retreat guides</a>.</span></li>

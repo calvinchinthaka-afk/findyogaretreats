@@ -8,7 +8,8 @@ import { TeacherTiles } from "@/components/TeacherCard";
 import { Emily } from "@/components/Emily";
 
 export const dynamic = "force-dynamic";
-export const metadata = { alternates: { canonical: "/" } };
+const home = readContent("index")!;
+export const metadata = { title: home.title, description: home.description, alternates: { canonical: "/" } };
 
 const Html = ({ html }: { html: string }) => <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />;
 

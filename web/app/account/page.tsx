@@ -1,3 +1,4 @@
+import { photo, THUMB } from "@/lib/photo.ts";
 import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
 import { Icon } from "@/components/Icon";
@@ -28,7 +29,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
 
   const TripRow = ({ t }: { t: Trip }) => (
     <div className="trip">
-      <img src={t.retreat.images[0] ?? FALLBACK_IMG} alt="" />
+      <img {...photo(t.retreat.images[0] ?? FALLBACK_IMG, THUMB)} alt="" />
       <div className="trip-body">
         <StatusBadge status={t.status} />
         <h3><a href={`/booking/${t.ref}`}>{t.retreat.title}</a></h3>

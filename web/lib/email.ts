@@ -21,22 +21,22 @@ export async function sendEmail(to: string | string[], subject: string, html: st
 
 /** Plain, readable email wrapper in the site's colours. */
 function layout(title: string, body: string): string {
-  return `<!doctype html><html><body style="margin:0;background:#f6f1e8;font-family:Inter,Arial,sans-serif;color:#1f2a24">
+  return `<!doctype html><html><body style="margin:0;background:#f8f8f8;font-family:Inter,Arial,sans-serif;color:#33383c">
 <div style="max-width:560px;margin:0 auto;padding:28px 20px">
-<p style="font-family:Georgia,serif;font-size:20px;color:#23402f;margin:0 0 20px">findyoga<em>retreats</em></p>
+<p style="font-family:Georgia,serif;font-size:20px;color:#33383c;margin:0 0 20px">findyoga<em>retreats</em></p>
 <div style="background:#fff;border-radius:14px;padding:26px 24px;line-height:1.55;font-size:15px">
 <h1 style="font-family:Georgia,serif;font-weight:500;font-size:23px;margin:0 0 14px">${esc(title)}</h1>${body}</div>
-<p style="font-size:12px;color:#6b726d;margin-top:18px">FindYogaRetreats · <a href="${env.siteUrl}" style="color:#6b726d">${env.siteUrl.replace(/^https?:\/\//, "")}</a></p>
+<p style="font-size:12px;color:#666b70;margin-top:18px">FindYogaRetreats · <a href="${env.siteUrl}" style="color:#666b70">${env.siteUrl.replace(/^https?:\/\//, "")}</a></p>
 </div></body></html>`;
 }
 
 export function button(href: string, label: string): string {
-  return `<p style="margin:22px 0"><a href="${href}" style="background:#c4673f;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">${esc(label)}</a></p>`;
+  return `<p style="margin:22px 0"><a href="${href}" style="background:#33383c;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">${esc(label)}</a></p>`;
 }
 
 export function rows(items: [string, string][]): string {
   return `<table style="width:100%;border-collapse:collapse;margin:12px 0">${items
-    .map(([k, v]) => `<tr><td style="padding:6px 0;color:#6b726d">${esc(k)}</td><td style="padding:6px 0;text-align:right;font-weight:600">${esc(v)}</td></tr>`)
+    .map(([k, v]) => `<tr><td style="padding:6px 0;color:#666b70">${esc(k)}</td><td style="padding:6px 0;text-align:right;font-weight:600">${esc(v)}</td></tr>`)
     .join("")}</table>`;
 }
 

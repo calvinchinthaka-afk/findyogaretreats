@@ -204,7 +204,7 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     $('#qBack').addEventListener('click', () => { if (i > 0) { i--; render(); } });
-    $('#qRestart').addEventListener('click', () => {
+    $('#qRestart')?.addEventListener('click', () => {
       answers.length = 0; i = 0;
       $('#matchResults').classList.remove('show');
       $('#quizShell').hidden = false; render();

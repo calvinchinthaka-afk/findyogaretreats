@@ -9,7 +9,7 @@ import { resolveMonth } from "@/lib/places.ts";
 import { bestFits, parseFit } from "@/lib/match.ts";
 import { admin } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Find a yoga retreat | FindYogaRetreats", description: "Search yoga retreats by destination, type, month and budget. Real prices and cancellation terms in pounds on every listing.", alternates: { canonical: "/search" } };
+export const metadata: Metadata = { title: "Find a Yoga Retreat: Search by Place, Date and Budget", description: "Search yoga retreats by country, type, month, level and budget. Every listing shows the full price per person, the deposit and what you get back if you cancel.", alternates: { canonical: "/search" } };
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -30,7 +30,7 @@ export default async function Search({ searchParams }: { searchParams: SP }) {
       <JsonLd data={[breadcrumb("/search", [["Find a retreat", "/search"]]), webPage("/search", { type: "SearchResultsPage", name: "Find a yoga retreat", description: "Search yoga retreats by destination, type, month and budget." }),
         itemList("/search", "Yoga retreats", list.slice(0, 30).map((r) => ({ name: r.title, url: `/retreats/${r.slug}` })))]} />
       <main className="wrap app-page">
-        <h1>{fit ? "Your matches" : "Find your retreat"}</h1>
+        <h1>{fit ? "Your matches" : "Find a yoga retreat"}</h1>
         {fit && <p style={{ marginBottom: 12 }}>{list.length ? "Closest to your five answers first. The green tags show what fits." : "Nothing fits all your answers yet."} <a href="/match" style={{ textDecoration: "underline" }}>Take the quiz again</a> or change the search below.</p>}
         <p className="muted" style={{ marginBottom: 24 }}>Prices per person in pounds, including everything listed. Every cancellation policy shown in pounds before you pay.</p>
         <form className="search-form" method="get">

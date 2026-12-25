@@ -48,12 +48,12 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
         </div>
       </header>
 
-      <div className="drawer" id="drawer" aria-hidden="true">
+      <div className="drawer" id="drawer" role="dialog" aria-label="Menu" aria-hidden="true">
         <div className="drawer-top">
-          <a href="/" className="logo"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
+          <a href="/" className="logo" aria-label="FindYogaRetreats home"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
           <button className="menu-btn" id="menuClose" aria-label="Close menu" style={{ display: "inline-flex" }}><Icon name="x" style={{ width: 26, height: 26 }} /></button>
         </div>
-        <nav>
+        <nav aria-label="Menu">
           <a href="/search">Find a retreat</a>
           <a href="/teachers">Find a teacher</a>
           <a href="/destinations">Destinations</a>
@@ -78,16 +78,18 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
           <div className="wrap">
             <div className="foot-grid">
               <div className="foot-brand">
-                <a href="/" className="logo"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
+                <a href="/" className="logo" aria-label="FindYogaRetreats home"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
                 <p>The honest way to find and book yoga retreats. You see the real prices and real terms before you book.</p>
               </div>
               <div><h2>Explore</h2><ul><li><a href="/search">Find a retreat</a></li><li><a href="/teachers">Find a teacher</a></li><li><a href="/destinations">All destinations</a></li><li><a href="/match">Help me choose</a></li><li><a href="/teacher-training">Teacher training</a></li><li><a href="/group-retreats">Group &amp; private retreats</a></li></ul></div>
-              <div><h2>Guests</h2><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/cancellation-policies">Cancellation policies</a></li><li><a href="/reviews-policy">How reviews work</a></li><li><a href="/gift-cards">Gift cards</a></li><li><a href="/help">Help centre</a></li></ul></div>
+              <div><h2>Guests</h2><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/cancellation-policies">Cancellation policies</a></li><li><a href="/gift-cards">Gift cards</a></li><li><a href="/help">Help centre</a></li><li><a href="/account">My account</a></li></ul></div>
               <div><h2>Hosts</h2><ul><li><a href="/list-your-retreat">List your retreat</a></li><li><a href="/list-your-retreat#pricing">Pricing</a></li><li><a href="/help#hosts">Host help</a></li><li><a href="/for-hosts#sign-in">Host sign in</a></li><li><a href="/for-hosts#become">Become a host</a></li><li><a href="/for-hosts#need">What you’ll need</a></li></ul></div>
-              <div><h2>Company</h2><ul><li><a href="/about">About us</a></li><li><a href="/magazine">The Magazine</a></li><li><a href="/journal">The Journal</a></li><li><a href="/community">Community</a></li><li><a href="/contact">Contact</a></li><li><a href="/account">My account</a></li></ul></div>
+              <div><h2>Company</h2><ul><li><a href="/about">About us</a></li><li><a href="/mission">Our mission</a></li><li><a href="/environmental-responsibility">Environmental responsibility</a></li><li><a href="/partnerships">Partnerships</a></li><li><a href="/partnerships#collaborations">Collaborations</a></li><li><a href="/magazine">The Magazine</a></li><li><a href="/journal">The Journal</a></li><li><a href="/community">Community</a></li><li><a href="/contact">Contact</a></li></ul></div>
+      <div><h2>Policies</h2><ul><li><a href="/legal#privacy">Privacy</a></li><li><a href="/legal#cookies">Cookies</a></li><li><a href="/legal#terms">Terms</a></li><li><a href="/accessibility">Accessibility</a></li><li><a href="/reviews-policy">Reviews</a></li><li><a href="/image-and-ai-use">Images and AI</a></li><li><a href="/policies">All policies</a></li></ul></div>
             </div>
             <div className="foot-bottom">
-              <span>© {new Date().getFullYear()} FindYogaRetreats.com · <a href="/legal#terms">Terms</a> · <a href="/legal#privacy">Privacy</a> · <a href="/legal#cookies">Cookies</a> · <button type="button" className="link" data-cookie-settings>Cookie settings</button></span>
+              <div className="foot-links"><span>© {new Date().getFullYear()} FindYogaRetreats.com</span>
+                <button type="button" className="link" data-cookie-settings>Cookie settings</button></div>
               <div className="pay"><span>VISA</span><span>MASTERCARD</span><span>AMEX</span><span>APPLE PAY</span><span>GOOGLE PAY</span></div>
             </div>
           </div>

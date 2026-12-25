@@ -16,13 +16,18 @@
   // Mobile drawer
   const drawer = $('#drawer');
   if (drawer) {
+    const opener = $('#menuOpen'), closer = $('#menuClose');
     const setDrawer = (open) => {
       drawer.classList.toggle('open', open);
       drawer.setAttribute('aria-hidden', String(!open));
+      opener?.setAttribute('aria-expanded', String(open));
       document.body.style.overflow = open ? 'hidden' : '';
+      if (open) closer?.focus(); else if (drawer.contains(document.activeElement)) opener?.focus();
     };
-    $('#menuOpen')?.addEventListener('click', () => setDrawer(true));
-    $('#menuClose')?.addEventListener('click', () => setDrawer(false));
+    opener?.setAttribute('aria-expanded', 'false');
+    opener?.addEventListener('click', () => setDrawer(true));
+    closer?.addEventListener('click', () => setDrawer(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
     $$('#drawer a').forEach(a => a.addEventListener('click', () => setDrawer(false)));
   }
 

@@ -1,3 +1,4 @@
+import { photo, THUMB } from "@/lib/photo.ts";
 import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
 import { Icon } from "@/components/Icon";
@@ -25,7 +26,7 @@ export default async function HostRetreats({ searchParams }: { searchParams: Pro
             const needs = r.versions.some((x) => x.status === "changes_needed");
             return (
               <div className="listing-row" key={r.id}>
-                {r.images[0] ? <img src={r.images[0]} alt="" /> : <div style={{ background: "var(--sand-2)", borderRadius: 12 }} />}
+                {r.images[0] ? <img {...photo(r.images[0], THUMB)} alt="" /> : <div style={{ background: "var(--sand-2)", borderRadius: 12 }} />}
                 <div><h3>{r.title}</h3>
                   <div className="status-line"><StatusBadge status={r.status} />{r.status === "live" && pending && <span className="badge amber">Changes in review</span>}{needs && <span className="badge red">Changes needed</span>}<span>{r.dates.length} date{r.dates.length === 1 ? "" : "s"}</span></div>
                   {r.review_note && (needs || r.status === "changes_needed") && <small>Moderator: {r.review_note}</small>}</div>

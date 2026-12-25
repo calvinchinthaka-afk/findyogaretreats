@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
+// While the site is a preview, the people shown are examples, and the badge says so.
+const EXAMPLE = process.env.NEXT_PUBLIC_PREVIEW_MODE !== "false";
+
 export type Check = { label: string; detail: string; ok: boolean };
 
 /** The blue verified badge (scalloped, like Instagram's), sized to the text it follows. */
@@ -31,7 +34,8 @@ export function VerifiedBadge({ name, checks, checkedOn }: { name: string; check
       </button>
       {open && (
         <span className="vpop" role="dialog" aria-label={`What we verified for ${name}`}>
-          <span className="vpop-title"><BadgeIcon /> Verified by FindYogaRetreats</span>
+          <span className="vpop-title"><BadgeIcon /> {EXAMPLE ? "Example of a verified profile" : "Verified by FindYogaRetreats"}</span>
+          {EXAMPLE && <span className="vpop-item"><span>This person isn’t real. Here’s what guests will see once a teacher passes our checks.</span></span>}
           <span className="vpop-list">
             {checks.map((c) => (
               <span key={c.label} className={`vpop-item ${c.ok ? "ok" : "wait"}`}>

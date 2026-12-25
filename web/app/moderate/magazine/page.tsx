@@ -32,7 +32,7 @@ export default async function ModMagazine({ searchParams }: { searchParams: Prom
             <div className="fld"><label>Cover image link</label><input name="cover_url" defaultValue={a?.cover_url ?? ""} /></div>
           </div>
           <div className="fld"><label>Standfirst</label><input name="excerpt" defaultValue={a?.excerpt ?? ""} /></div>
-          <div className="fld"><label>Body</label><textarea name="body" style={{ minHeight: 320 }} defaultValue={a?.body ?? ""} /><span className="hint">Blank line between paragraphs. “## ” starts a heading, “&gt; ” a quote. Sponsored pieces are labelled automatically.</span></div>
+          <div className="fld"><label>Body</label><textarea name="body" style={{ minHeight: 320 }} defaultValue={a?.body ?? ""} /><span className="hint">Leave a blank line between paragraphs. “## ” starts a heading, “&gt; ” a quote, “- ” a list. Links: [words](https://address). At the very top you can add “Photo: what the cover shows” and “Updated: 2026-12-25”. For the short answer, write “Question: …” and on the next line “Answer: …” (40–60 words). For questions at the end, write “Q: …” and on the next line “A: …”. Sponsored pieces are labelled automatically.</span></div>
           <div className="row"><label className="check"><input type="checkbox" name="featured" defaultChecked={a?.featured} /> Lead story</label>
             <select name="status" className="input" defaultValue={a?.status ?? "draft"}><option value="draft">Draft</option><option value="published">Published</option></select>
             <button className="btn btn-dark" type="submit">Save</button>{a && <a className="btn btn-outline" href={`/journal/${a.slug}`} target="_blank">Preview</a>}</div>

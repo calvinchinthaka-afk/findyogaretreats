@@ -4,13 +4,13 @@ import { downloadIssue } from "@/app/actions/magazine";
 import type { Issue, MagPage } from "@/lib/magazine";
 
 /** Issue reader, PDF download (email sign-up) and back issues. Shared by /magazine and /magazine/[issue]. */
-export function IssueView({ issue, pages, all, sp }: { issue: Issue; pages: MagPage[]; all: Issue[]; sp: Record<string, string | undefined> }) {
+export function IssueView({ issue, pages, all, sp, single }: { issue: Issue; pages: MagPage[]; all: Issue[]; sp: Record<string, string | undefined>; single?: boolean }) {
   return (
     <main>
       <section className="page-hero mag-hero">
         <div className="wrap">
-          <p className="eyebrow">Slow Miles · Issue {issue.number} · {issue.title}</p>
-          <h1>Slow Miles</h1>
+          <p className="eyebrow">{single ? "Slow Miles magazine" : `Latest: Issue ${issue.number}, ${issue.title}`}</p>
+          <h1>{single ? `Issue ${issue.number}: ${issue.title}` : "Slow Miles, the yoga retreat magazine"}</h1>
           {issue.description && <p className="lede">{issue.description}</p>}
           <div className="row mt-2"><a className="btn btn-primary" href="#read">Read Issue {issue.number}</a><a className="btn btn-outline" href="#download">Download the PDF</a><a className="btn btn-ghost" href="/magazine/advertise">Advertise with us</a></div>
         </div>
@@ -24,7 +24,7 @@ export function IssueView({ issue, pages, all, sp }: { issue: Issue; pages: MagP
         <div className="wrap grid-2" style={{ gap: 48, alignItems: "start" }}>
           <form action={downloadIssue} className="panel stack">
             <h2>Download Issue {issue.number} as a PDF</h2>
-            <p className="muted" style={{ margin: 0 }}>Free. Leave your email and we’ll send you each new issue, four times a year.</p>
+            <p className="muted" style={{ margin: 0 }}>Free. Leave your email and we’ll send you each new issue.</p>
             {sp.download === "email" && <p className="notice error">Please enter a valid email.</p>}
             {sp.download === "consent" && <p className="notice error">Please tick the box so we can send you future issues.</p>}
             <input type="hidden" name="slug" value={issue.slug} />
@@ -37,7 +37,7 @@ export function IssueView({ issue, pages, all, sp }: { issue: Issue; pages: MagP
             {all.length > 1 ? <ul className="timeline">{all.map((i) => <li key={i.id}><a href={`/magazine/${i.slug}`}>Issue {i.number}: {i.title}</a>{i.slug === issue.slug ? <span className="badge green">Reading</span> : null}</li>)}</ul>
               : <p className="muted">This is our first issue.</p>}
             <h2 className="mt-3" style={{ fontSize: 24 }}>Magazine or Journal?</h2>
-            <p className="muted">The Magazine is our quarterly edition of long reads. The <a href="/journal" style={{ textDecoration: "underline" }}>Journal</a> has practical guides every week.</p>
+            <p className="muted">The Magazine is for long reads. The <a href="/journal" style={{ textDecoration: "underline" }}>Journal</a> has short, practical guides.</p>
           </div>
         </div>
       </section>

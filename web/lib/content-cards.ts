@@ -1,3 +1,4 @@
+import { photo, CARD } from "./photo.ts";
 import { fromPrice, searchRetreats, type SearchFilters } from "./retreats";
 import { money, POLICY_LABEL } from "./format";
 import { policySummary } from "./policy.ts";
@@ -16,7 +17,8 @@ export async function liveCards(page: string): Promise<string | null> {
   return list.map((r) => {
     const price = fromPrice(r), hours = r.title.match(/(\d{3})-hour/i)?.[1];
     const tags = [hours, r.level === "beginner" || r.types.includes("beginner") ? "beginner" : "", r.room_options.some((o) => (o.sleeps ?? 1) === 1) ? "solo" : ""].filter(Boolean).join(" ");
-    return `<article class="card" data-id="${esc(r.id)}" data-tags="${tags}" data-price="${price ? price / 100 : 0}"><div class="card-media"><img loading="lazy" src="${esc(r.images[0])}" alt="${esc(r.title)}"></div><div class="card-body">
+    const pic = (u: string) => { const p = photo(u, CARD); return `src="${esc(p.src ?? "")}"${p.srcSet ? ` srcset="${esc(p.srcSet)}" sizes="${p.sizes}"` : ""}`; };
+    return `<article class="card" data-id="${esc(r.id)}" data-tags="${tags}" data-price="${price ? price / 100 : 0}"><div class="card-media"><img loading="lazy" ${pic(r.images[0])} alt="${esc(r.title)}"></div><div class="card-body">
 <div class="card-meta"><span class="loc">${icon("pin")} ${esc([r.location, r.country].filter(Boolean).join(", "))}</span></div>
 <h3><a href="/retreats/${esc(r.slug)}">${esc(r.title)}</a></h3><div class="inclusions">${r.inclusions.slice(0, 3).map((i) => `<span>${esc(i)}</span>`).join("")}</div>
 <p class="policy">${icon("calendar")} ${esc(POLICY_LABEL[r.cancellation_policy])} <small>· ${esc(policySummary(r.cancellation_policy))}</small></p>

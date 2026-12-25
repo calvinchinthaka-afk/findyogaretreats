@@ -152,6 +152,8 @@ def structured_data(meta: dict, stem: str, body: str, site: dict) -> str:
     page = {"@type": meta.get("page_type", "WebPage"), "@id": f"{url}#webpage", "url": url, "name": meta["title"],
             "description": meta.get("description", ""), "isPartOf": {"@id": f"{base}/#website"}, "inLanguage": "en-GB",
             "primaryImageOfPage": {"@type": "ImageObject", "url": meta.get("image", site["default_share_image"])}}
+    if meta.get("updated"):
+        page["dateModified"] = meta["updated"]
     if stem != "index":
         crumbs = [("Home", f"{base}/")] + [(n, f"{base}/{u}") for n, u in meta.get("crumbs", [])] + [(name, url)]
         graph.append({"@type": "BreadcrumbList", "@id": f"{url}#breadcrumb", "itemListElement": [
@@ -181,9 +183,25 @@ def structured_data(meta: dict, stem: str, body: str, site: dict) -> str:
     return '  <script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
+def sized_photos(body: str) -> str:
+    """Give every Unsplash photo several widths, so phones download small files and big screens stay sharp."""
+    def one(m: re.Match) -> str:
+        tag = m[0]
+        w = int(re.search(r"[?&]w=(\d+)", tag)[1])
+        if "srcset=" in tag:
+            return tag
+        url = re.search(r'src="([^"]+)"', tag)[1]
+        widths = [x for x in (160, 320, 480, 640, 800, 1200, 1600, 2000) if x <= max(w * 1.5, 480)]
+        srcset = ", ".join(re.sub(r"([?&])w=\d+", rf"\g<1>w={x}", url) + f" {x}w" for x in widths)
+        sizes = "100vw" if w >= 1400 else f"(max-width: 700px) {'94vw' if w >= 600 else '50vw'}, {'46vw' if w >= 1000 else '400px'}"
+        return tag.replace(f'src="{url}"', f'src="{url}" srcset="{srcset}" sizes="{sizes}"', 1)
+    return re.sub(r'<img [^>]*src="https://images\.unsplash\.com/[^"]*[?&]w=\d+[^"]*"[^>]*>', one, body)
+
+
 def build_page(path: Path, sprite: str, header: str, footer: str, data: dict, site: dict, banner: str) -> str:
     meta, body = read_meta(path)
-    body = expand_cards(body, data)
+    body = sized_photos(expand_cards(body, data))
+    body = re.sub(r'href="journal/[^"]+"', 'href="article.html"', body)  # real articles live only on the app
 
     css = ["styles"] + meta.get("css", [])
     styles = "\n".join(f'  <link rel="stylesheet" href="assets/{c}.css">' for c in css)
@@ -258,7 +276,7 @@ def web_links(body: str) -> str:
     """index.html → /, about.html#x → /about#x (the Next.js site has no .html in its URLs)."""
     body = re.sub(r'href="index\.html(#[^"]*)?"', lambda m: f'href="/{m.group(1) or ""}"', body)
     body = re.sub(r'href="host-dashboard\.html(#[^"]*)?"', lambda m: f'href="/host{m.group(1) or ""}"', body)
-    body = body.replace('action="search.html"', 'action="/search"')
+    body = body.replace('action="search.html"', 'action="/search"').replace('href="journal/', 'href="/journal/')
     body = re.sub(r'href="booking\.html[^"]*"', 'href="/search"', body)
     return re.sub(r'href="([a-z0-9-]+)\.html(\?[^"#]*)?(#[^"]*)?"', lambda m: f'href="/{m.group(1)}{m.group(2) or ""}{m.group(3) or ""}"', body)
 
@@ -270,6 +288,7 @@ def export_web(pages: list[Path], data: dict) -> None:
     n = 0
     for p in pages:
         meta, body = read_meta(p)
+        body = re.sub(r"<!--static-->.*?<!--/static-->", "", body, flags=re.S)  # example results, only for the static preview
         samples = {m.group(0): expand_cards(m.group(0), data) for m in re.finditer(r"\{\{cards:[^}]+\}\}", body)}
         ld = ""
         if not meta.get("private"):
@@ -282,8 +301,8 @@ def export_web(pages: list[Path], data: dict) -> None:
             "jsonld": ld,
             "title": meta["title"], "description": meta.get("description", ""), "header": meta.get("header", "solid"),
             "body_class": meta.get("body_class", ""), "nav": meta.get("nav", p.stem), "footer": meta.get("footer", True),
-            "private": bool(meta.get("private")), "js": meta.get("js", []),
-            "html": web_links(body.strip()), "samples": {k: web_links(v) for k, v in samples.items()},
+            "private": bool(meta.get("private")), "updated": meta.get("updated"), "js": meta.get("js", []),
+            "html": web_links(sized_photos(body.strip())), "samples": {k: web_links(v) for k, v in samples.items()},
         }
         (out / f"{p.stem}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
         n += 1
