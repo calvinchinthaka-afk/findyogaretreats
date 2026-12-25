@@ -90,7 +90,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
             </form>
           </details>
         )}
-        {isGuest && started && b.status !== "cancelled" && <p className="notice mt-2">Need help during or after your retreat? <a href="/contact?topic=booking">Contact our team</a>, 7 days a week.</p>}
+        {isGuest && started && b.status !== "cancelled" && <p className="notice mt-2">Need help during or after your retreat? <a href="/contact?topic=booking">Contact our team</a>.</p>}
         <div className="row mt-2"><a className="btn btn-dark" href="/account">My trips</a><a className="btn btn-outline" href={`/retreats/${b.retreat.slug}`}>View retreat</a></div>
       </main>
     </Shell>
