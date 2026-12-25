@@ -71,16 +71,16 @@ section { padding: clamp(80px, 10vw, 144px) 0; }
 .site-header { position: absolute; top: 0; left: 0; right: 0; z-index: 30; color: #fff; }
 .site-header.is-solid { position: fixed; background: rgba(255, 255, 255, .96); color: var(--ink); backdrop-filter: blur(10px); box-shadow: 0 1px 0 var(--line); animation: drop .25s ease; }
 @keyframes drop { from { transform: translateY(-100%); } }
-.nav { display: flex; align-items: center; gap: 32px; height: 76px; }
+.nav { display: flex; align-items: center; gap: clamp(18px, 2vw, 30px); height: 76px; }
 .logo { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
 .logo-mark { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--terra); color: #fff; }
 .logo-mark svg { width: 20px; height: 20px; }
 .logo span em { font-style: normal; font-weight: 400; opacity: .8; }
-.nav-links { display: flex; gap: 26px; font-size: 15px; font-weight: 500; }
+.nav-links { display: flex; white-space: nowrap; gap: clamp(14px, 1.6vw, 24px); font-size: 15px; font-weight: 500; }
 .nav-links a { opacity: .92; }
 .nav-links a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 6px; }
 .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; }
-.nav-pill { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; background: transparent; border: 0; }
+.nav-pill { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; background: transparent; border: 0; }
 .nav-pill:hover { background: rgba(255, 255, 255, .14); }
 .is-solid .nav-pill:hover { background: var(--sand); }
 .nav-host { border: 1.5px solid rgba(255, 255, 255, .55); }
@@ -332,8 +332,8 @@ section { padding: clamp(80px, 10vw, 144px) 0; }
 }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 1190px) { .nav-links { display: none; } .menu-btn { display: inline-flex; } }
 @media (max-width: 1100px) {
-  .nav-links { display: none; }
   .type-row { grid-template-columns: repeat(4, 1fr); }
   .cards { grid-template-columns: repeat(2, 1fr); }
   .proof-row { grid-template-columns: repeat(2, 1fr); }

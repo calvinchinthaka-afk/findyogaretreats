@@ -231,8 +231,9 @@
 .side-nav { position: sticky; top: 100px; background: var(--paper); border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); }
 .side-nav .who { display: flex; gap: 12px; align-items: center; padding: 10px 10px 16px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 .side-nav .who .av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--terra); color: #fff; font-weight: 500; flex: none; }
+.side-nav .who > :last-child { min-width: 0; }
 .side-nav .who strong { display: block; font-size: 15px; }
-.side-nav .who small { color: var(--ink-3); font-size: 12.5px; }
+.side-nav .who small { display: block; color: var(--ink-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
 .side-nav a, .side-nav button { display: flex; gap: 12px; align-items: center; width: 100%; padding: 11px 12px; border-radius: 10px; font-size: 15px; font-weight: 500; color: var(--ink-2); background: none; border: 0; text-align: left; }
 .side-nav a:hover, .side-nav button:hover { background: var(--sand); color: var(--ink); }
 .side-nav [aria-current="page"], .side-nav .on { background: var(--sage-soft); color: var(--forest); font-weight: 500; }
