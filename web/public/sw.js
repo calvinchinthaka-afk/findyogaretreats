@@ -1,6 +1,6 @@
 // FindYogaRetreats service worker: makes the site installable and shows a friendly
 // page when offline. Pages are always fetched fresh (prices and places change).
-const CACHE = "fyr-v3"; // bump to clear old copies
+const CACHE = "fyr-v4"; // bump to clear old copies
 const OFFLINE = "/offline.html";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, "/assets/styles.css", "/icons/icon-192.png"])));

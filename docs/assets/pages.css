@@ -807,3 +807,5 @@
 @media (min-width: 761px) and (max-width: 1100px) {
   .btn-sm, .chip { min-height: 44px; }
 }
+.mag-masthead .logo-word { width: 160px; margin-bottom: 14px; }
+.mag-mark .logo-word { width: 180px; }

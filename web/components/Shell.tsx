@@ -25,8 +25,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
       <header className={`site-header${hero ? "" : " always-solid"}`} id="header">
         <div className="wrap nav">
           <a href="/" className="logo" aria-label="Find Yoga Retreats home">
-            <span className="logo-mark"><Icon name="leaf" /></span>
-            <span>findyoga<em>retreats</em></span>
+            <span className="logo-word" />
           </a>
           <nav className="nav-links" aria-label="Main">
             <a href="/search" {...cur("search")}>Find a retreat</a>
@@ -50,7 +49,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
 
       <div className="drawer" id="drawer" role="dialog" aria-label="Menu" aria-hidden="true">
         <div className="drawer-top">
-          <a href="/" className="logo" aria-label="FindYogaRetreats home"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
+          <a href="/" className="logo" aria-label="FindYogaRetreats home"><span className="logo-word" /></a>
           <button className="menu-btn" id="menuClose" aria-label="Close menu" style={{ display: "inline-flex" }}><Icon name="x" style={{ width: 26, height: 26 }} /></button>
         </div>
         <nav aria-label="Menu">
@@ -78,7 +77,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
           <div className="wrap">
             <div className="foot-grid">
               <div className="foot-brand">
-                <a href="/" className="logo" aria-label="FindYogaRetreats home"><span className="logo-mark"><Icon name="leaf" /></span><span>findyoga<em>retreats</em></span></a>
+                <a href="/" className="logo" aria-label="FindYogaRetreats home"><span className="logo-word main" /></a>
                 <p>The honest way to find and book yoga retreats. You see the real prices and real terms before you book.</p>
               </div>
               <div><h2>Explore</h2><ul><li><a href="/search">Find a retreat</a></li><li><a href="/teachers">Find a teacher</a></li><li><a href="/destinations">All destinations</a></li><li><a href="/match">Help me choose</a></li><li><a href="/teacher-training">Teacher training</a></li><li><a href="/group-retreats">Group &amp; private retreats</a></li></ul></div>
