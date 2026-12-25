@@ -149,3 +149,9 @@ test("nothing is held longer than Stripe allows: bookings made far ahead release
   const rows = payoutSchedule({ host: 88000, start: "2027-09-01", end: "2027-09-07", paidOn: "2027-01-01", rates: DEFAULT_RATES });
   assert.deepEqual(rows.map((r) => r.releaseDate), ["2027-03-27", "2027-03-27"]);
 });
+
+test("refund table: a strict booking inside 60 days has one row with no dates and no refund", () => {
+  const rows = refundTable({ policy: "strict", startDate: "2027-01-20", deposit: 30000, total: 114000, balanceDueDate: null, bookedOn: "2027-01-01" });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].percent, 0); assert.equal(rows[0].from, null); assert.equal(rows[0].to, null);
+});

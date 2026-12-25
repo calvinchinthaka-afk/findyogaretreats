@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { CONTENT_PAGES, readContent } from "@/lib/content";
 import { JsonLdRaw } from "@/components/JsonLd";
+import { liveCards } from "@/lib/content-cards";
 
 type Props = { params: Promise<{ page: string }> };
 
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ContentRoute({ params }: Props) {
   const { page } = await params;
-  const c = (CONTENT_PAGES as readonly string[]).includes(page) ? readContent(page) : null;
+  const c = (CONTENT_PAGES as readonly string[]).includes(page) ? readContent(page, await liveCards(page)) : null;
   if (!c) notFound();
   return (
     <Shell nav={c.nav} hero={c.header === "hero"} footer={c.footer} bodyClass={c.body_class || undefined}>

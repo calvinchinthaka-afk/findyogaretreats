@@ -111,8 +111,8 @@ export async function publishIssue(f: FormData) {
       const { data: prof } = await db.from("profiles").select("email").eq("id", h.user_id).single();
       if (prof) await sendEmail(prof.email, `You’re in Slow Miles`, para(`Good news: ${esc(h.name)} is featured in Issue ${issue.number}. Your profile and retreats now show an “As seen in Slow Miles” badge.`) + button(url, "Read the issue"));
     }
-    const { data: subs } = await db.from("newsletter_subscribers").select("email").is("unsubscribed_at", null).limit(5000);
-    for (const x of subs ?? []) await sendEmail(x.email, `New: Slow Miles, Issue ${issue.number}`, para(`Issue ${issue.number} (${esc(issue.title)}) is out. Read it online or download the PDF.`) + button(url, "Read the new issue"));
+    const { data: subs } = await db.from("newsletter_subscribers").select("id, email").is("unsubscribed_at", null).limit(5000);
+    for (const x of subs ?? []) await sendEmail(x.email, `New: Slow Miles, Issue ${issue.number}`, para(`Issue ${issue.number} (${esc(issue.title)}) is out. Read it online or download the PDF.`) + button(url, "Read the new issue") + para(`<small>You signed up for our newsletter. <a href="${env.siteUrl}/unsubscribe?id=${x.id}">Unsubscribe</a></small>`));
   }
   redirect(`/moderate/issues/${id}?saved=published`);
 }

@@ -63,6 +63,17 @@ export function Included({ r, d }: { r: R; d: RetreatDetails }) {
   );
 }
 
+export function Extras({ d }: { d: RetreatDetails }) {
+  if (!d.extras?.length) return null;
+  return (
+    <section id="extras">
+      <h2>Optional extras</h2>
+      <p className="muted" style={{ marginTop: -6 }}>Not part of the price. You arrange and pay for these with the host.</p>
+      <div className="table-wrap"><table className="data-table"><tbody>{d.extras.map((x) => <tr key={x.name}><td><b>{x.name}</b>{x.about && <><br /><small className="muted">{x.about}</small></>}</td><td style={{ textAlign: "right" }}>{x.price || "Ask the host"}</td></tr>)}</tbody></table></div>
+    </section>
+  );
+}
+
 export function Programme({ d }: { d: RetreatDetails }) {
   if (!d.program?.length && !d.program_intro) return null;
   return (

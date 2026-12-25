@@ -37,7 +37,8 @@ export function RetreatEditor({ r, content, userId, venues, booked }: {
             <div className="fld"><label htmlFor="bal">The rest of the price</label><select id="bal" name="balance_rule" defaultValue={c?.balance_rule ?? "30_days_before"}>
               <option value="30_days_before">Paid to us 30 days before (we hold it)</option><option value="on_arrival">Paid to me on arrival</option></select><span className="hint">With “on arrival”, deposits must be at least {minDep}% of the price.</span></div>
           </div>
-          <PhotosEditor initial={c?.images ?? []} userId={userId} />
+          <div id="photos-images"><PhotosEditor initial={c?.images ?? []} userId={userId} /></div>
+          <div className="fld"><label htmlFor="price_check_url">Where we can check the price</label><input id="price_check_url" name="price_check_url" defaultValue={r?.price_check_url ?? ""} placeholder="https://yoursite.com/this-retreat" /><span className="hint">Your own page for this retreat, if you have one. Only our team sees it. Your price here shouldn’t be higher.</span></div>
           <div className="row">
             <button className="btn btn-outline" type="submit" name="intent" value="save">Save draft</button>
             <button className="btn btn-primary" type="submit" name="intent" value="submit">{r?.published_version_id ? "Send changes for review" : "Submit for review"}</button>

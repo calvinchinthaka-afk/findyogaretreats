@@ -11,13 +11,13 @@ export type TeacherCardData = {
 
 export type TeacherFilters = { country?: string; style?: string; expertise?: string; years?: number; lang?: string };
 
-const LANGS: Record<string, string> = {
+export const LANGS: Record<string, string> = {
   en: "English", id: "Indonesian", pt: "Portuguese", es: "Spanish", el: "Greek", hi: "Hindi", th: "Thai", fr: "French",
   ar: "Arabic", si: "Sinhala", de: "German", it: "Italian", nl: "Dutch", ja: "Japanese",
 };
 export const langName = (code: string) => LANGS[code] ?? code.toUpperCase();
 
-const COLS = "id, slug, display_name, photo_url, styles, expertise, years_teaching, languages, location, country, tagline, featured, host_id, certifications";
+const COLS = "id, slug, display_name, photo_url, styles, expertise, years_teaching, languages, location, country, tagline, featured, host_id, certifications, is_sample";
 
 /** Teachers for Find a teacher, featured first. */
 export async function listTeachers(f: TeacherFilters = {}, limit = 60): Promise<TeacherCardData[]> {
@@ -29,7 +29,15 @@ export async function listTeachers(f: TeacherFilters = {}, limit = 60): Promise<
   if (f.lang) q = q.contains("languages", [f.lang]);
   if (f.years) q = q.gte("years_teaching", f.years);
   const { data } = await q.order("featured", { ascending: false }).order("years_teaching", { ascending: false, nullsFirst: false }).limit(limit);
-  return withChecks((data ?? []) as Omit<TeacherCardData, "checks" | "checkedOn">[]);
+  return withChecks(await onlyPublic((data ?? []) as (Omit<TeacherCardData, "checks" | "checkedOn"> & { is_sample: boolean })[]));
+}
+
+/** Teachers are listed once their host has passed our checks (or they're preview samples). */
+export async function onlyPublic<T extends { host_id: string | null; is_sample: boolean }>(list: T[]): Promise<T[]> {
+  const ids = [...new Set(list.map((t) => t.host_id).filter((x): x is string => !!x))];
+  const { data } = ids.length ? await admin().from("hosts").select("id").in("id", ids).eq("verification_status", "verified") : { data: [] };
+  const ok = new Set((data ?? []).map((h) => h.id as string));
+  return list.filter((t) => t.is_sample || (t.host_id && ok.has(t.host_id)));
 }
 
 export async function featuredTeachers(n = 6) {

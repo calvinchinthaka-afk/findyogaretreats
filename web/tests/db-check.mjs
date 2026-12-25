@@ -12,9 +12,12 @@ create table storage.objects (id uuid default gen_random_uuid(), bucket_id text,
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
 create role authenticated; create role anon; grant usage on schema auth to authenticated;
+-- Supabase gives both API roles access to every new table by default; row-level security narrows it down.
+grant usage on schema auth to anon; grant usage on schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
 `;
 await db.exec(stub);
-for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "seed.sql"]) {
+for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "migrations/0010_private_columns_and_onboarding.sql", "seed.sql"]) {
   await db.exec(readFileSync(`${dir}/${f}`, "utf8"));
   console.log("ran", f);
 }
@@ -38,6 +41,18 @@ await db.query("insert into guest_private_details (user_id, phone, dietary_needs
 try { await db.query("insert into guest_private_details (user_id, health_notes) values ($1, 'asthma')", [other]); console.log("ERROR: health without consent"); } catch (e) { console.log("health notes need consent:", e.message.slice(0, 60)); }
 await db.query("update retreat_dates set capacity = 15 where id=$1", [d.id]);
 console.log("spots after capacity 15:", (await one("select spots_left from retreat_dates where id=$1", [d.id]))[0]);
+
+// Private columns stay private, public ones still work, and the rules on other tables can still look retreats up.
+const role = async (r, uid, sql) => { await db.exec(`set role ${r}; select set_config('test.uid', '${uid}', false);`); try { await db.query(sql); return "ok"; } catch (e) { return e.message; } finally { await db.exec("reset role;"); } };
+const mustRead = ["select id, name, bio from hosts", "select title, details from retreats", "select name, region from venues", "select id from retreat_dates", "select id from retreat_room_options", "select display_name from teachers"];
+const mustBlock = ["website", "risk_score", "stripe_account_id", "commission_rate", "review_note", "application"].map((c) => `select ${c} from hosts`)
+  .concat("select wifi from venues", "select lat from venues", "select review_note from retreats", "select price_check_url from retreats", "select user_id from teachers", "select user_id from votes", "update profiles set email='x@x.test'");
+for (const r of ["anon", "authenticated"]) {
+  for (const q of mustRead) { const m = await role(r, guest, q); if (m !== "ok") throw new Error(`${r} should be able to run "${q}": ${m}`); }
+  for (const q of mustBlock) { const m = await role(r, guest, q); if (!/permission denied/.test(m)) throw new Error(`${r} must not run "${q}": ${m}`); }
+}
+for (const q of [`select id from hosts where user_id='${hostUser}'`, "select id from rooms", "select id from retreat_versions", "select id from schedules"]) { const m = await role("authenticated", hostUser, q); if (m !== "ok") throw new Error(`host should be able to run "${q}": ${m}`); }
+console.log("private columns blocked, public columns readable");
 
 // RLS as signed-in users
 await db.exec("grant usage on schema public to authenticated; grant select, update on all tables in schema public to authenticated; grant execute on all functions in schema public to authenticated;");

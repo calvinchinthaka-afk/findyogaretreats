@@ -6,6 +6,7 @@ import { admin } from "@/lib/supabase/server";
 import { checkVerification, recordVenueCall, updateHost } from "@/app/actions/moderate";
 import { CHECKS } from "@/lib/verification";
 import { env } from "@/lib/env";
+import { applicationRows } from "@/lib/host-application.ts";
 import type { Host, Verification } from "@/lib/types";
 
 export const metadata = { title: "Host | FindYogaRetreats", robots: { index: false } };
@@ -46,6 +47,7 @@ export default async function HostReview({ params, searchParams }: { params: Pro
             <dt>Risk score</dt><dd>{Number(host.risk_score).toFixed(0)}</dd>
           </dl>
           {host.bio && <p style={{ whiteSpace: "pre-line" }}>{host.bio}</p>}
+          {applicationRows(host.application ?? {}).length > 0 && <><h2>What they told us</h2><dl className="kv">{applicationRows(host.application ?? {}).map(([k, val]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{val}</dd></div>)}</dl></>}
           <h2>Retreats</h2>
           <ul className="timeline">{(retreats ?? []).map((r) => <li key={r.id}><a href={`/moderate/retreats/${r.id}`}>{r.title}</a><StatusBadge status={r.status} /></li>)}</ul>
         </div>

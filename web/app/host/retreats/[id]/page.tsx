@@ -3,6 +3,7 @@ import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
 import { StatusBadge } from "@/components/StatusBadge";
 import { RetreatEditor } from "@/components/RetreatEditor";
+import { ListingScore } from "@/components/ListingScore";
 import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { getRetreatById } from "@/lib/retreats";
@@ -49,6 +50,7 @@ export default async function EditRetreat({ params, searchParams }: { params: Pr
           {open && open.scan_flags.length > 0 && <p className="notice warn"><b>Please check:</b> our scanner found possible contact details or links, which aren’t allowed: {open.scan_flags.map((f) => `“${f.match}” (${f.field})`).join(", ")}.</p>}
           {r.status === "live" && v.host.verification_status === "verified" && !v.host.payouts_enabled && <p className="notice warn">Guests can’t book until you <a href="/host/payouts">set up payouts</a>.</p>}
           {v.host.verification_status !== "verified" && <p className="notice warn">Your retreat can be approved once <a href="/host/verification">your verification</a> is complete.</p>}
+          <ListingScore r={r} content={open?.content ?? r} />
           <RetreatEditor r={r} content={open?.content} userId={v.id} venues={(venues ?? []) as Venue[]} booked={booked} />
         </main>
       </div>

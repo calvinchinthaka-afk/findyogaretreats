@@ -9,7 +9,9 @@ import { cancelBooking, loadBooking } from "@/lib/bookings";
 import { recomputeHostStatus } from "@/lib/verification";
 import type { Host, Retreat, RetreatVersion, Role } from "@/lib/types";
 import { itemsFromForm } from "@/lib/listing-review";
+import { contentOf } from "@/lib/retreat-content.ts";
 
+const DEMO_DOMAIN = "@demo.findyogaretreats.com";
 const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 async function log(entity: string, id: string, moderator: string, action: string, note?: string) {
   await admin().from("moderation_log").insert({ entity, entity_id: id, moderator_id: moderator, action, note: note || null });
@@ -34,7 +36,7 @@ export async function reviewVersion(f: FormData) {
   if (decision === "approve") {
     await db.from("retreat_versions").update({ status: "superseded" }).eq("retreat_id", r!.id).eq("status", "approved");
     await db.from("retreat_versions").update({ status: "approved", note: note || null, reviewed_by: v.id, reviewed_at: now }).eq("id", versionId);
-    await db.from("retreats").update({ ...ver.content, status: "live", published_version_id: versionId, review_note: null, review_items: [], published_at: r!.published_at ?? now, updated_at: now }).eq("id", r!.id);
+    await db.from("retreats").update({ ...contentOf(ver.content), status: "live", published_version_id: versionId, review_note: null, review_items: [], published_at: r!.published_at ?? now, updated_at: now }).eq("id", r!.id);
     await notify.host(await hostEmail(r!.host_id), `Approved: ${ver.content.title}`, p(`Your listing “${esc(ver.content.title)}” is approved and live.`) + (note ? p(`Note from our team: ${esc(note)}`) : ""), `/retreats/${r!.slug}`, "See it live");
   } else {
     await db.from("retreat_versions").update({ status: "changes_needed", note, reviewed_by: v.id, reviewed_at: now }).eq("id", versionId);
@@ -219,8 +221,10 @@ export async function setRole(f: FormData) {
   if (!isAdmin(v)) redirect("/moderate/team?error=admin");
   const email = s(f, "email", 200).toLowerCase(), role = s(f, "role");
   const db = admin();
-  const { data: target } = await db.from("profiles").select("id, roles").ilike("email", email).maybeSingle();
+  const { data: target } = await db.from("profiles").select("id, roles").eq("email", email).maybeSingle();
   if (!target) redirect("/moderate/team?error=nouser");
+  // The demo admin is open to anyone while demo logins are on: it must never hand out real access.
+  if (v.email.endsWith(DEMO_DOMAIN) && !email.endsWith(DEMO_DOMAIN)) redirect("/moderate/team?error=demo");
   if (target.id === v.id) redirect("/moderate/team?error=self");
   const roles = new Set<Role>(target.roles as Role[]);
   roles.delete("moderator"); roles.delete("admin");

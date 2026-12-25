@@ -3,11 +3,12 @@ import { CONTENT_PAGES } from "@/lib/content";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { SITE } from "@/components/JsonLd";
+import { onlyPublic } from "@/lib/teachers";
 
 export const dynamic = "force-dynamic";
 
 // Public, indexable pages only (sign-in, accounts, bookings and dashboards are noindex).
-const PRIVATE_CONTENT = new Set(["match", "retreat"]); // quiz results and the sample retreat page
+const PRIVATE_CONTENT = new Set(["match"]); // quiz results
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
@@ -27,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [r, h, t, a, c, m] = await Promise.all([
     db.from("retreats").select("slug, updated_at, host:hosts!inner(verification_status, is_sample)").eq("status", "live"),
     db.from("hosts").select("slug, created_at").eq("verification_status", "verified"),
-    db.from("teachers").select("slug, created_at"),
+    db.from("teachers").select("slug, created_at, host_id, is_sample"),
     db.from("articles").select("slug, published_at").eq("status", "published"),
     db.from("community_posts").select("id, created_at").eq("status", "live").limit(5000),
     db.from("magazine_issues").select("slug, published_at").eq("status", "published"),
@@ -36,7 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (x.host.verification_status === "verified" || x.host.is_sample) entries.push({ url: `${SITE}/retreats/${x.slug}`, lastModified: x.updated_at, changeFrequency: "weekly", priority: 0.8 });
   }
   for (const x of h.data ?? []) entries.push({ url: `${SITE}/hosts/${x.slug}`, lastModified: x.created_at, priority: 0.6 });
-  for (const x of t.data ?? []) entries.push({ url: `${SITE}/teachers/${x.slug}`, lastModified: x.created_at, priority: 0.5 });
+  for (const x of await onlyPublic(t.data ?? [])) entries.push({ url: `${SITE}/teachers/${x.slug}`, lastModified: x.created_at, priority: 0.5 });
   for (const x of a.data ?? []) entries.push({ url: `${SITE}/journal/${x.slug}`, lastModified: x.published_at ?? undefined, priority: 0.6 });
   for (const x of m.data ?? []) entries.push({ url: `${SITE}/magazine/${x.slug}`, lastModified: x.published_at ?? undefined, priority: 0.6 });
   entries.push({ url: `${SITE}/magazine/advertise`, lastModified: now, priority: 0.4 });

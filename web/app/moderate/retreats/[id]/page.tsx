@@ -7,6 +7,8 @@ import { getRetreatById, TYPE_LABEL } from "@/lib/retreats";
 import { reviewVersion, manageListing } from "@/app/actions/moderate";
 import { autoReview, REVIEW_FIELDS, type ReviewItem } from "@/lib/listing-review";
 import { dateRange, money, POLICY_LABEL } from "@/lib/format";
+import { detailsRows } from "@/lib/retreat-details";
+import { listingScore } from "@/lib/listing-score.ts";
 import type { RetreatContent, RetreatVersion } from "@/lib/types";
 
 export const metadata = { title: "Review listing | FindYogaRetreats", robots: { index: false } };
@@ -31,12 +33,15 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
   const { data: versions } = await db.from("retreat_versions").select("*").eq("retreat_id", id).order("created_at", { ascending: false });
   const list = (versions ?? []) as RetreatVersion[];
   const ver = list.find((x) => x.id === sp.version) ?? list.find((x) => x.status === "in_review") ?? list[0];
+  const detailsNow = Object.fromEntries(detailsRows(r.details ?? {})), detailsNew = Object.fromEntries(detailsRows(ver?.content.details ?? {}));
+  const detailKeys = [...new Set([...Object.keys(detailsNew), ...(r.published_version_id ? Object.keys(detailsNow) : [])])];
+  const score = listingScore(ver?.content ?? r, { rooms: r.room_options.filter((o) => o.active), upcomingDates: r.dates.length }).score;
   const live = r.published_version_id ? (r as unknown as RetreatContent) : null;
   const { data: history } = await db.from("moderation_log").select("action, note, created_at").eq("entity", "retreat").eq("entity_id", id).order("created_at", { ascending: false }).limit(20);
   return (
     <ModShell viewer={v} current="/moderate/retreats">
       <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}><a href={`/moderate/hosts/${r.host_id}`}>{r.host.name}</a> · host {r.host.verification_status}</p><h1>{ver?.content.title ?? r.title}</h1>
-        <div className="status-line"><StatusBadge status={r.status} />{ver && <StatusBadge status={ver.status} />}<a href={`/retreats/${r.slug}`} target="_blank" style={{ textDecoration: "underline" }}>Guest page</a></div></div></div>
+        <div className="status-line"><StatusBadge status={r.status} />{ver && <StatusBadge status={ver.status} />}<a href={`/retreats/${r.slug}`} target="_blank" style={{ textDecoration: "underline" }}>Guest page</a><span>Listing score {score}/100</span>{r.price_check_url && <a href={r.price_check_url} target="_blank" rel="noopener noreferrer nofollow" style={{ textDecoration: "underline" }}>Check the host’s own price</a>}</div></div></div>
       {sp.done && <p className="notice">{({ remarks: "Remarks sent to the host. The listing stays live.", unpublish: "Unpublished. The host has the list of changes.", republish: "Live again.", delete: "Listing removed from the site." } as Record<string, string>)[sp.done] ?? "Done."}</p>}
       {sp.error === "remarks" && <p className="notice error">Tick at least one thing to fix, or write a note.</p>}
       {sp.error === "confirm" && <p className="notice error">Tick the box to confirm you want to delete this listing.</p>}
@@ -56,6 +61,10 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
                 const changed = live && a !== b;
                 return <tr key={k} className={changed ? "changed" : undefined}><th>{label}</th>{live && <td>{k === "description" ? <small>{a}</small> : a}</td>}<td>{k === "description" ? <small style={{ whiteSpace: "pre-line" }}>{b}</small> : b}</td></tr>;
               })}</tbody>
+              {detailKeys.length > 0 && <tbody><tr><th colSpan={live ? 3 : 2}>Page details</th></tr>{detailKeys.map((k) => {
+                const a = detailsNow[k] ?? "—", b = detailsNew[k] ?? "—";
+                return <tr key={k} className={live && a !== b ? "changed" : undefined}><th>{k}</th>{live && <td><small style={{ whiteSpace: "pre-line" }}>{a}</small></td>}<td><small style={{ whiteSpace: "pre-line" }}>{b}</small></td></tr>;
+              })}</tbody>}
             </table></div>
             {ver.content.images.length > 0 && <div className="photo-grid mt-1">{ver.content.images.map((u) => <figure key={u}><img src={u} alt="" /></figure>)}</div>}
             <p className="small muted mt-1">Check photos: real venue, no stock, logos, watermarks, text, QR codes or contact details.</p>

@@ -10,14 +10,15 @@ export interface ContentPage {
 export const CONTENT_PAGES = [
   "about", "cancellation-policies", "destination", "destinations", "gift-cards",
   "group-retreats", "help", "how-it-works", "legal", "list-your-retreat", "match",
-  "retreat", "reviews-policy", "teacher-training",
+  "reviews-policy", "teacher-training",
 ] as const;
 
-export function readContent(name: string): ContentPage | null {
+/** `cards` replaces the sample retreat cards with real ones. */
+export function readContent(name: string, cards?: string | null): ContentPage | null {
   const file = path.join(process.cwd(), "content", `${name}.json`);
   if (!existsSync(file)) return null;
   const page = JSON.parse(readFileSync(file, "utf8")) as ContentPage;
   let html = page.html;
-  for (const [token, sample] of Object.entries(page.samples)) html = html.split(token).join(sample);
+  for (const [token, sample] of Object.entries(page.samples)) html = html.split(token).join(cards ?? sample);
   return { ...page, html };
 }

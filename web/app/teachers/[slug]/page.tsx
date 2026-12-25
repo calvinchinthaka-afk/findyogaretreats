@@ -7,12 +7,13 @@ import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { searchRetreats } from "@/lib/retreats";
 import { env } from "@/lib/env";
-import { langName, withChecks } from "@/lib/teachers";
+import { langName, onlyPublic, withChecks } from "@/lib/teachers";
+import { getViewer, isModerator } from "@/lib/auth";
 import { VerifiedBadge, NameWithBadge } from "@/components/VerifiedBadge";
 
 type Props = { params: Promise<{ slug: string }> };
 type Teacher = { id: string; slug: string; display_name: string; photo_url: string | null; styles: string[]; certifications: { name: string; body?: string; verified?: boolean }[]; years_teaching: number | null; languages: string[]; story: Record<string, string>; host_id: string | null;
-  location: string | null; country: string | null; expertise: string[] | null; tagline: string | null };
+  location: string | null; country: string | null; expertise: string[] | null; tagline: string | null; user_id: string | null; is_sample: boolean };
 
 const QUESTIONS: [string, string][] = [
   ["started", "How I started"], ["why", "Why I teach"], ["inspires", "What inspires me"], ["style", "My style and what’s different"],
@@ -38,6 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function TeacherPage({ params }: Props) {
   const t = await load((await params).slug);
   if (!t) notFound();
+  const isLive = (await onlyPublic([t])).length > 0;
+  if (!isLive) { const viewer = await getViewer(); if (!viewer || (viewer.id !== t.user_id && !isModerator(viewer))) notFound(); }
   const db = admin();
   const { data: links } = await db.from("retreat_teachers").select("retreat_id").eq("teacher_id", t.id);
   const ids = (links ?? []).map((l) => l.retreat_id as string);
@@ -53,6 +56,7 @@ export default async function TeacherPage({ params }: Props) {
       <JsonLd data={[breadcrumb(`/teachers/${t.slug}`, [["Find a teacher", "/teachers"], [t.display_name, `/teachers/${t.slug}`]]),
         webPage(`/teachers/${t.slug}`, { type: "ProfilePage", name: `${t.display_name}, yoga teacher`, description: t.story.why, mainEntity: `${SITE}/teachers/${t.slug}#person` }), jsonLd]} />
       <main className="wrap app-page" style={{ maxWidth: 1040 }}>
+        {!isLive && <p className="notice warn"><b>Preview.</b> Only you and our team can see this page. It goes public once <a href="/host/verification">your checks</a> are complete.</p>}
         <div className="kp">
           <div className="kp-main">
             <p className="eyebrow">Yoga teacher</p>

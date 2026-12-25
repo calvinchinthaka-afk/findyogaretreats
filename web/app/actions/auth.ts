@@ -3,12 +3,10 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient, admin } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
+import { safePath } from "@/lib/safe-next.ts";
 
 /** Only allow redirects to pages on this site. */
-function safeNext(v: FormDataEntryValue | null): string {
-  const s = String(v ?? "");
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/account";
-}
+const safeNext = (v: FormDataEntryValue | null) => safePath(v);
 
 async function origin() {
   const h = await headers();

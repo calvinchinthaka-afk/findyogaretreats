@@ -5,7 +5,7 @@ import { setRole } from "@/app/actions/moderate";
 import { env } from "@/lib/env";
 
 export const metadata = { title: "Moderators | FindYogaRetreats", robots: { index: false } };
-const ERR: Record<string, string> = { admin: "Only admins can change roles.", nouser: "No account with that email. Ask them to create an account first.", self: "You can’t change your own role." };
+const ERR: Record<string, string> = { admin: "Only admins can change roles.", nouser: "No account with that email. Ask them to create an account first.", self: "You can’t change your own role.", demo: "The demo admin can only change other demo accounts." };
 
 export default async function Team({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const v = await requireModerator();

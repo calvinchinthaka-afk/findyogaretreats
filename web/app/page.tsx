@@ -12,6 +12,8 @@ export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   const c = readContent("index")!;
+  // The static preview's example cards: this site shows real retreats in "Just listed" instead.
+  c.html = c.html.replace(/<!--sample-picks-->[\s\S]*?<!--\/sample-picks-->/, "");
   const [live, teachers] = await Promise.all([searchRetreats({}, 6), listTeachers({}, 16)]);
   // Put real, newly listed retreats straight after the hero.
   const cut = c.html.indexOf("</section>") + "</section>".length;

@@ -38,7 +38,17 @@
   $$('form[role="search"]').forEach(f => f.addEventListener('submit', () => {
     window.fyrTrack && fyrTrack('search', { search_term: $('input', f)?.value || '' });
   }));
-  $$('.news-form').forEach(f => f.addEventListener('submit', () => window.fyrTrack && fyrTrack('newsletter_signup')));
+  // Newsletter: saved on the live site; the static preview has nowhere to save it.
+  $$('.news-form').forEach(f => f.addEventListener('submit', e => {
+    e.preventDefault();
+    const btn = $('button', f), input = $('input', f);
+    const say = t => { btn.textContent = t; btn.disabled = false; };
+    if (!window.FYR_FORMS) { say('Not open yet'); return; }
+    btn.disabled = true;
+    fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form: 'newsletter', fields: { email: input.value } }) })
+      .then(r => r.json()).then(r => { if (!r.ok) { say('Try again'); return; } say('Thank you ✓'); input.value = ''; window.fyrTrack && fyrTrack('newsletter_signup'); })
+      .catch(() => say('Try again'));
+  }));
 
   // Retreat filter tabs
   const filterTabs = $$('.tab[data-filter]');
@@ -59,6 +69,7 @@
     { q: 'How far will you travel?', a: ['Short flight (Europe)', 'Long haul is fine', 'Somewhere warm', 'Surprise me'] },
   ];
   let step = 0;
+  const picked = [];
   const renderQuiz = () => {
     const { q, a } = questions[step];
     $('#quizQ').textContent = q;
@@ -66,19 +77,20 @@
     $('#quizBar').style.width = `${((step + 1) / questions.length) * 100}%`;
     const opts = $('#quizOpts');
     opts.innerHTML = '';
-    a.forEach(label => {
+    a.forEach((label, n) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
       b.setAttribute('aria-pressed', 'false');
       b.addEventListener('click', () => {
         b.setAttribute('aria-pressed', 'true');
+        picked[step] = n;
         setTimeout(() => {
           if (step < questions.length - 1) { step++; renderQuiz(); }
           else {
-            $('#quizQ').textContent = 'Lovely, we’ve found 14 retreats that fit you.';
+            $('#quizQ').textContent = 'Lovely. Here’s what fits you best.';
             $('#quizStep').textContent = 'All done';
-            opts.innerHTML = '<a class="btn btn-dark" href="match.html">See my matches</a>';
+            opts.innerHTML = `<a class="btn btn-dark" href="${window.FYR_FORMS ? '/search?fit=' + picked.join('') : 'match.html'}">See my matches</a>`;
           }
         }, 260);
       });

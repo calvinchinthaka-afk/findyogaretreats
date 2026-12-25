@@ -8,8 +8,8 @@ import { VerifiedTick } from "@/components/VerifiedTick";
 import { AsSeenIn } from "@/components/AsSeenIn";
 import { FALLBACK_IMG } from "@/components/RetreatCard";
 import { getRetreatBySlug, searchRetreats, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
-import { SectionNav, Accommodation, Included, Programme, Food, Team, Location, Travel, Faqs, WhyBook, MoreFromHost } from "@/components/RetreatSections";
-import type { RetreatDetails } from "@/lib/retreat-details";
+import { SectionNav, Accommodation, Included, Extras, Programme, Food, Team, Location, Travel, Faqs, WhyBook, MoreFromHost } from "@/components/RetreatSections";
+import { groupText, videoEmbed, type RetreatDetails } from "@/lib/retreat-details";
 import { getViewer, isModerator } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { askHost } from "@/app/actions/messages";
@@ -100,7 +100,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                 <a href={`/compare?ids=${r.id}`} className="r-action-link"><Icon name="compare" /><span>Compare</span></a>
               </div>
             </div>
-            <div className="gallery">{imgs.slice(0, 5).map((src, i) => <img key={src + i} className={i === 0 ? "g-main" : undefined} src={src} alt={i === 0 ? r.title : ""} />)}</div>
+            <div className={`gallery${imgs.length < 5 ? ` g-${imgs.length}` : ""}`}>{imgs.slice(0, 5).map((src, i) => <img key={src + i} className={i === 0 ? "g-main" : undefined} src={src} alt={i === 0 ? r.title : ""} />)}</div>
           </div>
         </div>
 
@@ -113,12 +113,15 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                 <div><small>Level</small><strong>{LEVEL[r.level] ?? r.level}</strong></div>
                 {r.styles.length > 0 && <div><small>Yoga styles</small><strong>{r.styles.join(", ")}</strong></div>}
                 {r.types.length > 0 && <div><small>Type</small><strong>{r.types.map((t) => TYPE_LABEL[t] ?? t).join(", ")}</strong></div>}
+                {groupText(d) && <div><small>Group size</small><strong>{groupText(d)}</strong></div>}
+                {d.languages && <div><small>Languages</small><strong>{d.languages}</strong></div>}
                 {example && <div><small>Deposit today</small><strong>{money(example.payNow)} pp</strong></div>}
                 <div><small>Balance</small><strong>{r.balance_rule === "on_arrival" ? "Paid to the host on arrival" : "Due 30 days before"}</strong></div>
               </div>
               {r.summary && <p className="lede" style={{ fontSize: 19 }}>{r.summary}</p>}
               <h2>About this retreat</h2>
               <div className="r-desc">{(r.description ?? "").split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
+              {videoEmbed(d.video_url) && <div className="r-video"><iframe src={videoEmbed(d.video_url)!} title={`Video: ${r.title}`} loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               <div className="host-line">
                 {r.host.photo_url ? <img className="host-av" src={r.host.photo_url} alt="" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
                 <div><strong>Hosted by <a href={`/hosts/${r.host.slug}`} style={{ textDecoration: "underline" }}>{r.host.name}</a></strong><small>{r.host.location}</small></div>
@@ -138,6 +141,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
 
             <Accommodation r={r} />
             <Included r={r} d={d} />
+            <Extras d={d} />
             <Programme d={d} />
             <Food d={d} />
             <Team d={d} />

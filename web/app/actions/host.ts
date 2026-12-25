@@ -10,11 +10,24 @@ import { notify } from "@/lib/emails";
 import { slugify, today } from "@/lib/format";
 import { minDepositPence } from "@/lib/money.ts";
 import { scanFields } from "@/lib/scan.ts";
+import { contentOf } from "@/lib/retreat-content.ts";
+import { applicationFromForm } from "@/lib/host-application.ts";
 import { recomputeHostStatus, syncStripeAccount } from "@/lib/verification";
+import { LANGS } from "@/lib/teachers";
 import type { Retreat, RetreatContent } from "@/lib/types";
 
 const str = (f: FormData, k: string, max = 500) => String(f.get(k) ?? "").trim().slice(0, max) || null;
-const fail = (path: string, msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}`);
+/** Back to the form with a message. The message goes before any #section, or the page never receives it. */
+const fail = (path: string, msg: string): never => {
+  const [page, hash] = path.split("#");
+  redirect(`${page}${page.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
+};
+const csv = (f: FormData, k: string, max = 300) => (str(f, k, max) ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+const webLink = (v: string | null) => { if (!v) return null; try { const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href : null; } catch { return null; } };
+const noContacts = (path: string, fields: Record<string, string | string[] | null>) => {
+  const found = scanFields(fields);
+  if (found.length) fail(path, `Please remove contact details or links (${found.map((x) => x.match).join(", ")}). Guests message you through FindYogaRetreats.`);
+};
 
 async function uniqueSlug(table: "hosts" | "retreats" | "teachers", base: string, exceptId?: string): Promise<string> {
   const db = admin();
@@ -37,16 +50,20 @@ export async function applyAsHost(f: FormData) {
   const name = str(f, "name", 120);
   const country = str(f, "country", 2);
   if (!name || name.length < 2 || !country) fail("/host/apply", "Please add your name and payout country.");
+  const application = applicationFromForm(f);
+  if (!application.type) fail("/host/apply", "Please choose what kind of host you are.");
+  if (!application.agreed_at) fail("/host/apply", "Please agree to the host standards to continue.");
+  noContacts("/host/apply", { bio: str(f, "bio", 3000) });
   const db = admin();
   const { data: host, error } = await db.from("hosts").insert({
     user_id: v.id, name, slug: await uniqueSlug("hosts", name!), bio: str(f, "bio", 3000), location: str(f, "location", 120),
-    website: str(f, "website", 200), country: country!.toUpperCase(),
+    website: str(f, "website", 200), country: country!.toUpperCase(), application,
   }).select("id, slug").single();
   if (error) fail("/host/apply", "Couldn’t create your host account. Please try again.");
   await addRole(v.id, "host");
   if (f.get("is_teacher") === "on") {
     const person = [v.profile.first_name, v.profile.last_name].filter(Boolean).join(" ") || name!;
-    await db.from("teachers").insert({ user_id: v.id, host_id: host!.id, slug: await uniqueSlug("teachers", person), display_name: person });
+    await db.from("teachers").insert({ user_id: v.id, host_id: host!.id, slug: await uniqueSlug("teachers", person), display_name: person, location: str(f, "location", 120), styles: csv(f, "styles"), years_teaching: Number(f.get("years_teaching")) || null });
     await addRole(v.id, "teacher");
   }
   await notify.moderators(await moderatorEmails(), `New host: ${name}`, `/moderate/hosts/${host!.id}`, "A new host has signed up. Their checks will arrive in the verification queue.");
@@ -56,6 +73,7 @@ export async function applyAsHost(f: FormData) {
 export async function updateHostProfile(f: FormData) {
   const v = await requireHost("/host/profile");
   const photo = str(f, "photo_url");
+  noContacts("/host/profile", { bio: str(f, "bio", 3000) });
   await admin().from("hosts").update({
     name: str(f, "name", 120) ?? v.host.name, bio: str(f, "bio", 3000), location: str(f, "location", 120), website: str(f, "website", 200),
     photo_url: photo?.startsWith("https://") ? photo : null,
@@ -70,14 +88,15 @@ export async function saveTeacherStory(f: FormData) {
   const keys = ["started", "why", "inspires", "style", "suits", "take_home", "fun_fact"];
   const story = Object.fromEntries(keys.map((k) => [k, str(f, `story_${k}`, 1500)]).filter(([, x]) => x));
   const fields = {
-    display_name: str(f, "display_name", 120) ?? v.host.name, styles: (str(f, "styles", 300) ?? "").split(",").map((x) => x.trim()).filter(Boolean),
-    years_teaching: Number(f.get("years_teaching")) || null, languages: (str(f, "languages", 100) ?? "en").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean),
+    display_name: str(f, "display_name", 120) ?? v.host.name, styles: csv(f, "styles"),
+    location: str(f, "teacher_location", 120), country: str(f, "teacher_country", 80), expertise: csv(f, "expertise"), tagline: str(f, "tagline", 160),
+    years_teaching: Number(f.get("years_teaching")) || null, languages: [...new Set([...f.getAll("languages").map(String).filter((x) => x in LANGS), ...csv(f, "other_languages", 100).map((x) => x.toLowerCase()).filter((x) => /^[a-z]{2,3}$/.test(x))])],
     certifications: (str(f, "certifications", 1000) ?? "").split("\n").map((x) => x.trim()).filter(Boolean).map((name) => ({ name })),
     story, photo_url: str(f, "teacher_photo") ?? null,
   };
   const { data: t } = await db.from("teachers").select("id").eq("user_id", v.id).maybeSingle();
-  const flags = scanFields({ story: Object.values(story).join("\n") });
-  if (flags.length) fail("/host/profile", `Please remove contact details or links from your story (${flags.map((x) => x.match).join(", ")}).`);
+  if (!fields.languages.length) fields.languages = ["en"];
+  noContacts("/host/profile", { story: Object.values(story).join("\n"), tagline: fields.tagline, location: fields.location, expertise: fields.expertise });
   if (t) await db.from("teachers").update(fields).eq("id", t.id);
   else { await db.from("teachers").insert({ ...fields, user_id: v.id, host_id: v.host.id, slug: await uniqueSlug("teachers", fields.display_name) }); await addRole(v.id, "teacher"); }
   redirect("/host/profile?saved=teacher");
@@ -222,14 +241,19 @@ export async function saveListing(f: FormData) {
     if (!retreat) fail(back, "Couldn’t save. Please try again.");
   }
   const r = retreat!;
-  if (venueId !== r.venue_id) await db.from("retreats").update({ venue_id: venueId }).eq("id", r.id);
+  const priceLink = str(f, "price_check_url", 400);
+  if (priceLink && !webLink(priceLink)) fail(back, "The price link doesn’t look like a web address. Use one like https://yoursite.com/retreat.");
+  await db.from("retreats").update({ venue_id: venueId, price_check_url: webLink(priceLink) }).eq("id", r.id);
   // Never-published retreats keep their working copy on the retreat itself (nobody else can see it).
   if (!r.published_version_id) await db.from("retreats").update({ ...content, updated_at: new Date().toISOString() }).eq("id", r.id);
 
   // One open version at a time: update it, or start a new one.
-  const { data: open } = await db.from("retreat_versions").select("id, status").eq("retreat_id", r.id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: open } = await db.from("retreat_versions").select("id, status, content, scan_flags").eq("retreat_id", r.id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const submitting = intent === "submit";
-  const row = { content, scan_flags: flags, status: submitting ? "in_review" : open?.status === "in_review" ? "in_review" : "draft", ...(submitting ? { submitted_at: new Date().toISOString() } : {}) };
+  // The page details (programme, food, team…) are saved from their own form: carry them over, with any flags on them.
+  const details = (open?.content as RetreatContent | undefined)?.details ?? r.details;
+  const detailFlags = ((open?.scan_flags as { field: string }[] | undefined) ?? []).filter((x) => x.field === "details");
+  const row = { content: { ...content, ...(details ? { details } : {}) }, scan_flags: [...flags, ...detailFlags], status: submitting ? "in_review" : open?.status === "in_review" ? "in_review" : "draft", ...(submitting ? { submitted_at: new Date().toISOString() } : {}) };
   let versionId: string;
   if (open) { await db.from("retreat_versions").update(row).eq("id", open.id); versionId = open.id; }
   else versionId = (await db.from("retreat_versions").insert({ ...row, retreat_id: r.id, created_by: v.id }).select("id").single()).data!.id;
@@ -289,7 +313,7 @@ export async function saveDetails(f: FormData) {
   const submitting = f.get("intent") === "submit";
   if (!r.published_version_id) await db.from("retreats").update({ details, updated_at: new Date().toISOString() }).eq("id", id);
   const { data: open } = await db.from("retreat_versions").select("id, status, content, scan_flags").eq("retreat_id", id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const base = (open?.content ?? (({ id: _i, host_id: _h, venue_id: _v, slug: _s, status: _st, published_version_id: _p, review_note: _rn, submitted_at: _sa, published_at: _pa, is_sample: _is, created_at: _c, updated_at: _u, ...rest }) => rest)(r as Retreat & Record<string, unknown>)) as RetreatContent;
+  const base = contentOf((open?.content as RetreatContent | undefined) ?? r);
   const content = { ...base, details };
   const allFlags = [...((open?.scan_flags as unknown[]) ?? []).filter((x) => (x as { field: string }).field !== "details"), ...flags];
   const row = { content, scan_flags: allFlags, status: submitting ? "in_review" : open?.status === "in_review" ? "in_review" : "draft", ...(submitting ? { submitted_at: new Date().toISOString() } : {}) };

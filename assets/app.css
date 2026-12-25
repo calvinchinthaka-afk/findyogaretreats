@@ -26,7 +26,7 @@
 .photo-grid button { position: absolute; top: 6px; right: 6px; border: 0; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; width: 28px; height: 28px; font-size: 16px; line-height: 1; }
 .photo-grid figure:first-child::after { content: "Cover"; position: absolute; left: 6px; bottom: 6px; background: var(--forest); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
 .status-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
-.search-form { display: grid; grid-template-columns: 2fr repeat(4, 1fr) auto; gap: 10px; align-items: end; background: var(--paper); padding: 16px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 28px; }
+.search-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: end; background: var(--paper); padding: 16px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 28px; }
 .search-form .btn { padding: 12px 20px; }
 .r-desc p { white-space: pre-line; }
 .mod-actions { display: grid; gap: 10px; }
@@ -162,3 +162,32 @@
 .empty h2 { font-size: 24px; margin-bottom: 8px; }
 .room-col h3 { margin: 0 0 4px; font-size: 15px; font-family: var(--sans); }
 .room-col h3 small { color: var(--ink-3); font-weight: 500; }
+
+/* ---------- Host onboarding, listing score, retreat video ---------- */
+.apply-steps { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.apply-steps li { border-top: 3px solid var(--line); padding-top: 10px; font-size: 14px; }
+.apply-steps li:first-child { border-color: var(--forest); }
+.apply-steps b, .apply-steps span { display: block; }
+.apply-steps span { color: var(--ink-3); }
+.choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--forest); background: var(--sage-soft); }
+.choice:focus-within { outline: 2px solid var(--forest); outline-offset: 2px; }
+.choice input { margin-top: 4px; }
+.choice small { display: block; color: var(--ink-3); }
+.listing-score { margin-bottom: 20px; }
+.score-num { font-size: 26px; }
+.score-num small { font-size: 14px; font-weight: 500; color: var(--ink-3); }
+.score-bar { height: 8px; border-radius: 999px; background: var(--sand-2); margin-top: 12px; overflow: hidden; }
+.score-bar i { display: block; height: 100%; background: var(--forest); border-radius: inherit; }
+.score-list { list-style: none; padding: 0; margin: 6px 0; font-size: 14.5px; }
+.score-list li { display: grid; grid-template-columns: 1fr auto; gap: 0 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.score-list a { font-weight: 600; text-decoration: underline; }
+.score-list span { grid-column: 1; color: var(--ink-3); }
+.score-list b { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--forest); }
+.r-video { position: relative; aspect-ratio: 16 / 9; margin: 24px 0; border-radius: var(--radius); overflow: hidden; background: var(--sand-2); }
+.r-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@media (max-width: 640px) {
+  .apply-steps { grid-template-columns: 1fr 1fr; }
+  .choice-grid { grid-template-columns: 1fr; }
+}

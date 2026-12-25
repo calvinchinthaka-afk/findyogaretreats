@@ -1,3 +1,4 @@
+import { placeQuery } from "./places.ts";
 import "server-only";
 import { admin } from "./supabase/server";
 import { isConfigured } from "./env";
@@ -12,6 +13,9 @@ export const TYPE_LABEL: Record<string, string> = {
   beginner: "Beginner friendly", women_only: "Women only", meditation_silent: "Meditation & silent", detox_wellness: "Detox & wellness",
   surf_yoga: "Surf & yoga", luxury: "Luxury", teacher_training: "Teacher training",
 };
+
+export const LENGTHS: Record<string, [string, number, number]> = { short: ["Up to 4 days", 1, 4], week: ["5 to 7 days", 5, 7], long: ["8 to 14 days", 8, 14], month: ["15 days or more", 15, 60] };
+export const LEVELS: Record<string, string> = { beginner: "Beginners", intermediate: "Intermediate", advanced: "Advanced" };
 
 function tidy(r: RetreatWithParts, upcomingOnly = true): RetreatWithParts {
   r.room_options = (r.room_options ?? []).filter((o) => o.active).sort((a, b) => a.sort - b.sort);
@@ -31,7 +35,7 @@ export function fromPrice(r: RetreatWithParts): number | null {
   return prices.length ? Math.min(...prices) : null;
 }
 
-export interface SearchFilters { q?: string; type?: string; month?: string; maxPrice?: number; level?: string; sort?: string; ids?: string[]; hostId?: string }
+export interface SearchFilters { q?: string; type?: string; month?: string; maxPrice?: number; level?: string; length?: string; sort?: string; ids?: string[]; hostId?: string }
 
 export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise<RetreatWithParts[]> {
   if (!isConfigured.supabase()) return [];
@@ -41,14 +45,16 @@ export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise
   if (f.type) q = q.contains("types", [f.type]);
   if (f.level && f.level !== "all") q = q.in("level", [f.level, "all"]);
   if (f.q) {
-    const t = f.q.replace(/[%,().:]/g, " ").trim();
-    if (t) q = q.or(`title.ilike.%${t}%,location.ilike.%${t}%,country.ilike.%${t}%,summary.ilike.%${t}%`);
+    const place = placeQuery(f.q);
+    if (place.countries) q = q.in("country", place.countries);
+    else if (place.terms?.length) q = q.or(place.terms.map((t) => `title.ilike.%${t}%,location.ilike.%${t}%,country.ilike.%${t}%,summary.ilike.%${t}%`).join(","));
   }
   const { data, error } = await q;
   if (error) { console.error(error); return []; }
   let list = (data as RetreatWithParts[]).filter(isPublic).map((r) => tidy(r));
   if (f.month) list = list.filter((r) => r.dates.some((d) => d.start_date.startsWith(f.month!)));
   if (f.maxPrice) list = list.filter((r) => r.dates.some((d) => d.price_pp_pence <= f.maxPrice! * 100));
+  if (f.length && LENGTHS[f.length]) { const [, lo, hi] = LENGTHS[f.length]; list = list.filter((r) => r.days >= lo && r.days <= hi); }
   if (f.sort === "price") list.sort((a, b) => (fromPrice(a) ?? 1e12) - (fromPrice(b) ?? 1e12));
   else if (f.sort === "soonest") list.sort((a, b) => (a.dates[0]?.start_date ?? "9").localeCompare(b.dates[0]?.start_date ?? "9"));
   else list.sort((a, b) => Number(a.is_sample) - Number(b.is_sample) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));

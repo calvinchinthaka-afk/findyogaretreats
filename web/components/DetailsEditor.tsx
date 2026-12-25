@@ -22,6 +22,12 @@ export function DetailsEditor({ retreatId, d, userId, action, live }: { retreatI
         <p className="small muted" style={{ margin: 0 }}>The more you fill in, the easier it is for guests to say yes. Leave anything that doesn’t apply. Checked by our team with your listing.</p>
         <fieldset className="det-group"><legend>Booking</legend>
           <div className="check-grid"><label><input type="radio" name="booking" value="instant" defaultChecked={d.booking !== "request"} /> Guests can book instantly</label><label><input type="radio" name="booking" value="request" defaultChecked={d.booking === "request"} /> Guests contact me first</label></div>
+          <div className="form-grid mt-1">
+            <div className="fld"><label htmlFor="min_group">Smallest group you’ll run it for</label><input id="min_group" name="min_group" type="number" min={1} max={200} defaultValue={d.min_group ?? ""} /></div>
+            <div className="fld"><label htmlFor="max_group">Largest group</label><input id="max_group" name="max_group" type="number" min={1} max={200} defaultValue={d.max_group ?? ""} /></div>
+            <div className="fld"><label htmlFor="retreat_languages">Languages spoken</label><input id="retreat_languages" name="retreat_languages" defaultValue={d.languages ?? ""} placeholder="English, Portuguese" /></div>
+            <div className="fld"><label htmlFor="video_url">Video link</label><input id="video_url" name="video_url" type="url" defaultValue={d.video_url ?? ""} placeholder="https://youtu.be/…" /><span className="hint">YouTube or Vimeo only. Other links are ignored.</span></div>
+          </div>
         </fieldset>
         <fieldset className="det-group"><legend>Programme</legend>
           <div className="form-grid"><div className="fld"><label htmlFor="check_in">Check-in time</label><input id="check_in" name="check_in" defaultValue={d.check_in ?? ""} placeholder="2:00 PM" /></div>
@@ -32,13 +38,23 @@ export function DetailsEditor({ retreatId, d, userId, action, live }: { retreatI
         <fieldset className="det-group"><legend>What’s not included</legend>
           <Area id="not_included" label="One per line" value={(d.not_included ?? []).join("\n")} placeholder={"Flights\nTravel insurance\nVisa fees\nMassages and treatments"} />
         </fieldset>
+        <fieldset className="det-group"><legend>Optional extras</legend>
+          <p className="small muted" style={{ margin: 0 }}>Massages, surf lessons, day trips. Guests see the list and pay you there; extras aren’t part of the booking price.</p>
+          <Rows initial={(d.extras ?? []).map((x) => ({ name: x.name, price: x.price, about: x.about ?? "" }))} add="Add an extra" blank={{ name: "", price: "", about: "" }} render={(r, set) => (
+            <>
+              <div className="fld"><label>Extra</label><input name="extra_name" value={r.name} onChange={(e) => set("name", e.target.value)} placeholder="60-minute massage" /></div>
+              <div className="fld"><label>Price</label><input name="extra_price" value={r.price} onChange={(e) => set("price", e.target.value)} placeholder="£35" /></div>
+              <div className="fld"><label>Details</label><input name="extra_about" value={r.about} onChange={(e) => set("about", e.target.value)} placeholder="Book on arrival" /></div>
+            </>
+          )} />
+        </fieldset>
         <fieldset className="det-group"><legend>Food</legend>
           <Area id="food_about" label="About the food" value={d.food_about} placeholder="Fresh vegetarian meals from our garden…" emily="the food on a yoga retreat" />
           <span className="lbl">Meals provided</span><Checks name="meals" all={MEALS} on={d.meals} />
           <span className="lbl mt-1">Diets catered for</span><Checks name="diets" all={DIETS} on={d.diets} />
           <PhotosEditor initial={d.food_photos ?? []} userId={userId} name="food_photos" label="Food photos" hint="Real photos of the meals you serve." />
         </fieldset>
-        <fieldset className="det-group"><legend>Team</legend>
+        <fieldset className="det-group" id="team-editor"><legend>Team</legend>
           <Rows initial={(d.team ?? []).map((t) => ({ name: t.name, role: t.role, bio: t.bio, photo: t.photo ?? "" }))} add="Add a team member" blank={{ name: "", role: "", bio: "", photo: "" }} render={(r, set) => (
             <div className="room-edit">
               <input type="hidden" name="team_photo" value={r.photo} />

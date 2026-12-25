@@ -3,6 +3,7 @@ export type ProgramDay = { title: string; items: string[] };
 export type TeamMember = { name: string; role: string; bio: string; photo?: string };
 export type Airport = { code: string; name: string; time: string; transfer?: string };
 export type FAQ = { q: string; a: string };
+export type Extra = { name: string; price: string; about?: string };
 
 export type RetreatDetails = {
   not_included?: string[];
@@ -15,6 +16,7 @@ export type RetreatDetails = {
   visa?: string; what_to_bring?: string[]; seasonal?: string; weather?: string;
   booking?: "instant" | "request";
   faqs?: FAQ[];
+  min_group?: number; max_group?: number; languages?: string; video_url?: string; extras?: Extra[];
 };
 
 export const MEALS = ["Breakfast", "Brunch", "Lunch", "Dinner", "Snacks", "Juices and smoothies"];
@@ -40,6 +42,20 @@ const lines = (f: FormData, k: string, max = 30) => String(f.get(k) ?? "").split
 const txt = (f: FormData, k: string, max = 4000) => { const v = String(f.get(k) ?? "").trim().slice(0, max); return v || undefined; };
 const picks = (f: FormData, k: string, allowed: string[]) => f.getAll(k).map(String).filter((x) => allowed.includes(x));
 
+const count = (f: FormData, k: string) => { const n = Math.round(Number(f.get(k))); return n > 0 && n <= 200 ? n : undefined; };
+
+/** A YouTube or Vimeo link turned into its privacy-friendly player address, or null for anything else. */
+export function videoEmbed(link?: string | null): string | null {
+  let u: URL;
+  try { u = new URL(String(link ?? "").trim()); } catch { return null; }
+  if (u.protocol !== "https:") return null;
+  const host = u.hostname.replace(/^(www|m)\./, "");
+  const yt = host === "youtu.be" ? u.pathname.slice(1) : host === "youtube.com" ? u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1] : null;
+  if (yt) return /^[\w-]{11}$/.test(yt) ? `https://www.youtube-nocookie.com/embed/${yt}` : null;
+  const vimeo = host === "vimeo.com" ? u.pathname.match(/^\/(\d+)/)?.[1] : null;
+  return vimeo ? `https://player.vimeo.com/video/${vimeo}?dnt=1` : null;
+}
+
 /** Read the host's form into details. Programme: "Day 1: Arrive" lines start a day; other lines are its items. */
 export function detailsFromForm(f: FormData): RetreatDetails {
   const program: ProgramDay[] = [];
@@ -51,7 +67,11 @@ export function detailsFromForm(f: FormData): RetreatDetails {
   const team: TeamMember[] = f.getAll("team_name").map((n, i) => ({ name: String(n).trim().slice(0, 80), role: String(f.getAll("team_role")[i] ?? "").trim().slice(0, 80), bio: String(f.getAll("team_bio")[i] ?? "").trim().slice(0, 1500), photo: String(f.getAll("team_photo")[i] ?? "").trim() || undefined })).filter((t) => t.name);
   const airports: Airport[] = f.getAll("ap_code").map((c, i) => ({ code: String(c).trim().toUpperCase().slice(0, 4), name: String(f.getAll("ap_name")[i] ?? "").trim().slice(0, 120), time: String(f.getAll("ap_time")[i] ?? "").trim().slice(0, 60), transfer: String(f.getAll("ap_transfer")[i] ?? "").trim().slice(0, 120) || undefined })).filter((a) => a.code || a.name);
   const faqs: FAQ[] = f.getAll("faq_q").map((q, i) => ({ q: String(q).trim().slice(0, 200), a: String(f.getAll("faq_a")[i] ?? "").trim().slice(0, 1500) })).filter((x) => x.q && x.a);
+  const extras: Extra[] = f.getAll("extra_name").map((n, i) => ({ name: String(n).trim().slice(0, 100), price: String(f.getAll("extra_price")[i] ?? "").trim().slice(0, 60), about: String(f.getAll("extra_about")[i] ?? "").trim().slice(0, 300) || undefined })).filter((x) => x.name).slice(0, 20);
+  const min = count(f, "min_group"), max = count(f, "max_group");
+  const video = txt(f, "video_url", 300);
   return {
+    min_group: min, max_group: max && min && max < min ? min : max, languages: txt(f, "retreat_languages", 120), video_url: videoEmbed(video) ? video : undefined, extras,
     not_included: lines(f, "not_included"), check_in: txt(f, "check_in", 40), check_out: txt(f, "check_out", 40),
     program_intro: txt(f, "program_intro"), program,
     food_about: txt(f, "food_about"), meals: picks(f, "meals", MEALS), diets: picks(f, "diets", DIETS), food_photos: f.getAll("food_photos").map(String).filter((u) => u.startsWith("https://")).slice(0, 12),
@@ -64,4 +84,22 @@ export function detailsFromForm(f: FormData): RetreatDetails {
 
 /** All free text in the details, for the contact-details scanner. */
 export const detailsText = (d: RetreatDetails) => [d.program_intro, ...(d.program ?? []).flatMap((p) => [p.title, ...p.items]), d.food_about, ...(d.team ?? []).map((t) => t.bio), d.location_about,
-  d.by_air, d.transfers, d.by_train, d.by_bus, d.by_car, d.visa, d.seasonal, d.weather, ...(d.faqs ?? []).flatMap((x) => [x.q, x.a]), ...(d.not_included ?? [])].filter(Boolean).join("\n");
+  d.by_air, d.transfers, d.by_train, d.by_bus, d.by_car, d.visa, d.seasonal, d.weather, ...(d.faqs ?? []).flatMap((x) => [x.q, x.a]), ...(d.not_included ?? []), d.languages, ...(d.extras ?? []).flatMap((x) => [x.name, x.price, x.about])].filter(Boolean).join("\n");
+
+/** Everything in the details as plain rows, so moderators can read and compare it. */
+export function detailsRows(d: RetreatDetails): [string, string][] {
+  const rows: [string, string | undefined][] = [
+    ["Booking", d.booking === "request" ? "Guests contact the host first" : "Instant"], ["Group size", groupText(d)], ["Languages", d.languages], ["Video", d.video_url],
+    ["Check-in and out", [d.check_in, d.check_out].filter(Boolean).join(" / ")], ["A typical day", d.program_intro],
+    ["Programme", d.program?.map((p) => `${p.title}: ${p.items.join("; ")}`).join("\n")], ["Not included", d.not_included?.join(", ")],
+    ["Optional extras", d.extras?.map((x) => `${x.name} (${x.price || "no price"})${x.about ? `: ${x.about}` : ""}`).join("\n")],
+    ["Food", d.food_about], ["Meals", d.meals?.join(", ")], ["Diets", d.diets?.join(", ")], ["Food photos", d.food_photos?.length ? `${d.food_photos.length} photos` : ""],
+    ["Team", d.team?.map((t) => `${t.name}, ${t.role}: ${t.bio}`).join("\n")], ["The area", d.location_about], ["Activities", d.activities?.join(", ")], ["Facilities", d.facilities?.join(", ")],
+    ["Airports", d.airports?.map((a) => `${a.code} ${a.name}, ${a.time}${a.transfer ? `, ${a.transfer}` : ""}`).join("\n")],
+    ["By air", d.by_air], ["Transfers", d.transfers], ["By train", d.by_train], ["By bus", d.by_bus], ["By car", d.by_car], ["Visas", d.visa],
+    ["What to bring", d.what_to_bring?.join(", ")], ["Seasons", d.seasonal], ["Weather", d.weather], ["FAQs", d.faqs?.map((x) => `${x.q} ${x.a}`).join("\n")],
+  ];
+  return rows.filter((r): r is [string, string] => !!r[1]?.trim());
+}
+
+export const groupText = (d: RetreatDetails) => d.min_group && d.max_group ? (d.min_group === d.max_group ? `${d.max_group} guests` : `${d.min_group} to ${d.max_group} guests`) : d.max_group ? `Up to ${d.max_group} guests` : d.min_group ? `From ${d.min_group} guests` : "";

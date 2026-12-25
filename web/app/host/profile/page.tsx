@@ -6,6 +6,7 @@ import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { updateHostProfile, saveTeacherStory } from "@/app/actions/host";
 import { COUNTRIES } from "@/lib/countries";
+import { LANGS } from "@/lib/teachers";
 
 export const metadata = { title: "Host profile | FindYogaRetreats", robots: { index: false } };
 
@@ -47,8 +48,13 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
               <div className="fld"><label>Name on your teacher page</label><input name="display_name" defaultValue={t?.display_name ?? [v.profile.first_name, v.profile.last_name].filter(Boolean).join(" ")} /></div>
               <div className="fld"><label>Years teaching</label><input name="years_teaching" type="number" min={0} max={70} defaultValue={t?.years_teaching ?? ""} /></div>
               <div className="fld"><label>Styles</label><input name="styles" defaultValue={(t?.styles ?? []).join(", ")} placeholder="Hatha, Yin" /></div>
-              <div className="fld"><label>Languages (codes)</label><input name="languages" defaultValue={(t?.languages ?? ["en"]).join(", ")} placeholder="en, es" /></div>
+              <div className="fld"><label htmlFor="expertise">Known for</label><input id="expertise" name="expertise" defaultValue={(t?.expertise ?? []).join(", ")} placeholder="Breathwork, back care" /></div>
+              <div className="fld"><label htmlFor="teacher_location">Town or area</label><input id="teacher_location" name="teacher_location" defaultValue={t?.location ?? ""} placeholder="Ubud, Bali" /></div>
+              <div className="fld"><label htmlFor="teacher_country">Country</label><input id="teacher_country" name="teacher_country" defaultValue={t?.country ?? ""} placeholder="Indonesia" /></div>
             </div>
+            <div className="fld"><label htmlFor="tagline">One line about you</label><input id="tagline" name="tagline" maxLength={160} defaultValue={t?.tagline ?? ""} placeholder="Slow, breath-led Hatha for people who sit all day" /><span className="hint">Shown on your card in Find a teacher.</span></div>
+            <div className="fld"><span className="lbl">Languages you teach in</span><div className="check-grid">{Object.entries(LANGS).map(([k, l]) => <label key={k}><input type="checkbox" name="languages" value={k} defaultChecked={(t?.languages ?? ["en"]).includes(k)} /> {l}</label>)}</div>
+              <input type="hidden" name="other_languages" value={((t?.languages ?? []) as string[]).filter((x) => !(x in LANGS)).join(", ")} /></div>
             <div className="fld"><PhotoPicker name="teacher_photo" userId={v.id} initial={t?.photo_url} label="Teacher photo" /></div>
             <div className="fld"><label>Certificates (one per line)</label><textarea name="certifications" defaultValue={((t?.certifications ?? []) as { name: string }[]).map((c) => c.name).join("\n")} placeholder="Yoga Alliance RYT-500" /></div>
             {STORY.map(([k, q]) => <div key={k} className="fld"><label htmlFor={`story_${k}`}>{q}</label><textarea id={`story_${k}`} name={`story_${k}`} defaultValue={(t?.story as Record<string, string> | undefined)?.[k] ?? ""} /><WriteWithEmily target={`story_${k}`} field="teacher_story" hint={q} /></div>)}

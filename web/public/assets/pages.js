@@ -119,9 +119,7 @@
       let n = 0;
       cards.forEach(c => {
         const ok = q === 'all' || (q === 'budget' ? +c.dataset.price < 500 : c.dataset.tags.split(' ').includes(q));
-        const text = norm(c.textContent + ' ' + d.location);
-      const hit = ok && words.every((w) => text.includes(w));
-      c.hidden = !hit; if (hit) n++;
+        c.hidden = !ok; if (ok) n++;
       });
       setCount(n);
     }));
@@ -191,23 +189,23 @@
       });
     };
     const finish = () => {
+      // On the live site the answers are matched against real listings.
+      if (window.FYR_FORMS) {
+        window.fyrTrack && fyrTrack('quiz_complete', { level: answers[0], need: answers[1], who: answers[2], budget: answers[3], where: answers[4] });
+        location.href = '/search?fit=' + answers.map((a, n) => Q[n].o.findIndex(o => o[0] === a)).join('');
+        return;
+      }
       $('#qBar').style.width = '100%';
       $('#quizShell').hidden = true;
       const s = $('#matchSummary');
       s.innerHTML = answers.map(a => `<span class="badge green">${a}</span>`).join('');
       $('#matchResults').classList.add('show');
       window.fyrTrack && fyrTrack('quiz_complete', { level: answers[0], need: answers[1], who: answers[2], budget: answers[3], where: answers[4] });
-      $$('#matchResults .card').forEach((c, n) => {
-        const tag = document.createElement('span');
-        tag.className = 'match-score'; tag.textContent = `${[96, 91, 88][n]}% match`;
-        $('.card-media', c).appendChild(tag);
-      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     $('#qBack').addEventListener('click', () => { if (i > 0) { i--; render(); } });
     $('#qRestart').addEventListener('click', () => {
       answers.length = 0; i = 0;
-      $$('.match-score').forEach(m => m.remove());
       $('#matchResults').classList.remove('show');
       $('#quizShell').hidden = false; render();
     });
@@ -346,7 +344,7 @@
   }
 
   // ---------- Simple forms that just confirm ----------
-  [['#contactForm', '#contactDone'], ['#groupForm', '#groupDone'], ['#hostForm', '#hostDone'], ['#adForm', '#adDone']].forEach(([f, done]) => {
+  [['#contactForm', '#contactDone'], ['#groupForm', '#groupDone'], ['#hostForm', '#hostDone'], ['#adForm', '#adDone'], ['#giftForm', '#giftDone']].forEach(([f, done]) => {
     const form = $(f);
     if (!form) return;
     form.addEventListener('submit', e => {
@@ -373,7 +371,7 @@
         fields[key] = fields[key] ? fields[key] + ', ' + val : val;
       });
       btn.disabled = true;
-      fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form: type === 'host' ? 'host-lead' : 'group', fields }) })
+      fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form: type === 'host' ? 'host-lead' : type === 'gift' ? 'gift' : 'group', fields }) })
         .then(r => r.json()).then(r => { if (r.ok) finish(); else { btn.disabled = false; alert(r.error || 'Sorry, that didn’t send. Please try again.'); } })
         .catch(() => { btn.disabled = false; alert('Sorry, that didn’t send. Please try again.'); });
     });
@@ -391,7 +389,6 @@
     }));
     $('#gTo').addEventListener('input', e => { $('#gToPrev').textContent = e.target.value || 'someone special'; });
     $('#gMsg').addEventListener('input', e => { $('#gMsgPrev').textContent = e.target.value ? `“${e.target.value}”` : ''; });
-    $('#giftForm').addEventListener('submit', e => { e.preventDefault(); window.fyrTrack && fyrTrack('gift_card_checkout', { currency: 'GBP', value: +$('#gTotal').textContent.replace(/[^0-9]/g, '') }); $('[type="submit"]', e.target).textContent = 'Prototype: payment would open here'; });
   }
 })();
 

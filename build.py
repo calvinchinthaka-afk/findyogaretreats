@@ -66,7 +66,7 @@ def card(rid: str, data: dict, compare: bool) -> str:
           <button class="heart" aria-pressed="false" aria-label="Save to wishlist"><svg class="icon"><use href="#i-heart"/></svg></button>
         </div>
         <div class="card-body">
-          <div class="card-meta"><span class="loc"><svg class="icon"><use href="#i-pin"/></svg> {r['loc']}</span><span class="rating"><svg class="icon"><use href="#i-star"/></svg> {r['rating']} <span>({r['count']})</span></span></div>
+          <div class="card-meta"><span class="loc"><svg class="icon"><use href="#i-pin"/></svg> {r['loc']}</span></div>
           <h3><a href="{r['href']}">{r['title']}</a></h3>
           <div class="inclusions">{incl}</div>
           {policy}
@@ -258,8 +258,9 @@ def web_links(body: str) -> str:
     """index.html → /, about.html#x → /about#x (the Next.js site has no .html in its URLs)."""
     body = re.sub(r'href="index\.html(#[^"]*)?"', lambda m: f'href="/{m.group(1) or ""}"', body)
     body = re.sub(r'href="host-dashboard\.html(#[^"]*)?"', lambda m: f'href="/host{m.group(1) or ""}"', body)
+    body = body.replace('action="search.html"', 'action="/search"')
     body = re.sub(r'href="booking\.html[^"]*"', 'href="/search"', body)
-    return re.sub(r'href="([a-z0-9-]+)\.html(#[^"]*)?"', lambda m: f'href="/{m.group(1)}{m.group(2) or ""}"', body)
+    return re.sub(r'href="([a-z0-9-]+)\.html(\?[^"#]*)?(#[^"]*)?"', lambda m: f'href="/{m.group(1)}{m.group(2) or ""}{m.group(3) or ""}"', body)
 
 
 def export_web(pages: list[Path], data: dict) -> None:
@@ -274,7 +275,7 @@ def export_web(pages: list[Path], data: dict) -> None:
         if not meta.get("private"):
             raw = structured_data(meta, p.stem, expand_cards(body, data), json.loads((PARTIALS / "site.json").read_text()))
             obj = json.loads(raw[raw.index(">") + 1: raw.rindex("<")].replace("<\\/", "</"))
-            obj["@graph"] = [n for n in obj["@graph"] if n.get("@type") not in ("Organization", "WebSite") or "#host" in n.get("@id", "")]
+            obj["@graph"] = [n for n in obj["@graph"] if n.get("@type") not in ("Organization", "WebSite", "ItemList") or "#host" in n.get("@id", "")]
             ld = re.sub(r'(https://[^"/]+)/index\.html', r"\1/", json.dumps(obj, ensure_ascii=False))
             ld = re.sub(r'(https://[^"/]+/[a-z0-9-]+)\.html', r"\1", ld)
         doc = {

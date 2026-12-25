@@ -23,6 +23,7 @@ export interface Host {
   verification_status: "unverified" | "pending" | "verified" | "rejected" | "suspended"; trust_status: "new" | "standard" | "trusted";
   risk_score: number; commission_rate: number | null; referral_commission_rate: number | null; founding_host: boolean;
   insurance_expiry_date: string | null; review_note: string | null; is_sample: boolean; created_at: string;
+  application?: import("./host-application").HostApplication;
 }
 
 export type VerificationType = "id" | "bank" | "certificate" | "insurance" | "venue_call";
@@ -48,6 +49,7 @@ export interface RetreatContent {
 export interface Retreat extends RetreatContent {
   id: string; host_id: string; venue_id: string | null; slug: string; status: RetreatStatus; published_version_id: string | null;
   review_note: string | null; submitted_at: string | null; published_at: string | null; is_sample: boolean; created_at: string; updated_at: string;
+  price_check_url?: string | null; review_items?: { field: string; label: string; note: string; auto?: boolean }[];
 }
 
 export interface RetreatVersion {

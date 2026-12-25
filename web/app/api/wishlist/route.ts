@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
+import { safePath } from "@/lib/safe-next.ts";
 
 /** Heart button: adds or removes a retreat from the signed-in guest's wishlist, then goes back. */
 export async function POST(req: Request) {
   const form = await req.formData();
   const retreatId = String(form.get("retreat_id") ?? "");
   const backRaw = String(form.get("back") ?? "") || new URL(req.headers.get("referer") ?? "/", req.url).pathname;
-  const back = backRaw.startsWith("/") && !backRaw.startsWith("//") ? backRaw : "/wishlist";
+  const back = safePath(backRaw, "/wishlist");
   const v = await getViewer();
   if (!v) return NextResponse.redirect(new URL(`/signin?next=${encodeURIComponent(back)}`, req.url), 303);
   const db = admin();

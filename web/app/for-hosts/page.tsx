@@ -6,6 +6,7 @@ import { readContent } from "@/lib/content";
 import { getViewer } from "@/lib/auth";
 import { signIn, signUp, signInWithGoogle } from "@/app/actions/auth";
 import { COUNTRIES } from "@/lib/countries";
+import { safePath } from "@/lib/safe-next.ts";
 
 const c = readContent("for-hosts")!;
 
@@ -19,7 +20,7 @@ export default async function ForHosts({ searchParams }: Props) {
   const sp = await searchParams;
   const v = await getViewer();
   const up = sp.mode === "up";
-  const next = sp.next?.startsWith("/") ? sp.next : "/host";
+  const next = safePath(sp.next, "/host");
   // The page HTML is split around the sign-in panel: before it, the facts beside it, and the rest.
   const top = c.html.indexOf('<div class="wrap host-top">');
   const panelEnd = c.html.indexOf("</section>", c.html.indexOf("<!--/host-auth-->")) + "</section>".length;
@@ -54,7 +55,7 @@ export default async function ForHosts({ searchParams }: Props) {
           <form action={signInWithGoogle}><input type="hidden" name="next" value={up ? "/host/apply" : next} /><button type="submit" className="btn btn-outline btn-lg" style={{ width: "100%" }}>Continue with Google</button></form>
           <div className="or">or with email</div>
           <form action={up ? signUp : signIn} className="stack">
-            <input type="hidden" name="next" value={up ? "/host/apply" : sp.next?.startsWith("/") ? sp.next : ""} />
+            <input type="hidden" name="next" value={up ? "/host/apply" : safePath(sp.next, "")} />
             <input type="hidden" name="from" value="for-hosts" />
             {up && (
               <div className="form-grid">
