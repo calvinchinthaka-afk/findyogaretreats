@@ -17,7 +17,7 @@ grant usage on schema auth to anon; grant usage on schema public to anon, authen
 alter default privileges in schema public grant all on tables to anon, authenticated;
 `;
 await db.exec(stub);
-for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "migrations/0010_private_columns_and_onboarding.sql", "seed.sql"]) {
+for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "migrations/0010_private_columns_and_onboarding.sql", "migrations/0011_booking_options.sql", "seed.sql"]) {
   await db.exec(readFileSync(`${dir}/${f}`, "utf8"));
   console.log("ran", f);
 }
@@ -46,7 +46,7 @@ console.log("spots after capacity 15:", (await one("select spots_left from retre
 const role = async (r, uid, sql) => { await db.exec(`set role ${r}; select set_config('test.uid', '${uid}', false);`); try { await db.query(sql); return "ok"; } catch (e) { return e.message; } finally { await db.exec("reset role;"); } };
 const mustRead = ["select id, name, bio from hosts", "select title, details from retreats", "select name, region from venues", "select id from retreat_dates", "select id from retreat_room_options", "select display_name from teachers"];
 const mustBlock = ["website", "risk_score", "stripe_account_id", "commission_rate", "review_note", "application"].map((c) => `select ${c} from hosts`)
-  .concat("select wifi from venues", "select lat from venues", "select review_note from retreats", "select price_check_url from retreats", "select user_id from teachers", "select user_id from votes", "update profiles set email='x@x.test'");
+  .concat("select wifi from venues", "select lat from venues", "select review_note from retreats", "select price_check_url from retreats", "select booking_options from retreats", "select user_id from teachers", "select user_id from votes", "update profiles set email='x@x.test'");
 for (const r of ["anon", "authenticated"]) {
   for (const q of mustRead) { const m = await role(r, guest, q); if (m !== "ok") throw new Error(`${r} should be able to run "${q}": ${m}`); }
   for (const q of mustBlock) { const m = await role(r, guest, q); if (!/permission denied/.test(m)) throw new Error(`${r} must not run "${q}": ${m}`); }
@@ -66,3 +66,54 @@ console.log("host after window closed:", await as(hostUser, "select phone from g
 // role escalation
 try { await as(guest, "update profiles set roles = '{admin}' where id = auth.uid()"); console.log("roles now:", (await one("select roles from profiles where id=$1", [guest]))[0]); } catch (e) { console.log("role escalation blocked:", e.message.slice(0, 70)); }
 console.log("public sees draft retreats:", (await as(other, "select count(*) from retreats where status<>'live'"))[0]);
+
+// Booking options: rooms, open-all-year stays, last day to book, early bird checks and moving a booking.
+{
+  const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
+  const fails = async (fn, re, what) => { try { await fn(); } catch (e) { if (re.test(e.message)) return; throw new Error(`${what}: ${e.message}`); } throw new Error(`${what}: should have failed`); };
+  const date = async (from, len, cap, source, extra = "") => (await one(`insert into retreat_dates (retreat_id, start_date, end_date, capacity, price_pp_pence, deposit_pp_pence, source ${extra && ", " + extra.split("=")[0]}) values ($1, current_date + $2::int, current_date + $2::int + $3::int, $4, 100000, 20000, $5 ${extra && ", " + extra.split("=")[1]}) returning id, spots_left`, [d.rid, from, len, cap, source]))[0];
+  const spots = async (id) => (await one("select spots_left from retreat_dates where id=$1", [id]))[0].spots_left;
+  let n = 0;
+  const bk = async (dateId, guests, more = {}) => (await one("select create_booking($1::jsonb) id", [JSON.stringify({ ref: `FYR-T${++n}`, guest_id: guest, host_id: d.host_id, retreat_id: d.rid, retreat_date_id: dateId, guests_count: guests, total_pence: 1000, deposit_pence: 200, balance_pence: 800, balance_rule: "30_days_before", commission_rate: 0.12, cancellation_policy: "moderate", ...more })]))[0].id;
+  const room = async (kind, sleeps, qty) => (await one("insert into retreat_room_options (retreat_id, name, kind, sleeps, quantity) values ($1, $2, $2, $3, $4) returning id", [d.rid, kind, sleeps, qty]))[0].id;
+
+  const dbl = await room("private", 2, 2), dorm = await room("dorm", 6, 3);
+  const a = await date(100, 6, 10, "host");
+  await bk(a.id, 3, { room_option_id: dbl, extras: [{ id: "abc123", name: "Pickup", qty: 1, unit_pence: 3000 }], extras_pence: 3000 });
+  eq((await one("select rooms_left from rooms_left($1) where date_id=$2 and option_id=$3", [d.rid, a.id, dbl]))[0].rooms_left, 0, "three people need two doubles");
+  await fails(() => bk(a.id, 1, { room_option_id: dbl }), /not_enough_rooms/, "third double");
+  await bk(a.id, 3, { room_option_id: dorm });
+  await fails(() => bk(a.id, 1, { room_option_id: dorm }), /not_enough_rooms/, "fourth dorm bed");
+  eq(await spots(a.id), 4, "places left on the set date");
+
+  // Open stays: 4 places. A stay from day 200 to 206 and one from 203 to 209 share nights.
+  const o1 = await date(200, 6, 4, "open"), o2 = await date(203, 6, 4, "open"), o3 = await date(206, 6, 4, "open"), o4 = await date(212, 6, 4, "open");
+  const first = await bk(o1.id, 3);
+  eq([await spots(o1.id), await spots(o2.id), await spots(o3.id)], [1, 1, 4], "overlapping stays share places, the leaving day is free");
+  await fails(() => bk(o2.id, 2), /not_enough_places/, "overlapping stay is full");
+  await bk(o3.id, 2);
+  eq([await spots(o1.id), await spots(o2.id)], [1, 1], "the busiest night counts, not the sum");
+  await fails(() => bk(o1.id, 1, { extra_nights: 20, guests_count: 1 }).then(() => bk(o3.id, 2)), /not_enough_places/, "extra nights use places");
+  await db.query("update bookings set status='cancelled' where id=$1", [first]);
+  eq(await spots(o1.id), 3, "cancelling frees places (only the guest with extra nights is left)");
+  await fails(() => date(200, 6, 4, "open"), /unique|duplicate/, "one open stay per start day");
+
+  await fails(() => date(120, 6, 4, "host", "book_by=current_date - 1").then((x) => bk(x.id, 1)), /date_unavailable/, "after the last day to book");
+  await fails(() => date(120, 6, 4, "host", "early_price_pp_pence=90000"), /retreat_dates_early/, "early price needs an end day");
+
+  const from = await date(300, 6, 5, "host"), to = await date(320, 6, 5, "host"), full = await date(340, 6, 1, "host");
+  const m = await bk(from.id, 2);
+  const move = (dateId) => db.query("select move_booking($1, $2, (current_date + 290)::date)", [m, dateId]);
+  await fails(() => move(to.id), /cannot_move/, "unpaid booking can't move");
+  await db.query("update bookings set status='confirmed' where id=$1", [m]);
+  await fails(() => move(full.id), /not_enough_places/, "no room on the new date");
+  await move(to.id);
+  eq([await spots(from.id), await spots(to.id)], [5, 3], "places follow the booking");
+  await fails(() => move(from.id), /cannot_move/, "only one move");
+  for (const f of ["create_booking('{}'::jsonb)", "move_booking(gen_random_uuid(), gen_random_uuid(), null)", "rooms_left(gen_random_uuid())"]) {
+    await db.exec("revoke execute on all functions in schema public from authenticated;");
+    const msg = await role("anon", other, `select ${f}`);
+    if (!/permission denied/.test(msg)) throw new Error(`anon must not run ${f}: ${msg}`);
+  }
+  console.log("booking options: rooms, open stays, early bird, last day and moves all hold");
+}

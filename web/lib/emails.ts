@@ -12,7 +12,7 @@ export const INTERMEDIARY =
   "FindYogaRetreats is a booking intermediary, not a package organiser. Your contract for the retreat is with the host. " +
   "We hold your payments securely through Stripe until your retreat starts.";
 export const INSURANCE_TIP =
-  "We recommend separate travel insurance that covers cancellation, medical care and travel disruption. We don’t sell insurance or add-ons.";
+  "We recommend separate travel insurance that covers cancellation, medical care and travel disruption. We don’t sell insurance.";
 
 function refundRowsHtml(o: { policy: Policy; startDate: string; deposit: number; total: number; balanceDueDate: string | null }) {
   const fmt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -24,7 +24,7 @@ function refundRowsHtml(o: { policy: Policy; startDate: string; deposit: number;
 
 export interface BookingMailInfo {
   ref: string; retreatTitle: string; startDate: string; endDate: string; total: number; paid: number; deposit: number;
-  balanceDueDate: string | null; balanceRule: string; policy: Policy; coolingOffUntil: string | null; email: string; hostEmail: string;
+  balanceDueDate: string | null; balanceRule: string; policy: Policy; coolingOffUntil: string | null; extras?: string[]; email: string; hostEmail: string;
 }
 
 export async function bookingConfirmed(b: BookingMailInfo) {
@@ -32,6 +32,7 @@ export async function bookingConfirmed(b: BookingMailInfo) {
   await sendEmail(b.email, `Booking confirmed: ${b.retreatTitle}`,
     p(`Your place on <b>${esc(b.retreatTitle)}</b> (${dateRange(b.startDate, b.endDate)}) is confirmed. Reference <b>${b.ref}</b>.`) +
     rows([
+      ...(b.extras?.length ? [["You added", esc(b.extras.join(", "))] as [string, string]] : []),
       ["Total", money(b.total)], ["Paid today", money(b.paid)],
       ...(b.balanceDueDate ? [[`Balance due ${longDate(b.balanceDueDate)}`, money(b.total - b.paid)] as [string, string]] : []),
       ...(b.balanceRule === "on_arrival" && b.total > b.paid ? [["Paid to the host on arrival", money(b.total - b.paid)] as [string, string]] : []),
@@ -49,6 +50,11 @@ export async function bookingConfirmed(b: BookingMailInfo) {
 }
 
 export const notify = {
+  guestMoved: (to: string, title: string, ref: string, when: string, balanceDue: string | null) =>
+    sendEmail(to, `New dates for ${title}`, p(`Booking <b>${ref}</b> for ${esc(title)} has moved to <b>${when}</b>. The price is the same.`) +
+      (balanceDue ? p(`Your balance is now due by <b>${longDate(balanceDue)}</b>.`) : "") + p("Please fill in your pre-arrival form again with your new travel times.") + button(site(`/booking/${ref}`), "View booking")),
+  hostMoved: (to: string, title: string, ref: string, when: string) =>
+    sendEmail(to, `A booking for ${title} moved date`, p(`Booking ${ref} for <b>${esc(title)}</b> moved to <b>${when}</b>. The old place is free again.`) + button(site("/host/bookings"), "Open your bookings")),
   hostCancelled: (to: string, title: string, ref: string) =>
     sendEmail(to, `A booking for ${title} was cancelled`, p(`Booking ${ref} for <b>${esc(title)}</b> was cancelled and the place is free again.`) + button(site("/host/bookings?tab=cancelled"), "See bookings")),
   guestCancelled: (to: string, title: string, ref: string, refund: number, reason?: string) =>

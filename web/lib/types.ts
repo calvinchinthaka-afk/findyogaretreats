@@ -49,7 +49,7 @@ export interface RetreatContent {
 export interface Retreat extends RetreatContent {
   id: string; host_id: string; venue_id: string | null; slug: string; status: RetreatStatus; published_version_id: string | null;
   review_note: string | null; submitted_at: string | null; published_at: string | null; is_sample: boolean; created_at: string; updated_at: string;
-  price_check_url?: string | null; review_items?: { field: string; label: string; note: string; auto?: boolean }[];
+  price_check_url?: string | null; booking_options?: import("./booking-options").BookingOptions | null; review_items?: { field: string; label: string; note: string; auto?: boolean }[];
 }
 
 export interface RetreatVersion {
@@ -58,10 +58,13 @@ export interface RetreatVersion {
 }
 
 export interface RoomOption { id: string; retreat_id: string; name: string; description: string | null; supplement_pence: number; sort: number; active: boolean;
-  kind: "shared" | "private" | "dorm" | "villa" | "tent"; bed: string | null; sleeps: number; size_m2: number | null; features: string[]; photos: string[] }
+  kind: "shared" | "private" | "dorm" | "villa" | "tent"; bed: string | null; sleeps: number; size_m2: number | null; features: string[]; photos: string[]; quantity?: number | null }
 export interface RetreatDate {
   id: string; retreat_id: string; start_date: string; end_date: string; capacity: number; price_pp_pence: number;
   deposit_pp_pence: number; spots_left: number; status: "open" | "closed" | "cancelled";
+  early_price_pp_pence?: number | null; early_until?: string | null; book_by?: string | null; source?: "host" | "open";
+  /** The full price while an early bird price is on (price_pp_pence is then what a guest pays today). */
+  full_price_pence?: number;
 }
 
 export type BookingStatus = "pending_payment" | "confirmed" | "cancelled" | "completed" | "expired";
@@ -73,6 +76,7 @@ export interface Booking {
   commission_rate: number; referral: boolean; cancellation_policy: Policy; status: BookingStatus; booked_at: string | null;
   cooling_off_until: string | null; card_region: CardRegion | null; stripe_payment_intent_ids: string[]; on_hold: boolean;
   hold_reason: string | null; cancelled_by: string | null; cancelled_at: string | null; cancel_reason: string | null; created_at: string;
+  extras?: import("./booking-options").BookedExtra[]; extras_pence?: number; extra_nights?: number; moved_from?: string | null; moved_at?: string | null;
 }
 
 export interface BookingGuestInfo {

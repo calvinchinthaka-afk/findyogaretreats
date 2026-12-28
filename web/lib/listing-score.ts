@@ -14,7 +14,7 @@ export function listingScore(c: Partial<RetreatContent>, extra: { rooms?: { phot
     row("programme", 10, !!(d.program?.length || len(d.program_intro) >= 80), "Describe the programme", "Guests want to know what each day looks like.", "#program_intro"),
     row("summary", 8, len(c.summary) >= 60, "Add a one-line summary", "At least 60 characters. It’s what Google shows.", "#summary"),
     row("included", 7, (c.inclusions?.length ?? 0) >= 4, "List what’s included", "At least 4 things. The first three show in search.", "#inclusions"),
-    row("rooms", 7, !!extra.rooms?.some((r) => r.photos?.length), "Add rooms with photos", "People choose the bed before the retreat.", "#rooms"),
+    row("rooms", 7, !!extra.rooms?.some((r) => r.photos?.length), "Add rooms with photos", "People choose the bed before the retreat.", "#step-rooms"),
     row("food", 6, !!(len(d.food_about) >= 40 && d.meals?.length), "Describe the food", "Say which meals and diets you cater for.", "#food_about"),
     row("dates", 5, (extra.upcomingDates ?? 0) > 0, "Add upcoming dates", "Nobody can book without one.", "#dates"),
     row("team", 5, !!d.team?.length, "Introduce your team", "Name, role and a few lines about each person.", "#team-editor"),

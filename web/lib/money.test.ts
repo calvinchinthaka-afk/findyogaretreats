@@ -73,7 +73,7 @@ test("cooling-off overrides a strict policy, then expires", () => {
 // ---------------------------------------------------------------------------
 test("deposit now, balance 30 days before", () => {
   const q = quote({ pricePp: 89000, depositPp: 18000, guests: 2, startDate: "2027-06-30", balanceRule: "30_days_before", bookedOn: "2027-01-10" });
-  assert.deepEqual(q, { total: 178000, payNow: 36000, balance: 142000, balanceDueDate: "2027-05-31", balanceOnArrival: false, payInFull: false });
+  assert.deepEqual(q, { stay: 178000, nights: 0, extras: 0, total: 178000, payNow: 36000, balance: 142000, balanceDueDate: "2027-05-31", balanceOnArrival: false, payInFull: false });
 });
 
 test("booking within 30 days takes full payment up front", () => {

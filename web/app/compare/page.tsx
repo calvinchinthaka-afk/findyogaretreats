@@ -1,3 +1,4 @@
+import { levelText } from "@/lib/retreat-details";
 import { photo, CARD } from "@/lib/photo.ts";
 import { Shell } from "@/components/Shell";
 import { searchRetreats, fromPrice, TYPE_LABEL } from "@/lib/retreats";
@@ -18,7 +19,7 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
     ["Balance", (r) => (r.balance_rule === "on_arrival" ? "On arrival" : "30 days before")],
     ["Next dates", (r) => r.dates.slice(0, 2).map((d) => dateRange(d.start_date, d.end_date)).join(" · ") || "—"],
     ["Type", (r) => r.types.map((t) => TYPE_LABEL[t]).join(", ") || "—"],
-    ["Level", (r) => r.level],
+    ["Level", (r) => levelText(r)],
     ["Included", (r) => r.inclusions.join(", ")],
     ["Cancellation", (r) => `${POLICY_LABEL[r.cancellation_policy]}: ${policySummary(r.cancellation_policy)}`],
     ["Host", (r) => <a href={`/hosts/${r.host.slug}`}>{r.host.name}</a>],

@@ -8,13 +8,13 @@ import { RefundTable } from "@/components/RefundTable";
 import { VerifiedTick } from "@/components/VerifiedTick";
 import { AsSeenIn } from "@/components/AsSeenIn";
 import { FALLBACK_IMG } from "@/components/RetreatCard";
-import { getRetreatBySlug, searchRetreats, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
-import { SectionNav, Accommodation, Included, Extras, Programme, Food, Team, Location, Travel, Faqs, WhyBook, MoreFromHost } from "@/components/RetreatSections";
-import { groupText, videoEmbed, type RetreatDetails } from "@/lib/retreat-details";
+import { getRetreatBySlug, roomsLeft, searchRetreats, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
+import { Character, SectionNav, Accommodation, Included, Extras, Programme, Food, Team, Location, Travel, Faqs, WhyBook, MoreFromHost } from "@/components/RetreatSections";
+import { ageText, groupText, levelText, videoEmbed, GUESTS, type RetreatDetails } from "@/lib/retreat-details";
 import { getViewer, isModerator } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { askHost } from "@/app/actions/messages";
-import { dateRange, money, POLICY_LABEL } from "@/lib/format";
+import { dateRange, longDate, money, POLICY_LABEL } from "@/lib/format";
 import { policySummary } from "@/lib/policy.ts";
 import { quote } from "@/lib/pricing.ts";
 import { env } from "@/lib/env";
@@ -45,8 +45,6 @@ const about = (r: NonNullable<Awaited<ReturnType<typeof getRetreatBySlug>>>, pri
 ]);
 const countryName = (code: string | null) => (code ? COUNTRIES.find(([c]) => c === code)?.[1] ?? code : null);
 
-const LEVEL: Record<string, string> = { all: "All levels", beginner: "Beginners welcome", intermediate: "Intermediate", advanced: "Advanced" };
-
 export default async function RetreatPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -72,6 +70,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
   const first = r.dates[0];
   const example = first ? quote({ pricePp: first.price_pp_pence, depositPp: first.deposit_pp_pence, guests: 1, startDate: first.start_date, balanceRule: r.balance_rule }) : null;
   const imgs = r.images.length ? r.images : [FALLBACK_IMG];
+  const rooms = r.room_options.some((o) => o.quantity) ? await roomsLeft(r.id) : {};
   let saved = false;
   if (viewer) saved = !!(await db.from("wishlist_items").select("retreat_id").eq("user_id", viewer.id).eq("retreat_id", r.id).maybeSingle()).data;
 
@@ -124,7 +123,9 @@ export default async function RetreatPage({ params, searchParams }: Props) {
             <section id="overview">
               <div className="glance">
                 <div><small>Duration</small><strong>{r.days} days</strong></div>
-                <div><small>Level</small><strong>{LEVEL[r.level] ?? r.level}</strong></div>
+                <div><small>Level</small><strong>{levelText(r)}{d.no_experience ? ". No experience needed" : ""}</strong></div>
+                {d.guests && d.guests !== "everyone" && <div><small>Who can come</small><strong>{GUESTS[d.guests]}</strong></div>}
+                {ageText(d) && <div><small>Ages</small><strong>{ageText(d)}</strong></div>}
                 {r.styles.length > 0 && <div><small>Yoga styles</small><strong>{r.styles.join(", ")}</strong></div>}
                 {r.types.length > 0 && <div><small>Type</small><strong>{r.types.map((t) => TYPE_LABEL[t] ?? t).join(", ")}</strong></div>}
                 {groupText(d) && <div><small>Group size</small><strong>{groupText(d)}</strong></div>}
@@ -135,6 +136,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               {r.summary && <p className="lede" style={{ fontSize: 19 }}>{r.summary}</p>}
               <h2>About this retreat</h2>
               <div className="r-desc">{(r.description ?? "").split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
+              <Character d={d} />
               {videoEmbed(d.video_url) && <div className="r-video"><iframe src={videoEmbed(d.video_url)!} title={`Video: ${r.title}`} loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
               <div className="host-line">
                 {r.host.photo_url ? <img className="host-av" {...photo(r.host.photo_url, THUMB)} alt={r.host.name} loading="lazy" /> : <span className="host-av">{r.host.name.charAt(0)}</span>}
@@ -155,7 +157,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
 
             <Accommodation r={r} />
             <Included r={r} d={d} />
-            <Extras d={d} />
+            <Extras d={d} options={r.booking_options} />
             <Programme d={d} />
             <Food d={d} />
             <Team d={d} />
@@ -165,9 +167,10 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               {r.dates.length ? (
                 <div className="table-wrap"><table className="data-table">
                   <thead><tr><th>Dates</th><th>Price per person</th><th>Deposit today</th><th>Places</th></tr></thead>
-                  <tbody>{r.dates.map((d) => <tr key={d.id}><td>{dateRange(d.start_date, d.end_date)}</td><td><b>{money(d.price_pp_pence)}</b></td><td>{money(d.deposit_pp_pence)}</td><td>{d.spots_left > 0 ? `${d.spots_left} left` : "Fully booked"}</td></tr>)}</tbody>
+                  <tbody>{r.dates.slice(0, 12).map((d) => <tr key={d.id}><td>{dateRange(d.start_date, d.end_date)}</td><td><b>{money(d.price_pp_pence)}</b>{d.full_price_pence && d.early_until && <><br /><small className="muted">Early bird until {longDate(d.early_until)}, then {money(d.full_price_pence)}</small></>}</td><td>{money(d.deposit_pp_pence)}</td><td>{d.spots_left > 0 ? `${d.spots_left} left` : "Fully booked"}</td></tr>)}</tbody>
                 </table></div>
               ) : <p className="muted">No dates open right now. <a href={`/hosts/${r.host.slug}`}>Follow {r.host.name}</a> to hear about new dates.</p>}
+              {r.dates.length > 12 && <p className="small mt-1">These are the first 12 dates. <a href="#book" style={{ textDecoration: "underline" }}>See every date in the booking box</a>.</p>}
               {r.room_options.length > 1 && <p className="small muted mt-1">Room choices: {r.room_options.map((o) => `${o.name}${o.supplement_pence ? ` (+${money(o.supplement_pence)} pp)` : ""}`).join(" · ")}</p>}
               <p className="small muted mt-1">Prices are in pounds and include everything listed. Guests pay no booking or card fees.{r.balance_rule === "on_arrival" ? " The rest is paid to the host when you arrive." : " The balance is due 30 days before the start; book within 30 days and you pay in full."}</p>
             </section>
@@ -177,6 +180,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               <p>{policySummary(r.cancellation_policy)}. Here’s exactly what you’d get back{first ? ` for the ${dateRange(first.start_date, first.end_date)} dates (1 guest)` : ""}:</p>
               {first && example && <RefundTable policy={r.cancellation_policy} startDate={first.start_date} deposit={example.payNow} total={r.balance_rule === "on_arrival" ? example.payNow : example.total} balanceDueDate={example.balanceDueDate} />}
               <p className="small muted mt-1">Book 14 or more days ahead and you also get a <b>72-hour cooling-off period</b> with a full refund. Book within 14 days and the booking is non-refundable. If the host cancels, you get everything back. <a href="/cancellation-policies" style={{ textDecoration: "underline" }}>How it works</a></p>
+              {r.booking_options?.moves && <p className="small muted"><b>Need a different date?</b> While you could still cancel for a full refund, you can move your booking once to another date at the same price. You do it yourself on your booking page.</p>}
             </section>
 
             <Location r={r} d={d} />
@@ -230,7 +234,8 @@ export default async function RetreatPage({ params, searchParams }: Props) {
             <BookBox slug={r.slug} balanceRule={r.balance_rule} policy={r.cancellation_policy} bookable={isBookable(r)} sample={r.is_sample}
               options={r.room_options.filter((o) => o.active).map((o) => ({ id: o.id, name: o.name, supplement: o.supplement_pence, sleeps: o.sleeps ?? 1, kind: o.kind ?? "shared", bed: o.bed }))}
               request={d.booking === "request"}
-              dates={r.dates.map((d) => ({ id: d.id, start: d.start_date, left: d.spots_left, price: d.price_pp_pence, deposit: d.deposit_pp_pence }))} />
+              dates={r.dates.map((d) => ({ id: d.id, start: d.start_date, left: d.spots_left, price: d.price_pp_pence, deposit: d.deposit_pp_pence, full: d.full_price_pence, earlyUntil: d.early_until }))}
+              extras={r.booking_options?.extras} night={r.booking_options?.night} rooms={rooms} />
           </aside>
         </div>
       </main>

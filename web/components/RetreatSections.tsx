@@ -2,6 +2,7 @@ import { photo, THUMB } from "@/lib/photo.ts";
 import { Icon } from "./Icon";
 import { MapEmbed } from "./MapEmbed";
 import { RetreatCard } from "./RetreatCard";
+import type { BookingOptions } from "@/lib/booking-options.ts";
 import { money } from "@/lib/format";
 import { britishTime } from "@/lib/seo.ts";
 import { BEDS, ROOM_KINDS, ELECTRICITY, type RetreatDetails } from "@/lib/retreat-details";
@@ -14,7 +15,7 @@ const Para = ({ text }: { text?: string }) => (text ? <div className="r-desc">{t
 export function SectionNav({ d, r, hasReviews }: { d: RetreatDetails; r: R; hasReviews: boolean }) {
   const items: [string, string, boolean][] = [
     ["overview", "Overview", true], ["rooms", "Accommodation", r.room_options.length > 0], ["included", "Included", true],
-    ["programme", "Programme", !!(d.program?.length || d.program_intro)], ["food", "Food", !!(d.food_about || d.meals?.length)],
+    ["programme", "Programme", !!(d.program?.length || d.program_intro)], ["food", "Food", !!(d.food_about || d.meals?.length || d.drinks?.length || d.diets?.length)],
     ["team", "Team", !!d.team?.length], ["location", "Location", true], ["travel", "Getting there", true], ["host", "Host", true],
     ["reviews", "Reviews", hasReviews], ["faqs", "FAQs", true],
   ];
@@ -65,13 +66,33 @@ export function Included({ r, d }: { r: R; d: RetreatDetails }) {
   );
 }
 
-export function Extras({ d }: { d: RetreatDetails }) {
-  if (!d.extras?.length) return null;
+/** What makes it special, the mood and who it suits. */
+export function Character({ d }: { d: RetreatDetails }) {
+  const blocks: [string, string[] | undefined][] = [["The mood", d.atmosphere], ["Good for", d.suits], ["Surroundings", d.surroundings]];
+  if (!d.special && !blocks.some(([, x]) => x?.length)) return null;
+  return (
+    <div className="character">
+      {d.special && <><h3>What makes it special</h3><Para text={d.special} /></>}
+      {blocks.map(([h, x]) => x?.length ? <div key={h}><h3>{h}</h3><Chips items={x} /></div> : null)}
+    </div>
+  );
+}
+
+export function Extras({ d, options }: { d: RetreatDetails; options?: BookingOptions | null }) {
+  const sold = options?.extras ?? [], night = options?.night;
+  if (!d.extras?.length && !sold.length && !night) return null;
   return (
     <section id="extras">
       <h2>Optional extras</h2>
-      <p className="muted" style={{ marginTop: -6 }}>Not part of the price. You arrange and pay for these with the host.</p>
-      <div className="table-wrap"><table className="data-table"><tbody>{d.extras.map((x) => <tr key={x.name}><td><b>{x.name}</b>{x.about && <><br /><small className="muted">{x.about}</small></>}</td><td style={{ textAlign: "right" }}>{x.price || "Ask the host"}</td></tr>)}</tbody></table></div>
+      {(sold.length > 0 || night) && <>
+        <p className="muted" style={{ marginTop: -6 }}>Add these when you book. They’re paid for with your booking and follow the same refund rules.</p>
+        <div className="table-wrap"><table className="data-table"><tbody>
+          {night && <tr><td><b>Extra nights</b><br /><small className="muted">Up to {night.max} after the retreat ends</small></td><td style={{ textAlign: "right" }}>{money(night.price_pence)}<br /><small className="muted">per person, per night</small></td></tr>}
+          {sold.map((x) => <tr key={x.id}><td><b>{x.name}</b>{x.about && <><br /><small className="muted">{x.about}</small></>}</td><td style={{ textAlign: "right" }}>{money(x.price_pence)}<br /><small className="muted">per {x.per}</small></td></tr>)}
+        </tbody></table></div>
+      </>}
+      {!!d.extras?.length && <p className="muted" style={{ marginTop: sold.length || night ? 18 : -6 }}>{sold.length || night ? "You can also arrange these with the host, and pay them there." : "Not part of the price. You arrange and pay for these with the host."}</p>}
+      {!!d.extras?.length && <div className="table-wrap"><table className="data-table"><tbody>{d.extras.map((x) => <tr key={x.name}><td><b>{x.name}</b>{x.about && <><br /><small className="muted">{x.about}</small></>}</td><td style={{ textAlign: "right" }}>{x.price || "Ask the host"}</td></tr>)}</tbody></table></div>}
     </section>
   );
 }
@@ -85,8 +106,8 @@ export function Programme({ d }: { d: RetreatDetails }) {
       <Para text={d.program_intro} />
       {d.program?.length ? (
         <details className="prog" open={d.program.length <= 3}>
-          <summary>View the detailed day-by-day programme</summary>
-          <ol className="prog-days">{d.program.map((day, i) => <li key={i}><h3>{day.title}</h3><ul>{day.items.map((it, j) => <li key={j}>{it}</li>)}</ul></li>)}</ol>
+          <summary>{d.same_every_day ? "See what each day looks like" : "View the detailed day-by-day programme"}</summary>
+          <ol className="prog-days">{d.program.map((day, i) => <li key={i}><h3>{day.title}</h3>{day.photo && <img className="prog-photo" {...photo(day.photo, "(max-width: 700px) 92vw, 420px")} alt={day.title} loading="lazy" />}<ul>{day.items.map((it, j) => <li key={j}>{it}</li>)}</ul></li>)}</ol>
         </details>
       ) : null}
       <p className="small muted">Programmes can change a little with the weather and the group.</p>
@@ -95,7 +116,7 @@ export function Programme({ d }: { d: RetreatDetails }) {
 }
 
 export function Food({ d }: { d: RetreatDetails }) {
-  if (!d.food_about && !d.meals?.length && !d.diets?.length) return null;
+  if (!d.food_about && !d.meals?.length && !d.diets?.length && !d.drinks?.length) return null;
   return (
     <section id="food">
       <h2>Food</h2>
@@ -103,6 +124,7 @@ export function Food({ d }: { d: RetreatDetails }) {
       {d.food_photos?.length ? <div className="food-photos">{d.food_photos.slice(0, 6).map((u, i) => <img key={u} {...photo(u, "(max-width: 700px) 46vw, 260px")} alt={`Food at the retreat, photo ${i + 1}`} loading="lazy" />)}</div> : null}
       <div className="grid-2 mt-1">
         {d.meals?.length ? <div><h3>Meals provided</h3><Chips items={d.meals} /></div> : null}
+        {d.drinks?.length ? <div><h3>Drinks included</h3><Chips items={d.drinks} /></div> : null}
         {d.diets?.length ? <div><h3>Diets catered for</h3><Chips items={d.diets} /></div> : null}
       </div>
       <p className="small muted">Allergies or special diets? Tell the host when you book so they can confirm.</p>
@@ -146,7 +168,7 @@ export function Location({ r, d }: { r: R; d: RetreatDetails }) {
 
 export function Travel({ r, d }: { r: R; d: RetreatDetails }) {
   const power = r.country ? ELECTRICITY[r.country] : undefined;
-  const blocks: [string, string | undefined][] = [["By air", d.by_air], ["Airport transfers", d.transfers], ["By train", d.by_train], ["By bus", d.by_bus], ["By car", d.by_car], ["Visas", d.visa]];
+  const blocks: [string, string | undefined][] = [["By air", d.by_air], ["Airport transfers", d.transfers], ["By train", d.by_train], ["By bus", d.by_bus], ["By taxi", d.by_taxi], ["By car", d.by_car], ["Visas", d.visa], ["Vaccinations", d.vaccinations]];
   return (
     <section id="travel">
       <h2>Getting there and good to know</h2>
@@ -160,7 +182,7 @@ export function Travel({ r, d }: { r: R; d: RetreatDetails }) {
         {d.seasonal ? <div className="panel"><h3>Seasons</h3><Para text={d.seasonal} /></div> : null}
         <div className="panel"><h3>Weather</h3>{d.weather ? <Para text={d.weather} /> : <p className="small">Ask Emily what the weather is like in {r.location ?? r.country} for your dates.</p>}</div>
         {power && <div className="panel"><h3>Electricity and plugs</h3><p className="small">Plug type {power.plugs}, {power.volts}. {power.plugs.includes("G") ? "Same plugs as the UK." : "Bring a travel adapter for UK plugs."}</p></div>}
-        <div className="panel"><h3>Travel insurance</h3><p className="small">We recommend travel insurance that covers cancellation, medical care and any activities you’ll do, such as surfing or hiking. Buy it when you book so you’re covered if plans change.</p></div>
+        <div className="panel"><h3>Travel insurance</h3><p className="small">{d.insurance === "required" && <b>The host asks every guest to have travel insurance. </b>}We recommend travel insurance that covers cancellation, medical care and any activities you’ll do, such as surfing or hiking. Buy it when you book so you’re covered if plans change.</p></div>
         <div className="panel"><h3>Travelling responsibly</h3><p className="small">Choose direct flights or the train where you can, bring a refillable bottle, respect local customs and dress codes, and spend money with local businesses. Small things add up.</p></div>
       </div>
       {!d.airports?.length && !blocks.some(([, t]) => t) && <p className="muted">The host hasn’t added travel details yet. Ask them, or ask Emily.</p>}

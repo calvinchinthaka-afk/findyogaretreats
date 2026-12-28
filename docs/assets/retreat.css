@@ -367,3 +367,19 @@
   .gallery.g-3 img { grid-row: auto; }
   .gallery.g-4 img:nth-child(4) { grid-column: auto; }
 }
+
+/* Extras in the booking box */
+.add-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.add-row > div:first-child { min-width: 0; }
+.add-row b { font-weight: 500; font-size: 15px; display: block; }
+.add-row small { color: var(--ink-3); font-size: 13px; line-height: 1.35; display: block; }
+.add-extras { margin-top: 14px; }
+.add-extras > summary { cursor: pointer; font-weight: 500; font-size: 15px; padding: 10px 0; }
+.stepper { display: flex; align-items: center; flex: none; gap: 2px; }
+.stepper button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--ink); font-size: 19px; line-height: 1; cursor: pointer; }
+.stepper button:disabled { opacity: .35; cursor: default; }
+.stepper output { min-width: 28px; text-align: center; }
+.early-note { margin: 10px 0 0; }
+.character h3 { margin: 18px 0 6px; }
+.prog-photo { width: 100%; max-width: 420px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius); margin: 4px 0 12px; }
+.r-actions button { min-width: 44px; min-height: 44px; justify-content: center; }

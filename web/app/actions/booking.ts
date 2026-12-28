@@ -5,22 +5,25 @@ import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
 import { getViewer, isModerator } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { getRetreatBySlug, isBookable } from "@/lib/retreats";
-import { quote } from "@/lib/pricing.ts";
-import { loadBooking, newRef, startCheckout, cancelBooking } from "@/lib/bookings";
+import { getRetreatBySlug, getRetreatById, isBookable } from "@/lib/retreats";
+import { chosenExtras, chosenNights, moveBlock } from "@/lib/booking-options.ts";
+import { moveOptions } from "@/lib/moves";
+import { addDays, today } from "@/lib/format";
+import { BALANCE_DAYS, quote } from "@/lib/pricing.ts";
+import { loadBooking, newRef, startCheckout, cancelBooking, afterMove } from "@/lib/bookings";
 
 const Details = z.object({
   slug: z.string(), date: z.string().uuid(), room: z.string().optional(), guests: z.coerce.number().int().min(1).max(8),
   first_name: z.string().trim().min(1).max(80), last_name: z.string().trim().min(1).max(80),
   country: z.string().trim().length(2), phone: z.string().trim().min(6).max(40),
   date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  agree: z.literal("on"),
+  agree: z.literal("on"), extras: z.string().max(600).optional(), nights: z.string().max(3).optional(), expect: z.coerce.number().int(),
 });
 
 /** Checkout step 1: saves the booking-stage details, holds the places and opens Stripe. */
 export async function startBooking(formData: FormData) {
   const raw = Object.fromEntries(formData) as Record<string, string>;
-  const back = `/book/${raw.slug}?date=${raw.date}&room=${raw.room ?? ""}&guests=${raw.guests}`;
+  const back = `/book/${raw.slug}?date=${raw.date}&room=${raw.room ?? ""}&guests=${raw.guests}&extras=${encodeURIComponent(raw.extras ?? "")}&nights=${encodeURIComponent(raw.nights ?? "")}`;
   const v = await getViewer();
   if (!v) redirect(`/signin?next=${encodeURIComponent(back)}`);
   const parsed = Details.safeParse(raw);
@@ -31,7 +34,11 @@ export async function startBooking(formData: FormData) {
   const date = r?.dates.find((x) => x.id === d.date);
   if (!r || !date || !isBookable(r)) redirect(`${back}&error=unavailable`);
   const opt = r.room_options.find((o) => o.id === d.room) ?? r.room_options[0];
-  const q = quote({ pricePp: date.price_pp_pence, depositPp: date.deposit_pp_pence, supplementPp: opt?.supplement_pence ?? 0, guests: d.guests, startDate: date.start_date, balanceRule: r.balance_rule });
+  const extras = chosenExtras(d.extras, r.booking_options, d.guests), nights = chosenNights(d.nights, r.booking_options);
+  const q = quote({ pricePp: date.price_pp_pence, depositPp: date.deposit_pp_pence, supplementPp: opt?.supplement_pence ?? 0, guests: d.guests, startDate: date.start_date, balanceRule: r.balance_rule,
+    extras, nights, nightPp: r.booking_options?.night?.price_pence });
+  // An early bird price can end, or a host can change a price, while this page is open. Never charge a total the guest hasn't seen.
+  if (q.total !== d.expect) redirect(`${back}&error=price`);
 
   // Host referral link (/r/<host>) gives the host a lower commission on guests they bring.
   const referral = (await cookies()).get("fyr_ref")?.value === r.host_id;
@@ -46,8 +53,9 @@ export async function startBooking(formData: FormData) {
     room_option_id: opt?.id ?? "", room_choice: opt?.name ?? null, guests_count: d.guests,
     total_pence: q.total, deposit_pence: q.payNow, balance_pence: q.total - q.payNow, balance_due_date: q.balanceDueDate ?? "",
     balance_rule: r.balance_rule, commission_rate: rate, referral, cancellation_policy: r.cancellation_policy,
+    extras, extras_pence: q.extras + q.nights, extra_nights: nights,
   } });
-  if (error) redirect(`${back}&error=${/not_enough_places/.test(error.message) ? "full" : /date_unavailable/.test(error.message) ? "unavailable" : "server"}`);
+  if (error) redirect(`${back}&error=${/not_enough_places/.test(error.message) ? "full" : /not_enough_rooms|room_unavailable/.test(error.message) ? "room" : /date_unavailable/.test(error.message) ? "unavailable" : "server"}`);
 
   const b = (await loadBooking({ id: id as string }))!;
   redirect(await startCheckout(b, q.payInFull ? "full" : "deposit"));
@@ -74,6 +82,23 @@ export async function guestCancel(formData: FormData) {
   if (formData.get("confirm") !== "yes") redirect(`/booking/${b.ref}?error=confirm`);
   try { await cancelBooking(b, "guest"); } catch (e) { redirect(`/booking/${b.ref}?error=${encodeURIComponent((e as Error).message)}`); }
   redirect(`/booking/${b.ref}?cancelled=1`);
+}
+
+/** Moves a booking to another date of the same retreat, once, at the same price. */
+export async function guestMove(formData: FormData) {
+  const { b } = await bookingFor(String(formData.get("ref")), "guest");
+  const bad = (msg: string): never => redirect(`/booking/${b.ref}?error=${encodeURIComponent(msg)}#move`);
+  const r = await getRetreatById(b.retreat_id);
+  const stop = moveBlock(b, b.date.start_date, r?.booking_options, today());
+  if (!r || stop) bad(stop ?? "This booking can’t be moved.");
+  const to = (await moveOptions(b, r!)).find((d) => d.id === formData.get("date"));
+  if (!to) bad("Choose one of the dates in the list.");
+  if (formData.get("confirm") !== "yes") bad("Please tick the box to confirm the new date.");
+  const due = b.balance_due_date ? addDays(to!.start_date, -BALANCE_DAYS) : null;
+  const { error } = await admin().rpc("move_booking", { p_booking: b.id, p_date: to!.id, p_balance_due: due });
+  if (error) bad(/not_enough/.test(error.message) ? "Those places were just taken. Please choose another date." : "We couldn’t move your booking. Please try again, or message your host.");
+  await afterMove(b.id);
+  redirect(`/booking/${b.ref}?moved=1`);
 }
 
 export async function hostCancel(formData: FormData) {

@@ -1,5 +1,6 @@
 import { env, isConfigured } from "@/lib/env";
 import { admin } from "@/lib/supabase/server";
+import { extendOpenCalendars } from "@/lib/open-calendar";
 import { expireStaleCheckouts, releaseDuePayouts, runEmailJobs } from "@/lib/bookings";
 
 // Called every hour by Supabase pg_cron (see supabase/migrations/0009_scheduled_jobs.sql)
@@ -26,7 +27,8 @@ async function run(req: Request) {
   const expired = await expireStaleCheckouts();
   const emails = await runEmailJobs();
   const payouts = await releaseDuePayouts();
-  return Response.json({ expired, emails, ...payouts });
+  const calendars = await extendOpenCalendars();
+  return Response.json({ expired, emails, calendars, ...payouts });
 }
 
 export const POST = run;

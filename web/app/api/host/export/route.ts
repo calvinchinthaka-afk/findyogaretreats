@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   const board = b;
   const room = (id: string | null) => board.rooms.find((r) => r.id === id)?.name ?? "";
   const cols: [string, (g: BoardGuest) => unknown][] = [
-    ["Name", (g) => g.name], ["Country", (g) => g.country], ["Guests", (g) => g.guests], ["Room choice", (g) => g.roomChoice], ["Room", (g) => room(g.roomId)],
+    ["Name", (g) => g.name], ["Country", (g) => g.country], ["Guests", (g) => g.guests], ["Room choice", (g) => g.roomChoice], ["Added", (g) => g.extras.join(", ")], ["Room", (g) => room(g.roomId)],
     ["Payment", (g) => g.payment], ["Paid £", (g) => (g.paid / 100).toFixed(2)], ["Total £", (g) => (g.total / 100).toFixed(2)],
     ["Arrival", (g) => g.arrival], ["Departure", (g) => g.departure], ["Flight", (g) => g.flight], ["Pickup", (g) => (g.pickup === null ? "" : g.pickup ? "yes" : "no")],
     ["Diet", (g) => g.dietary], ["Allergies", (g) => g.allergies], ["Health", (g) => g.health], ["Yoga level", (g) => g.yogaLevel],

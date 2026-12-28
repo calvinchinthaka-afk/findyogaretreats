@@ -3,7 +3,6 @@ import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
 import { StatusBadge } from "@/components/StatusBadge";
 import { RetreatEditor } from "@/components/RetreatEditor";
-import { ListingScore } from "@/components/ListingScore";
 import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { getRetreatById } from "@/lib/retreats";
@@ -30,9 +29,7 @@ export default async function EditRetreat({ params, searchParams }: { params: Pr
       <div className="wrap side-layout">
         <SideNav viewer={v} current="/host/retreats" area="host" />
         <main>
-          <div className="pane-head"><div><h1>{open?.content.title ?? r.title}</h1><div className="status-line"><StatusBadge status={r.status} />{open && <StatusBadge status={open.status === "in_review" ? "in_review" : open.status} />}<a href={`/retreats/${r.slug}`} style={{ textDecoration: "underline" }}>{r.status === "live" ? "View live page" : "Preview"}</a></div></div></div>
-          {sp.saved === "submitted" && <p className="notice"><b>Sent for review.</b> Moderators have been emailed. {r.status === "live" ? "Guests keep seeing the current version until it’s approved." : ""}</p>}
-          {sp.saved && sp.saved !== "submitted" && <p className="notice">Saved.</p>}
+          <div className="pane-head"><div><h1>{open?.content.title ?? r.title}</h1><div className="status-line"><StatusBadge status={r.status} />{open && open.status !== r.status && <StatusBadge status={open.status} />}<a href={`/retreats/${r.slug}`} style={{ textDecoration: "underline" }}>{r.status === "live" ? "View live page" : "Preview"}</a></div></div></div>
           {sp.error && <p className="notice error">{sp.error}</p>}
           {open?.status === "changes_needed" && <p className="notice warn"><b>Changes needed:</b> {open.note}</p>}
           {(() => {
@@ -41,7 +38,7 @@ export default async function EditRetreat({ params, searchParams }: { params: Pr
             return (
               <div className="panel review-todo">
                 <h2>To do from our review</h2>
-                <p className="muted small">{r.status === "live" ? "Your listing is still live." : "Your listing is off the site until these are fixed."} Make the changes below, then press “Send for review”.</p>
+                <p className="muted small">{r.status === "live" ? "Your listing is still live." : "Your listing is off the site until these are fixed."} Make the changes below, then send it again from the last step, “Check and send”.</p>
                 <ol>{todo.map((t) => <li key={t.field}><b>{t.label}</b><span>{t.note}</span></li>)}</ol>
                 {r.review_note && <p className="small"><b>Note from our team:</b> {r.review_note}</p>}
               </div>
@@ -50,8 +47,7 @@ export default async function EditRetreat({ params, searchParams }: { params: Pr
           {open && open.scan_flags.length > 0 && <p className="notice warn"><b>Please check:</b> our scanner found possible contact details or links, which aren’t allowed: {open.scan_flags.map((f) => `“${f.match}” (${f.field})`).join(", ")}.</p>}
           {r.status === "live" && v.host.verification_status === "verified" && !v.host.payouts_enabled && <p className="notice warn">Guests can’t book until you <a href="/host/payouts">set up payouts</a>.</p>}
           {v.host.verification_status !== "verified" && <p className="notice warn">Your retreat can be approved once <a href="/host/verification">your verification</a> is complete.</p>}
-          <ListingScore r={r} content={open?.content ?? r} />
-          <RetreatEditor r={r} content={open?.content} userId={v.id} venues={(venues ?? []) as Venue[]} booked={booked} />
+          <RetreatEditor r={r} content={open?.content} versionStatus={open?.status ?? null} userId={v.id} venues={(venues ?? []) as Venue[]} booked={booked} />
         </main>
       </div>
     </Shell>

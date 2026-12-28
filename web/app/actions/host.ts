@@ -1,20 +1,21 @@
 "use server";
-import { detailsFromForm, detailsText, ROOM_KINDS, BEDS, ROOM_FEATURES } from "@/lib/retreat-details";
+import { isPhotoUrl, ROOM_KINDS, BEDS, ROOM_FEATURES } from "@/lib/retreat-details";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
 import { addRole, getViewer, moderatorEmails, requireHost } from "@/lib/auth";
 import { env, isConfigured } from "@/lib/env";
 import { stripe } from "@/lib/stripe";
 import { notify } from "@/lib/emails";
-import { slugify, today } from "@/lib/format";
+import { longDate, slugify, today } from "@/lib/format";
 import { minDepositPence } from "@/lib/money.ts";
 import { scanFields } from "@/lib/scan.ts";
-import { contentOf } from "@/lib/retreat-content.ts";
+import { contentFromForm, isPublished, scanContent, submitProblems } from "@/lib/retreat-form.ts";
+import { openFromForm, pence, rulesFromForm } from "@/lib/booking-options.ts";
+import { syncOpenDates } from "@/lib/open-calendar";
 import { applicationFromForm } from "@/lib/host-application.ts";
 import { recomputeHostStatus, syncStripeAccount } from "@/lib/verification";
 import { LANGS } from "@/lib/teachers";
-import type { Retreat, RetreatContent } from "@/lib/types";
+import type { Retreat } from "@/lib/types";
 
 const str = (f: FormData, k: string, max = 500) => String(f.get(k) ?? "").trim().slice(0, max) || null;
 /** Back to the form with a message. The message goes before any #section, or the page never receives it. */
@@ -202,154 +203,193 @@ export async function saveVenue(f: FormData) {
 // ---------------------------------------------------------------------------
 // Retreat listing: content goes through moderation as a version; the last
 // approved version stays live while a new one is reviewed.
+// These are called by the form in the browser and answer with a result, so a
+// mistake never wipes what the host has typed.
 // ---------------------------------------------------------------------------
-const list = (f: FormData, k: string) => String(f.get(k) ?? "").split(/\n|,/).map((x) => x.trim()).filter(Boolean).slice(0, 30);
+export type SaveResult = { ok: true; note?: string } | { ok: false; error: string };
+const no = (error: string): SaveResult => ({ ok: false, error });
+const contacts = (text: string): SaveResult | null => {
+  const found = scanFields({ text });
+  return found.length ? no(`Please remove contact details or links (${found.map((x) => x.match).join(", ")}). Guests message you through FindYogaRetreats.`) : null;
+};
 
-const Content = z.object({
-  title: z.string().trim().min(5, "Add a title (5+ characters)").max(120),
-  summary: z.string().trim().max(300).nullable(), description: z.string().trim().max(20000).nullable(),
-  country: z.string().trim().max(80).nullable(), location: z.string().trim().max(120).nullable(),
-  level: z.enum(["all", "beginner", "intermediate", "advanced"]), days: z.coerce.number().int().min(1).max(60),
-  cancellation_policy: z.enum(["flexible", "moderate", "strict"]), balance_rule: z.enum(["30_days_before", "on_arrival"]),
-});
-
-export async function saveListing(f: FormData) {
-  const v = await requireHost();
-  const db = admin();
-  const id = str(f, "id", 40);
-  const intent = String(f.get("intent") ?? "save");
-  const back = id ? `/host/retreats/${id}` : "/host/retreats/new";
-  const parsed = Content.safeParse({
-    title: str(f, "title", 120) ?? "", summary: str(f, "summary", 300), description: str(f, "description", 20000), country: str(f, "country", 80),
-    location: str(f, "location", 120), level: f.get("level"), days: f.get("days"), cancellation_policy: f.get("cancellation_policy"), balance_rule: f.get("balance_rule"),
-  });
-  if (!parsed.success) fail(back, parsed.error!.issues[0].message);
-  const content: RetreatContent = {
-    ...parsed.data!, styles: list(f, "styles"), inclusions: list(f, "inclusions"),
-    types: f.getAll("types").map(String).filter((t) => ["beginner", "women_only", "meditation_silent", "detox_wellness", "surf_yoga", "luxury", "teacher_training"].includes(t)),
-    images: f.getAll("images").map(String).filter((u) => u.startsWith("https://")).slice(0, 24),
-  };
-  const venueId = str(f, "venue_id", 40);
-  const flags = scanFields({ title: content.title, summary: content.summary, description: content.description, inclusions: content.inclusions });
-
-  let retreat: Retreat | null = null;
-  if (id) {
-    retreat = (await db.from("retreats").select("*").eq("id", id).single<Retreat>()).data;
-    if (!retreat || retreat.host_id !== v.host.id) redirect("/host/retreats");
-  } else {
-    retreat = (await db.from("retreats").insert({ ...content, host_id: v.host.id, venue_id: venueId, slug: await uniqueSlug("retreats", content.title), status: "draft" }).select("*").single<Retreat>()).data;
-    if (!retreat) fail(back, "Couldn’t save. Please try again.");
-  }
-  const r = retreat!;
-  const priceLink = str(f, "price_check_url", 400);
-  if (priceLink && !webLink(priceLink)) fail(back, "The price link doesn’t look like a web address. Use one like https://yoursite.com/retreat.");
-  await db.from("retreats").update({ venue_id: venueId, price_check_url: webLink(priceLink) }).eq("id", r.id);
-  // Never-published retreats keep their working copy on the retreat itself (nobody else can see it).
-  if (!r.published_version_id) await db.from("retreats").update({ ...content, updated_at: new Date().toISOString() }).eq("id", r.id);
-
-  // One open version at a time: update it, or start a new one.
-  const { data: open } = await db.from("retreat_versions").select("id, status, content, scan_flags").eq("retreat_id", r.id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const submitting = intent === "submit";
-  // The page details (programme, food, team…) are saved from their own form: carry them over, with any flags on them.
-  const details = (open?.content as RetreatContent | undefined)?.details ?? r.details;
-  const detailFlags = ((open?.scan_flags as { field: string }[] | undefined) ?? []).filter((x) => x.field === "details");
-  const row = { content: { ...content, ...(details ? { details } : {}) }, scan_flags: [...flags, ...detailFlags], status: submitting ? "in_review" : open?.status === "in_review" ? "in_review" : "draft", ...(submitting ? { submitted_at: new Date().toISOString() } : {}) };
-  let versionId: string;
-  if (open) { await db.from("retreat_versions").update(row).eq("id", open.id); versionId = open.id; }
-  else versionId = (await db.from("retreat_versions").insert({ ...row, retreat_id: r.id, created_by: v.id }).select("id").single()).data!.id;
-
-  if (submitting) {
-    if (r.status !== "live") await db.from("retreats").update({ status: "in_review", submitted_at: new Date().toISOString() }).eq("id", r.id);
-    await notify.moderators(await moderatorEmails(), `Listing to review: ${content.title}`, `/moderate/retreats/${r.id}?version=${versionId}`,
-      `${v.host.name} ${r.published_version_id ? "changed a live listing" : "submitted a new listing"}${flags.length ? ` (${flags.length} automatic flag${flags.length > 1 ? "s" : ""})` : ""}.`);
-  }
-  redirect(`/host/retreats/${r.id}?saved=${submitting ? "submitted" : "draft"}`);
+/** Step one of a new retreat: just enough to have something to save into. */
+export async function startRetreat(f: FormData) {
+  const v = await requireHost("/host/retreats/new");
+  const title = str(f, "title", 120);
+  if (!title || title.length < 5) fail("/host/retreats/new", "Add a title of at least 5 characters. You can change it later.");
+  const days = Math.max(1, Math.min(60, Math.round(Number(f.get("days"))) || 7));
+  const { data: venue } = await admin().from("venues").select("id").eq("host_id", v.host.id).limit(1).maybeSingle();
+  const { data: r } = await admin().from("retreats").insert({ host_id: v.host.id, venue_id: venue?.id ?? null, slug: await uniqueSlug("retreats", title!), status: "draft",
+    title, days, country: str(f, "country", 80), location: str(f, "location", 120), level: "all", cancellation_policy: "moderate", balance_rule: "30_days_before" }).select("id").single();
+  if (!r) fail("/host/retreats/new", "Couldn’t save. Please try again.");
+  redirect(`/host/retreats/${r!.id}`);
 }
 
-/** Dates and prices change straight away (they don't change what the listing says). */
-export async function saveDates(f: FormData) {
+async function ownRetreat(id: string): Promise<{ v: Awaited<ReturnType<typeof requireHost>>; r: Retreat } | null> {
   const v = await requireHost();
+  const { data: r } = await admin().from("retreats").select("*").eq("id", id).maybeSingle<Retreat>();
+  return r && r.host_id === v.host.id ? { v, r } : null;
+}
+const NOT_YOURS = "We couldn’t find that retreat in your account. Refresh the page and try again.";
+
+/** Everything guests read. "auto" and "save" keep a draft; "submit" sends it to our team. */
+export async function saveRetreat(f: FormData): Promise<SaveResult> {
+  const own = await ownRetreat(String(f.get("id")));
+  if (!own) return no(NOT_YOURS);
+  const { v, r } = own;
   const db = admin();
-  const retreatId = String(f.get("retreat_id"));
-  const back = `/host/retreats/${retreatId}#dates`;
-  const { data: r } = await db.from("retreats").select("id, host_id, status, title, slug, balance_rule").eq("id", retreatId).single();
-  if (!r || r.host_id !== v.host.id) redirect("/host/retreats");
-  const ids = f.getAll("date_id").map(String), starts = f.getAll("date_start").map(String), ends = f.getAll("date_end").map(String);
-  const caps = f.getAll("date_capacity").map(String), prices = f.getAll("date_price").map(String), deps = f.getAll("date_deposit").map(String), sts = f.getAll("date_status").map(String);
-  const { data: old } = await db.from("retreat_dates").select("id").eq("retreat_id", retreatId);
-  const keep = new Set<string>();
-  let added = 0;
+  const intent = String(f.get("intent") ?? "save");
+  const submitting = intent === "submit";
+  const content = contentFromForm(f);
+  if (content.title.length < 5) return no("Add a title of at least 5 characters, then we can save.");
+  const problems = submitting ? submitProblems(content) : [];
+  if (problems.length) return no(`Not sent yet. ${problems.map((x) => x.text).join(". ")}.`);
+  const flags = scanContent(content);
+  const now = new Date().toISOString();
+
+  const { data: open } = await db.from("retreat_versions").select("id, status").eq("retreat_id", r.id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  // Never change a version under our team's eyes without the host saying so.
+  if (intent === "auto" && open?.status === "in_review") return no("Our team is checking this version. Press “Save changes” to take it back to a draft.");
+
+  // The venue and the price link aren't part of the checked version, so autosave leaves them alone on a live retreat.
+  if (intent !== "auto" || !isPublished(r)) {
+    const venueId = str(f, "venue_id", 40), priceLink = str(f, "price_check_url", 400);
+    if (priceLink && !webLink(priceLink) && intent !== "auto") return no("The price link doesn’t look like a web address. Use one like https://yoursite.com/retreat.");
+    const { data: venue } = venueId ? await db.from("venues").select("id").eq("id", venueId).eq("host_id", v.host.id).maybeSingle() : { data: null };
+    const { error } = await db.from("retreats").update({ venue_id: venue?.id ?? null, ...(priceLink && !webLink(priceLink) ? {} : { price_check_url: webLink(priceLink) }) }).eq("id", r.id);
+    if (error) return no("Couldn’t save. Please try again.");
+  }
+  // Never-published retreats keep their working copy on the retreat itself (nobody else can see it).
+  if (!isPublished(r)) {
+    const { error } = await db.from("retreats").update({ ...content, updated_at: now }).eq("id", r.id);
+    if (error) return no("Couldn’t save. Please try again.");
+  }
+
+  // One open version at a time: update it, or start a new one.
+  const row = { content, scan_flags: flags, status: submitting ? "in_review" : open?.status === "changes_needed" ? "changes_needed" : "draft", ...(submitting ? { submitted_at: now } : {}) };
+  const { data: version, error } = open
+    ? await db.from("retreat_versions").update(row).eq("id", open.id).select("id").single()
+    : await db.from("retreat_versions").insert({ ...row, retreat_id: r.id, created_by: v.id }).select("id").single();
+  if (error || !version) return no("Couldn’t save. Please try again.");
+
+  if (submitting) {
+    if (r.status !== "live") await db.from("retreats").update({ status: "in_review", submitted_at: now }).eq("id", r.id);
+    await notify.moderators(await moderatorEmails(), `Listing to review: ${content.title}`, `/moderate/retreats/${r.id}?version=${version.id}`,
+      `${v.host.name} ${isPublished(r) ? "changed a live listing" : "submitted a new listing"}${flags.length ? ` (${flags.length} automatic flag${flags.length > 1 ? "s" : ""})` : ""}.`);
+  }
+  else if (open?.status === "in_review" && r.status === "in_review") await db.from("retreats").update({ status: "draft" }).eq("id", r.id);
+  return { ok: true };
+}
+
+/** With "rest on arrival" we only ever hold the deposit, so it has to cover our commission. */
+const depositTooLow = (r: Retreat, price: number, deposit: number) =>
+  r.balance_rule === "on_arrival" && deposit < minDepositPence(price, env.rates) ? `With “rest on arrival”, the deposit must be at least ${Math.round((env.rates.commission + 0.03) * 100)}% of the price, so it covers commission.` : null;
+
+/** Dates and prices change straight away (they don't change what the listing says). */
+export async function saveDates(f: FormData): Promise<SaveResult> {
+  const own = await ownRetreat(String(f.get("retreat_id")));
+  if (!own) return no(NOT_YOURS);
+  const { v, r } = own;
+  const db = admin();
+  const col = (k: string) => f.getAll(k).map(String);
+  const ids = col("date_id"), starts = col("date_start"), ends = col("date_end"), caps = col("date_capacity"), prices = col("date_price"), deps = col("date_deposit"), sts = col("date_status");
+  const earlies = col("date_early_price"), untils = col("date_early_until"), bys = col("date_book_by");
+  const isDay = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
+  // Check every row before saving any of them.
+  const rows: { id: string; row: Record<string, unknown> }[] = [];
   for (let i = 0; i < starts.length; i++) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(starts[i])) continue;
-    const price = Math.round(Number(prices[i]) * 100), deposit = Math.round(Number(deps[i]) * 100);
-    if (!(price > 0) || !(deposit > 0) || deposit > price) fail(back, "Each date needs a price and a deposit no bigger than the price.");
-    if (r.balance_rule === "on_arrival" && deposit < minDepositPence(price, env.rates)) fail(back, `With “rest on arrival”, the deposit must be at least ${(env.rates.commission + 0.03) * 100}% of the price, so it covers commission.`);
-    const row = { start_date: starts[i], end_date: ends[i] && ends[i] >= starts[i] ? ends[i] : starts[i], capacity: Math.max(0, Math.min(200, Number(caps[i]) || 0)), price_pp_pence: price, deposit_pp_pence: deposit, status: ["open", "closed", "cancelled"].includes(sts[i]) ? sts[i] : "open" };
-    if (ids[i]) { keep.add(ids[i]); await db.from("retreat_dates").update(row).eq("id", ids[i]).eq("retreat_id", retreatId); }
-    else { await db.from("retreat_dates").insert({ ...row, retreat_id: retreatId }); added++; }
+    if (!isDay(starts[i])) { if (prices[i] || ids[i]) return no("Each date needs a start date."); continue; }
+    const day = longDate(starts[i]);
+    const price = pence(prices[i]), deposit = pence(deps[i]), early = pence(earlies[i]) || null, until = isDay(untils[i]) ? untils[i] : null, by = isDay(bys[i]) ? bys[i] : null;
+    if (!price || !deposit || deposit > price) return no(`${day}: add a price, and a deposit no bigger than the price.`);
+    if (!early !== !until) return no(`${day}: for an early bird price, add both the price and its last day.`);
+    if (early && (early >= price || early < deposit)) return no(`${day}: the early bird price must be below the full price, and not below the deposit.`);
+    if (until && until >= starts[i]) return no(`${day}: the early bird price has to end before the retreat starts.`);
+    if (by && by >= starts[i]) return no(`${day}: the last day to book has to be before the retreat starts.`);
+    const low = depositTooLow(r, price, deposit);
+    if (low) return no(low);
+    rows.push({ id: ids[i] ?? "", row: { start_date: starts[i], end_date: isDay(ends[i]) && ends[i] >= starts[i] ? ends[i] : starts[i], capacity: Math.max(0, Math.min(200, Math.round(Number(caps[i])) || 0)), price_pp_pence: price, deposit_pp_pence: deposit,
+      early_price_pp_pence: early, early_until: until, book_by: by, status: ["open", "closed", "cancelled"].includes(sts[i]) ? sts[i] : "open" } });
   }
-  for (const x of (old ?? []).filter((d) => !keep.has(d.id))) {
-    const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("retreat_date_id", x.id).in("status", ["confirmed", "completed", "pending_payment"]);
-    if (count) fail(back, "A date with bookings can’t be deleted. Close it instead, or cancel the bookings first.");
-    await db.from("retreat_dates").delete().eq("id", x.id);
+  const { data: old } = await db.from("retreat_dates").select("id").eq("retreat_id", r.id).eq("source", "host");
+  const keep = new Set(rows.map((x) => x.id).filter(Boolean));
+  const gone = (old ?? []).filter((d) => !keep.has(d.id)).map((d) => d.id as string);
+  if (gone.length) {
+    const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).in("retreat_date_id", gone);
+    if (count) return no("A date with bookings can’t be removed. Set it to Closed instead, or cancel the bookings first. Refresh the page to bring the date back.");
   }
-  if (added && r.status === "live") {
+  for (const x of rows) {
+    const { error } = x.id ? await db.from("retreat_dates").update(x.row).eq("id", x.id).eq("retreat_id", r.id) : await db.from("retreat_dates").insert({ ...x.row, retreat_id: r.id });
+    if (error) return no("Couldn’t save every date. Please check them and try again.");
+  }
+  if (gone.length) await db.from("retreat_dates").delete().in("id", gone);
+  if (r.booking_options?.open?.on) await syncOpenDates(r.id).catch((e) => console.error("open calendar", e));   // the hourly job tries again
+  if (rows.some((x) => !x.id) && r.status === "live") {
     const { data: followers } = await db.from("host_follows").select("profile:profiles(email)").eq("host_id", v.host.id);
     for (const x of followers ?? []) await notify.newDates((x.profile as unknown as { email: string }).email, v.host.name, r.title, r.slug);
   }
-  redirect(`/host/retreats/${retreatId}?saved=dates#dates`);
+  return { ok: true };
 }
 
-/** The rest of the retreat page (programme, food, team, location, travel, FAQs). Checked with the listing. */
-export async function saveDetails(f: FormData) {
-  const v = await requireHost();
-  const db = admin();
-  const id = String(f.get("retreat_id"));
-  const back = `/host/retreats/${id}`;
-  const { data: r } = await db.from("retreats").select("*").eq("id", id).single<Retreat>();
-  if (!r || r.host_id !== v.host.id) redirect("/host/retreats");
-  const details = detailsFromForm(f);
-  const flags = scanFields({ details: detailsText(details) });
-  const submitting = f.get("intent") === "submit";
-  if (!r.published_version_id) await db.from("retreats").update({ details, updated_at: new Date().toISOString() }).eq("id", id);
-  const { data: open } = await db.from("retreat_versions").select("id, status, content, scan_flags").eq("retreat_id", id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const base = contentOf((open?.content as RetreatContent | undefined) ?? r);
-  const content = { ...base, details };
-  const allFlags = [...((open?.scan_flags as unknown[]) ?? []).filter((x) => (x as { field: string }).field !== "details"), ...flags];
-  const row = { content, scan_flags: allFlags, status: submitting ? "in_review" : open?.status === "in_review" ? "in_review" : "draft", ...(submitting ? { submitted_at: new Date().toISOString() } : {}) };
-  let versionId: string;
-  if (open) { await db.from("retreat_versions").update(row).eq("id", open.id); versionId = open.id; }
-  else versionId = (await db.from("retreat_versions").insert({ ...row, retreat_id: id, created_by: v.id }).select("id").single()).data!.id;
-  if (submitting) {
-    if (r.status !== "live") await db.from("retreats").update({ status: "in_review", submitted_at: new Date().toISOString() }).eq("id", id);
-    await notify.moderators(await moderatorEmails(), `Listing to review: ${content.title}`, `/moderate/retreats/${id}?version=${versionId}`, `${v.host.name} updated the retreat page details.`);
+/** Guests can arrive all year: we keep the dates for the next 12 months on sale. */
+export async function saveOpenCalendar(f: FormData): Promise<SaveResult> {
+  const own = await ownRetreat(String(f.get("retreat_id")));
+  if (!own) return no(NOT_YOURS);
+  const read = openFromForm(f);
+  if (read.error !== undefined) return no(read.error);
+  const open = read.value;
+  if (open.on) {
+    const low = depositTooLow(own.r, Math.max(open.price_pence, ...open.seasons.map((s) => s.price_pence)), open.deposit_pence);
+    if (low) return no(low);
   }
-  redirect(`${back}?saved=${submitting ? "submitted" : "details"}#details`);
+  const { error } = await admin().from("retreats").update({ booking_options: { ...(own.r.booking_options ?? {}), open } }).eq("id", own.r.id);
+  if (error) return no("Couldn’t save. Please try again.");
+  try {
+    const n = await syncOpenDates(own.r.id);
+    return { ok: true, note: open.on ? (n ? `${n} arrival date${n === 1 ? " is" : "s are"} on sale.` : "No arrival dates fit these settings. Check the arrival days and blocked times.") : undefined };
+  } catch { return no("Your settings are saved, but the calendar didn’t update. Press Save again."); }
 }
 
-export async function saveRoomOptions(f: FormData) {
-  const v = await requireHost();
+/** Extras, transfers, extra nights, notice and date changes. Live straight away, for new bookings only. */
+export async function saveBookingRules(f: FormData): Promise<SaveResult> {
+  const own = await ownRetreat(String(f.get("retreat_id")));
+  if (!own) return no(NOT_YOURS);
+  const read = rulesFromForm(f);
+  if (read.error !== undefined) return no(read.error);
+  const bad = contacts((read.value.extras ?? []).flatMap((x) => [x.name, x.about]).filter(Boolean).join("\n"));
+  if (bad) return bad;
+  const open = own.r.booking_options?.open;
+  const { error } = await admin().from("retreats").update({ booking_options: { ...read.value, ...(open ? { open } : {}) } }).eq("id", own.r.id);
+  return error ? no("Couldn’t save. Please try again.") : { ok: true };
+}
+
+export async function saveRoomOptions(f: FormData): Promise<SaveResult> {
+  const own = await ownRetreat(String(f.get("retreat_id")));
+  if (!own) return no(NOT_YOURS);
   const db = admin();
-  const retreatId = String(f.get("retreat_id"));
-  const { data: r } = await db.from("retreats").select("host_id").eq("id", retreatId).single();
-  if (!r || r.host_id !== v.host.id) redirect("/host/retreats");
-  const ids = f.getAll("opt_id").map(String), names = f.getAll("opt_name").map(String), sup = f.getAll("opt_supplement").map(String), desc = f.getAll("opt_desc").map(String);
-  const kinds = f.getAll("opt_kind").map(String), beds = f.getAll("opt_bed").map(String), sleeps = f.getAll("opt_sleeps").map(String), sizes = f.getAll("opt_size").map(String), feats = f.getAll("opt_features").map(String), photos = f.getAll("opt_photos").map(String);
+  const retreatId = own.r.id;
+  const col = (k: string) => f.getAll(k).map(String);
+  const ids = col("opt_id"), names = col("opt_name"), sup = col("opt_supplement"), desc = col("opt_desc"), kinds = col("opt_kind"), beds = col("opt_bed"), sleeps = col("opt_sleeps"), sizes = col("opt_size"), feats = col("opt_features"), photos = col("opt_photos"), qty = col("opt_quantity");
+  const bad = contacts([...names, ...desc].join("\n"));
+  if (bad) return bad;
   const { data: old } = await db.from("retreat_room_options").select("id").eq("retreat_id", retreatId);
   const keep = new Set<string>();
   for (let i = 0; i < names.length; i++) {
     if (!names[i].trim()) continue;
-    const row = { name: names[i].trim().slice(0, 80), description: desc[i]?.trim().slice(0, 1500) || null, supplement_pence: Math.max(0, Math.round(Number(sup[i]) * 100) || 0), sort: i, active: true,
+    const row = { name: names[i].trim().slice(0, 80), description: desc[i]?.trim().slice(0, 1500) || null, supplement_pence: pence(sup[i]), sort: i, active: true,
       kind: Object.keys(ROOM_KINDS).includes(kinds[i]) ? kinds[i] : "shared", bed: Object.keys(BEDS).includes(beds[i]) ? beds[i] : null,
-      sleeps: Math.max(1, Math.min(20, Number(sleeps[i]) || 1)), size_m2: Number(sizes[i]) > 0 ? Math.min(2000, Math.round(Number(sizes[i]))) : null,
-      features: (feats[i] ?? "").split("|").filter((x) => ROOM_FEATURES.includes(x)), photos: (photos[i] ?? "").split("|").filter((u) => u.startsWith("https://")).slice(0, 8) };
-    if (ids[i]) { keep.add(ids[i]); await db.from("retreat_room_options").update(row).eq("id", ids[i]).eq("retreat_id", retreatId); }
-    else await db.from("retreat_room_options").insert({ ...row, retreat_id: retreatId });
+      sleeps: Math.max(1, Math.min(20, Math.round(Number(sleeps[i])) || 1)), size_m2: Number(sizes[i]) > 0 ? Math.min(2000, Math.round(Number(sizes[i]))) : null,
+      quantity: Number(qty[i]) >= 1 ? Math.min(200, Math.round(Number(qty[i]))) : null,
+      features: (feats[i] ?? "").split("|").filter((x) => ROOM_FEATURES.includes(x)), photos: (photos[i] ?? "").split("|").filter(isPhotoUrl).slice(0, 8) };
+    if (ids[i]) keep.add(ids[i]);
+    const { error } = ids[i] ? await db.from("retreat_room_options").update(row).eq("id", ids[i]).eq("retreat_id", retreatId) : await db.from("retreat_room_options").insert({ ...row, retreat_id: retreatId });
+    if (error) return no(`Couldn’t save “${row.name}”. Please try again.`);
   }
   // Options already booked are hidden rather than deleted.
   const gone = (old ?? []).filter((x) => !keep.has(x.id)).map((x) => x.id);
   if (gone.length) await db.from("retreat_room_options").update({ active: false }).in("id", gone);
-  redirect(`/host/retreats/${retreatId}?saved=rooms#rooms`);
+  return { ok: true };
 }
 
 export async function archiveRetreat(f: FormData) {

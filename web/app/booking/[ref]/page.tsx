@@ -9,8 +9,11 @@ import { admin } from "@/lib/supabase/server";
 import { loadBooking, onCheckoutCompleted } from "@/lib/bookings";
 import { stripe } from "@/lib/stripe";
 import { isConfigured } from "@/lib/env";
-import { payBalance, guestCancel } from "@/app/actions/booking";
-import { dateRange, longDate, money, POLICY_LABEL, today } from "@/lib/format";
+import { payBalance, guestCancel, guestMove } from "@/app/actions/booking";
+import { getRetreatById } from "@/lib/retreats";
+import { moveOptions } from "@/lib/moves";
+import { bookedLines, moveBlock } from "@/lib/booking-options.ts";
+import { addDays, dateRange, longDate, money, POLICY_LABEL, today } from "@/lib/format";
 import { refundFor } from "@/lib/policy.ts";
 import { INTERMEDIARY, INSURANCE_TIP } from "@/lib/emails";
 
@@ -40,6 +43,9 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const now = refundFor({ policy: b.cancellation_policy, startDate: b.date.start_date, paid: held, coolingOffUntil: b.cooling_off_until });
   const inCoolingOff = !!b.cooling_off_until && new Date(b.cooling_off_until) > new Date();
   const started = b.date.start_date <= today();
+  const retreat = isGuest && b.status === "confirmed" && !started ? await getRetreatById(b.retreat_id) : null;
+  const moveTo = retreat && !moveBlock(b, b.date.start_date, retreat.booking_options, today()) ? await moveOptions(b, retreat) : null;
+  const added = bookedLines(b);
 
   return (
     <Shell>
@@ -47,6 +53,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
         {sp.paid && b.status === "confirmed" && <p className="notice"><b>Payment received.</b> {sp.demo ? "(Demo: simulated payment.) " : ""}We’ve emailed your confirmation.</p>}
         {sp.paid && b.status === "pending_payment" && <p className="notice warn">We’re confirming your payment. Refresh in a moment.</p>}
         {sp.cancelled && <p className="notice">Your booking is cancelled. Any refund is on its way to your card.</p>}
+        {sp.moved && <p className="notice"><b>Your booking has moved.</b> We’ve told your host. Please fill in the pre-arrival form again with your new travel times.</p>}
         {sp.saved && <p className="notice">Thanks, your pre-arrival details are saved and shared with your host.</p>}
         {sp.error && <p className="notice error">{sp.error === "confirm" ? "Please tick the box to confirm you want to cancel." : sp.error}</p>}
         <p className="eyebrow">Booking {b.ref}</p>
@@ -63,10 +70,11 @@ export default async function BookingPage({ params, searchParams }: Props) {
 
         <div className="panel stack">
           <dl className="kv">
-            <dt>Dates</dt><dd>{dateRange(b.date.start_date, b.date.end_date)}</dd>
+            <dt>Dates</dt><dd>{dateRange(b.date.start_date, addDays(b.date.end_date, b.extra_nights ?? 0))}{b.moved_from && <span className="small muted"> (moved from {longDate(b.moved_from)})</span>}</dd>
             <dt>Host</dt><dd><a href={`/hosts/${b.host.slug}`}>{b.host.name}</a></dd>
             {b.room_choice && <><dt>Room</dt><dd>{b.room_choice}</dd></>}
             <dt>Guests</dt><dd>{b.guests_count}</dd>
+            {added.length > 0 && <><dt>Added</dt><dd>{added.join(", ")} ({money(b.extras_pence ?? 0)})</dd></>}
             <dt>Total</dt><dd>{money(b.total_pence)}</dd>
             <dt>Paid</dt><dd>{money(b.amount_paid_pence)}{b.amount_refunded_pence ? ` (refunded ${money(b.amount_refunded_pence)})` : ""}</dd>
             {owed > 0 && <><dt>Balance</dt><dd>{money(owed)} due by {longDate(b.balance_due_date ?? b.date.start_date)}</dd></>}
@@ -78,6 +86,22 @@ export default async function BookingPage({ params, searchParams }: Props) {
           <div className="secure-note"><Icon name="shield" /> {INTERMEDIARY}</div>
           <p className="small muted" style={{ margin: 0 }}>{INSURANCE_TIP}</p>
         </div>
+
+        {moveTo && (
+          <details className="panel mt-2" id="move" open={!!sp.error && sp.error !== "confirm"}>
+            <summary style={{ cursor: "pointer", fontWeight: 600 }}>Move to another date</summary>
+            {moveTo.length ? (
+              <form action={guestMove} className="stack mt-1">
+                <input type="hidden" name="ref" value={b.ref} />
+                <p style={{ margin: 0 }}>You can move once, at the same price. Your room and anything you added stay the same.</p>
+                <div className="fld"><label htmlFor="moveDate">New date</label><select id="moveDate" name="date" required defaultValue=""><option value="" disabled>Choose a date</option>
+                  {moveTo.map((d) => <option key={d.id} value={d.id}>{dateRange(d.start_date, addDays(d.end_date, b.extra_nights ?? 0))}</option>)}</select></div>
+                <label className="check"><input type="checkbox" name="confirm" value="yes" /> Yes, move my booking. I understand the refund dates move with it.</label>
+                <button className="btn btn-outline" type="submit">Move my booking</button>
+              </form>
+            ) : <p className="mt-1">There are no other dates at the same price with enough places right now. <a href="/messages" style={{ textDecoration: "underline" }}>Message your host</a> to ask about other dates.</p>}
+          </details>
+        )}
 
         {isGuest && b.status === "confirmed" && !started && (
           <details className="panel mt-2">

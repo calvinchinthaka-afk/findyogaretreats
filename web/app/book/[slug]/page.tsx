@@ -8,12 +8,13 @@ import { requireViewer } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { getRetreatBySlug, isBookable } from "@/lib/retreats";
 import { quote } from "@/lib/pricing.ts";
+import { chosenExtras, chosenNights, extrasParam } from "@/lib/booking-options.ts";
 import { bookedWithin14Days } from "@/lib/policy.ts";
 import { startBooking } from "@/app/actions/booking";
 import { simulatePayments } from "@/lib/bookings";
 import { INTERMEDIARY, INSURANCE_TIP } from "@/lib/emails";
 import { COUNTRIES } from "@/lib/countries";
-import { dateRange, longDate, money, POLICY_LABEL } from "@/lib/format";
+import { addDays, dateRange, longDate, money, POLICY_LABEL } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Confirm and pay | FindYogaRetreats", robots: { index: false } };
 
@@ -22,7 +23,9 @@ type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<s
 const ERRORS: Record<string, string> = {
   details: "Please fill in your name, country, mobile and date of birth.",
   agree: "Please tick the box to agree to the cancellation and booking terms.",
-  full: "Sorry, those places were just taken. Please choose fewer guests or another date.",
+  full: "Sorry, those places were just taken. Please choose fewer guests, fewer extra nights or another date.",
+  room: "Sorry, that room is now full on this date. Please go back and choose another room.",
+  price: "The price changed while you were on this page. Please check the new total before you pay.",
   unavailable: "This retreat isn’t taking bookings for that date.",
   server: "Something went wrong on our side. Please try again.",
 };
@@ -30,7 +33,7 @@ const ERRORS: Record<string, string> = {
 export default async function Book({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = await searchParams;
-  const qs = new URLSearchParams(Object.entries(sp).filter(([k, x]) => ["date", "room", "guests"].includes(k) && x) as [string, string][]).toString();
+  const qs = new URLSearchParams(Object.entries(sp).filter(([k, x]) => ["date", "room", "guests", "extras", "nights"].includes(k) && x) as [string, string][]).toString();
   const v = await requireViewer(`/book/${slug}${qs ? `?${qs}` : ""}`);
   const r = await getRetreatBySlug(slug);
   if (!r) notFound();
@@ -38,7 +41,9 @@ export default async function Book({ params, searchParams }: Props) {
   if (!date) notFound();
   const opt = r.room_options.find((o) => o.id === sp.room) ?? r.room_options[0];
   const guests = Math.max(1, Math.min(Number(sp.guests) || 1, Math.max(1, date.spots_left), 8));
-  const q = quote({ pricePp: date.price_pp_pence, depositPp: date.deposit_pp_pence, supplementPp: opt?.supplement_pence ?? 0, guests, startDate: date.start_date, balanceRule: r.balance_rule });
+  const extras = chosenExtras(sp.extras, r.booking_options, guests), nights = chosenNights(sp.nights, r.booking_options);
+  const q = quote({ pricePp: date.price_pp_pence, depositPp: date.deposit_pp_pence, supplementPp: opt?.supplement_pence ?? 0, guests, startDate: date.start_date, balanceRule: r.balance_rule,
+    extras, nights, nightPp: r.booking_options?.night?.price_pence });
   const { data: priv } = await admin().from("guest_private_details").select("phone, date_of_birth").eq("user_id", v.id).maybeSingle();
   const within14 = bookedWithin14Days(date.start_date);
   const ok = isBookable(r) && date.spots_left >= guests;
@@ -56,6 +61,7 @@ export default async function Book({ params, searchParams }: Props) {
             <form action={startBooking} className="co-step">
               <input type="hidden" name="slug" value={r.slug} /><input type="hidden" name="date" value={date.id} />
               <input type="hidden" name="room" value={opt?.id ?? ""} /><input type="hidden" name="guests" value={guests} />
+              <input type="hidden" name="extras" value={extrasParam(Object.fromEntries(extras.map((x) => [x.id, x.qty])))} /><input type="hidden" name="nights" value={nights} /><input type="hidden" name="expect" value={q.total} />
               <div className="co-section">
                 <h2>Your details</h2>
                 <p>Shared with {r.host.name} once you’ve booked, so they can prepare for you.</p>
@@ -71,7 +77,7 @@ export default async function Book({ params, searchParams }: Props) {
               </div>
               <div className="co-section">
                 <h2>Payment</h2>
-                <p>You pay <b>{money(q.payNow)}</b> today{q.payInFull ? " (the full price, as the retreat starts within 30 days)" : " as a deposit"}.
+                <p>You pay <b>{money(q.payNow)}</b> today{q.payInFull ? " (the full price, as the retreat starts within 30 days)" : q.balanceOnArrival && (q.extras || q.nights) ? " (your deposit, plus what you added)" : " as a deposit"}.
                   {q.balanceDueDate && <> The balance of <b>{money(q.balance)}</b> is due by {longDate(q.balanceDueDate)}. We’ll email you a link.</>}
                   {q.balanceOnArrival && <> The rest, <b>{money(q.balance)}</b>, is paid to {r.host.name} when you arrive.</>}
                   {" "}You’ll pay in pounds (GBP) on Stripe’s secure page. No booking or card fees.</p>
@@ -91,16 +97,20 @@ export default async function Book({ params, searchParams }: Props) {
               <h3>{r.title}</h3>
               <div className="small muted">{r.host.name} · {[r.location, r.country].filter(Boolean).join(", ")}</div>
               <hr className="divider" style={{ margin: "16px 0" }} />
-              <div className="summary-row"><span>Dates</span><b>{dateRange(date.start_date, date.end_date)}</b></div>
+              <div className="summary-row"><span>Dates</span><b>{dateRange(date.start_date, addDays(date.end_date, nights))}</b></div>
               {opt && <div className="summary-row"><span>Room</span><b>{opt.name}</b></div>}
               <div className="summary-row"><span>Guests</span><b>{guests}</b></div>
-              <div className="summary-row"><span>{money(date.price_pp_pence + (opt?.supplement_pence ?? 0))} × {guests}</span><span>{money(q.total)}</span></div>
+              <div className="summary-row"><span>{money(date.price_pp_pence + (opt?.supplement_pence ?? 0))} × {guests}</span><span>{money(q.stay)}</span></div>
+              {date.full_price_pence && <p className="small muted" style={{ margin: "0 0 6px" }}>Early bird price. The full price is {money(date.full_price_pence)} each from {longDate(addDays(date.early_until!, 1))}.</p>}
+              {nights > 0 && <div className="summary-row"><span>{nights} extra night{nights === 1 ? "" : "s"}</span><span>{money(q.nights)}</span></div>}
+              {extras.map((x) => <div key={x.id} className="summary-row"><span>{x.qty > 1 ? `${x.qty} × ` : ""}{x.name}</span><span>{money(x.qty * x.unit_pence)}</span></div>)}
               <div className="summary-row"><span>Booking and card fees</span><span>£0</span></div>
               <div className="summary-row total"><span>Total</span><span>{money(q.total)}</span></div>
               <div className="summary-row today"><span>Pay today</span><span>{money(q.payNow)}</span></div>
               {q.balance > 0 && <div className="summary-row"><span>{q.balanceOnArrival ? "On arrival" : `By ${longDate(q.balanceDueDate!)}`}</span><span>{money(q.balance)}</span></div>}
               <h4 style={{ margin: "18px 0 8px" }}>{POLICY_LABEL[r.cancellation_policy]} cancellation</h4>
               <RefundTable policy={r.cancellation_policy} startDate={date.start_date} deposit={q.payNow} total={q.balanceOnArrival ? q.payNow : q.total} balanceDueDate={q.balanceDueDate} />
+              {(extras.length > 0 || nights > 0) && <p className="small muted mt-1">Extras and extra nights follow the same refund rules as the rest of your booking.</p>}
             </div>
           </aside>
         </div>

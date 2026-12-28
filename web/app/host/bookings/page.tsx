@@ -4,11 +4,12 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { hostCancel } from "@/app/actions/booking";
-import { dateRange, money, today } from "@/lib/format";
+import { bookedLines, type BookedExtra } from "@/lib/booking-options.ts";
+import { dateRange, longDate, money, today } from "@/lib/format";
 
 export const metadata = { title: "Bookings & guests | FindYogaRetreats", robots: { index: false } };
 
-type Row = { id: string; ref: string; status: string; guests_count: number; total_pence: number; amount_paid_pence: number; room_choice: string | null; booked_at: string | null;
+type Row = { id: string; ref: string; status: string; guests_count: number; total_pence: number; amount_paid_pence: number; room_choice: string | null; extras: BookedExtra[]; extra_nights: number; moved_from: string | null; booked_at: string | null;
   guest: { first_name: string | null; last_name: string | null; country_of_residence: string | null }; retreat: { title: string }; date: { id: string; start_date: string; end_date: string } };
 
 const TABS = { upcoming: "Upcoming", past: "Past", cancelled: "Cancelled" } as const;
@@ -18,7 +19,7 @@ export default async function HostBookings({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const tab = (sp.tab ?? "upcoming") as keyof typeof TABS;
   const { data } = await admin().from("bookings")
-    .select("id, ref, status, guests_count, total_pence, amount_paid_pence, room_choice, booked_at, guest:profiles(first_name, last_name, country_of_residence), retreat:retreats(title), date:retreat_dates(id, start_date, end_date)")
+    .select("id, ref, status, guests_count, total_pence, amount_paid_pence, room_choice, extras, extra_nights, moved_from, booked_at, guest:profiles(first_name, last_name, country_of_residence), retreat:retreats(title), date:retreat_dates(id, start_date, end_date)")
     .eq("host_id", v.host.id).in("status", ["confirmed", "completed", "cancelled"]).order("created_at", { ascending: false }).limit(400);
   const all = (data ?? []) as unknown as Row[];
   const t = today();
@@ -46,8 +47,8 @@ export default async function HostBookings({ searchParams }: { searchParams: Pro
             <thead><tr><th>Guest</th><th>Retreat</th><th>Dates</th><th>Paid / total</th><th>Status</th><th></th></tr></thead>
             <tbody>{rows.map((b) => (
               <tr key={b.id}>
-                <td><b>{[b.guest.first_name, b.guest.last_name].filter(Boolean).join(" ")}</b>{b.guest.country_of_residence ? ` · ${b.guest.country_of_residence}` : ""}<br /><span className="small muted">{b.guests_count} guest{b.guests_count > 1 ? "s" : ""}{b.room_choice ? ` · ${b.room_choice}` : ""} · {b.ref}</span></td>
-                <td>{b.retreat.title}</td><td>{dateRange(b.date.start_date, b.date.end_date)}</td>
+                <td><b>{[b.guest.first_name, b.guest.last_name].filter(Boolean).join(" ")}</b>{b.guest.country_of_residence ? ` · ${b.guest.country_of_residence}` : ""}<br /><span className="small muted">{b.guests_count} guest{b.guests_count > 1 ? "s" : ""}{b.room_choice ? ` · ${b.room_choice}` : ""} · {b.ref}</span>{bookedLines(b).length > 0 && <><br /><span className="small">Added: {bookedLines(b).join(", ")}</span></>}</td>
+                <td>{b.retreat.title}</td><td>{dateRange(b.date.start_date, b.date.end_date)}{b.moved_from && <><br /><span className="small muted">Moved from {longDate(b.moved_from)}</span></>}</td>
                 <td>{money(b.amount_paid_pence)} / {money(b.total_pence)}</td><td><StatusBadge status={b.status} /></td>
                 <td>{b.status === "confirmed" && b.date.start_date > t && (
                   <details><summary className="small" style={{ cursor: "pointer" }}>Cancel</summary>

@@ -3,6 +3,8 @@ import "server-only";
 import { admin } from "./supabase/server";
 import { isConfigured } from "./env";
 import { today } from "./format";
+import { canStillBook, priceOn } from "./booking-options.ts";
+import { levelsOf } from "./retreat-details.ts";
 import type { Host, Retreat, RetreatDate, RoomOption, Venue } from "./types";
 
 export interface RetreatWithParts extends Retreat { host: Host; venue: Venue | null; room_options: RoomOption[]; dates: RetreatDate[] }
@@ -19,7 +21,10 @@ export const LEVELS: Record<string, string> = { beginner: "Beginners", intermedi
 
 function tidy(r: RetreatWithParts, upcomingOnly = true): RetreatWithParts {
   r.room_options = (r.room_options ?? []).filter((o) => o.active).sort((a, b) => a.sort - b.sort);
-  r.dates = (r.dates ?? []).filter((d) => !upcomingOnly || (d.start_date > today() && d.status === "open")).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const on = today();
+  r.dates = (r.dates ?? []).filter((d) => !upcomingOnly || canStillBook(d, r.booking_options, on)).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  // Guests see and pay today's price, so every page and the checkout agree.
+  if (upcomingOnly) for (const d of r.dates) { const now = priceOn(d, on); if (now !== d.price_pp_pence) { d.full_price_pence = d.price_pp_pence; d.price_pp_pence = now; } }
   return r;
 }
 
@@ -43,7 +48,6 @@ export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise
   if (f.ids?.length) q = q.in("id", f.ids);
   if (f.hostId) q = q.eq("host_id", f.hostId);
   if (f.type) q = q.contains("types", [f.type]);
-  if (f.level && f.level !== "all") q = q.in("level", [f.level, "all"]);
   if (f.q) {
     const place = placeQuery(f.q);
     if (place.countries) q = q.in("country", place.countries);
@@ -52,6 +56,7 @@ export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise
   const { data, error } = await q;
   if (error) { console.error(error); return []; }
   let list = (data as RetreatWithParts[]).filter(isPublic).map((r) => tidy(r));
+  if (f.level && f.level !== "all") list = list.filter((r) => levelsOf(r).includes(f.level!));
   if (f.month) list = list.filter((r) => r.dates.some((d) => d.start_date.startsWith(f.month!)));
   if (f.maxPrice) list = list.filter((r) => r.dates.some((d) => d.price_pp_pence <= f.maxPrice! * 100));
   if (f.length && LENGTHS[f.length]) { const [, lo, hi] = LENGTHS[f.length]; list = list.filter((r) => r.days >= lo && r.days <= hi); }
@@ -71,4 +76,12 @@ export async function getRetreatBySlug(slug: string): Promise<RetreatWithParts |
 export async function getRetreatById(id: string): Promise<RetreatWithParts | null> {
   const { data } = await admin().from("retreats").select(SELECT).eq("id", id).maybeSingle();
   return data ? tidy(data as RetreatWithParts, false) : null;
+}
+
+/** Rooms or beds left, by date and room type. Only room types with a set number are listed. */
+export async function roomsLeft(retreatId: string): Promise<Record<string, Record<string, number>>> {
+  const { data } = await admin().rpc("rooms_left", { p_retreat: retreatId });
+  const out: Record<string, Record<string, number>> = {};
+  for (const x of (data ?? []) as { date_id: string; option_id: string; rooms_left: number }[]) (out[x.date_id] ??= {})[x.option_id] = x.rooms_left;
+  return out;
 }

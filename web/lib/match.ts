@@ -1,8 +1,9 @@
 // The 60-second quiz. Five answers (0–3 each) scored against real listings; every reason shown is a fact on the listing.
+import { levelsOf, type RetreatDetails } from "./retreat-details.ts";
 import { SHORT_FLIGHT, WINTER_SUN } from "./places.ts";
 
 export type Fit = [level: number, need: number, who: number, budget: number, where: number];
-type Listing = { title: string; types: string[]; styles: string[]; level: string; days: number; country: string | null; dates: { price_pp_pence: number }[]; room_options: { kind?: string | null; sleeps?: number | null }[] };
+type Listing = { title: string; types: string[]; styles: string[]; level: string; details?: RetreatDetails | null; days: number; country: string | null; dates: { price_pp_pence: number }[]; room_options: { kind?: string | null; sleeps?: number | null }[] };
 
 export function parseFit(s?: string): Fit | null {
   return s && /^[0-3]{5}$/.test(s) ? ([...s].map(Number) as Fit) : null;
@@ -12,13 +13,15 @@ export function fitScore(r: Listing, [level, need, who, budget, where]: Fit): { 
   const training = r.types.includes("teacher_training"), women = r.types.includes("women_only");
   if (training && level !== 3 && need !== 3) return null;      // nobody wants a month-long training by surprise
   if (women && who === 1) return null;
+  if (r.details?.guests === "men" && who === 3) return null;
   let score = 0; const reasons: string[] = [];
   const hit = (ok: boolean, points: number, why: string) => { if (ok) { score += points; reasons.push(why); } };
   const has = (re: RegExp) => re.test(`${r.title} ${r.styles.join(" ")}`);
 
-  if (level <= 1) hit(r.types.includes("beginner") || r.level === "beginner" || r.level === "all", r.level === "beginner" || r.types.includes("beginner") ? 3 : 2, r.level === "all" ? "All levels welcome" : "Good for beginners");
-  else if (level === 2) hit(r.level === "intermediate" || r.level === "all", 2, r.level === "all" ? "All levels welcome" : "Intermediate level");
-  else hit(training || r.level === "advanced", 3, training ? "Teacher training" : "Advanced level");
+  const levels = levelsOf(r);
+  if (level <= 1) hit(r.types.includes("beginner") || levels.includes("beginner"), r.level === "beginner" || r.types.includes("beginner") ? 3 : 2, r.level === "all" ? "All levels welcome" : "Good for beginners");
+  else if (level === 2) hit(levels.includes("intermediate"), 2, r.level === "all" ? "All levels welcome" : "Intermediate level");
+  else hit(training || (r.level !== "all" && levels.includes("advanced")), 3, training ? "Teacher training" : "Advanced level");
 
   if (need === 0) hit(r.types.includes("meditation_silent") || has(/yin|restorative|meditation|silent|slow/i), 4, "Quiet and restful");
   if (need === 1) hit(r.types.includes("surf_yoga") || has(/surf|hik|swim/i), 4, "Yoga with adventure");

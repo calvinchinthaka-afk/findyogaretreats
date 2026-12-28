@@ -1,10 +1,11 @@
 import "server-only";
 import { admin } from "./supabase/server";
 import { addDays, today } from "./format";
+import { bookedLines } from "./booking-options.ts";
 import type { Room } from "./types";
 
 export interface BoardGuest {
-  bookingId: string; ref: string; name: string; country: string | null; guests: number; roomChoice: string | null;
+  bookingId: string; ref: string; name: string; country: string | null; guests: number; roomChoice: string | null; extras: string[];
   payment: "deposit paid" | "balance due" | "paid in full" | "rest on arrival" | "balance overdue";
   total: number; paid: number; roomId: string | null; dietary: string | null; allergies: string | null; health: string | null;
   emergency: string | null; phone: string | null; age: number | null; yogaLevel: string | null; arrival: string | null; departure: string | null;
@@ -49,7 +50,7 @@ export async function loadBoard(hostId: string, dateId: string): Promise<Board |
       : b.balance_due_date && b.balance_due_date < today() ? "balance overdue" : b.balance_due_date && addDays(b.balance_due_date, -14) <= today() ? "balance due" : "deposit paid";
     return {
       bookingId: b.id, ref: b.ref, name: open ? [g.first_name, g.last_name].filter(Boolean).join(" ") : `${g.first_name ?? "Guest"}`,
-      country: g.country_of_residence, guests: b.guests_count, roomChoice: b.room_choice, payment, total: b.total_pence, paid: b.amount_paid_pence,
+      country: g.country_of_residence, guests: b.guests_count, roomChoice: b.room_choice, extras: bookedLines(b), payment, total: b.total_pence, paid: b.amount_paid_pence,
       roomId: info.room_id ?? null, dietary: open ? p.dietary_needs ?? null : null, allergies: open ? p.allergies ?? null : null,
       health: open && p.health_consent ? p.health_notes ?? null : null,
       emergency: open && p.emergency_contact_name ? `${p.emergency_contact_name}${p.emergency_contact_relationship ? ` (${p.emergency_contact_relationship})` : ""} ${p.emergency_contact_phone ?? ""}` : null,

@@ -2,6 +2,7 @@
 // Uses Claude (Anthropic API) when ANTHROPIC_API_KEY is set; without it, Emily falls back to a simple keyword search.
 import { searchRetreats, getRetreatBySlug, TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
 import { POLICY_LABEL } from "@/lib/format";
+import { ageText, levelText, GUESTS } from "@/lib/retreat-details";
 import { listTeachers, langName } from "@/lib/teachers";
 import { env } from "@/lib/env";
 import Anthropic from "@anthropic-ai/sdk";
@@ -47,8 +48,12 @@ async function retreatDetails(slug: string) {
   if (!r || r.status !== "live") return null;
   const gbp = (p: number) => `£${(p / 100).toLocaleString("en-GB")}`;
   return {
-    title: r.title, place: [r.location, r.country].filter(Boolean).join(", "), days: r.days, level: r.level, styles: r.styles,
+    title: r.title, place: [r.location, r.country].filter(Boolean).join(", "), days: r.days, level: levelText(r), styles: r.styles,
     types: r.types.map((t) => TYPE_LABEL[t] ?? t), summary: r.summary, description: (r.description ?? "").slice(0, 1500), included: r.inclusions,
+    who_can_come: r.details?.guests ? GUESTS[r.details.guests] : undefined, good_for: r.details?.suits, ages: r.details ? ageText(r.details) : undefined, no_experience_needed: r.details?.no_experience,
+    special: r.details?.special, surroundings: r.details?.surroundings, diets: r.details?.diets,
+    extras_when_booking: (r.booking_options?.extras ?? []).map((x) => ({ name: x.name, price: `${gbp(x.price_pence)} per ${x.per}` })),
+    extra_nights: r.booking_options?.night ? `${gbp(r.booking_options.night.price_pence)} per person per night, up to ${r.booking_options.night.max}` : undefined,
     host: r.host?.name, venue: r.venue ? { name: r.venue.name, region: r.venue.region, wifi: r.venue.wifi, house_rules: r.venue.house_rules } : null,
     rooms: r.room_options.filter((o) => o.active).map((o) => ({ name: o.name, about: o.description, extra_per_person: o.supplement_pence ? gbp(o.supplement_pence) : "included" })),
     dates: r.dates.filter((d) => d.status === "open").slice(0, 6).map((d) => ({ start: d.start_date, end: d.end_date, price_pp: gbp(d.price_pp_pence), deposit_pp: gbp(d.deposit_pp_pence), places_left: d.spots_left })),

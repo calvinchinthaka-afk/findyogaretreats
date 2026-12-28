@@ -5,6 +5,7 @@ import { stripe } from "./stripe";
 import { env, isConfigured } from "./env";
 import { addDays, dateRange, today } from "./format";
 import { cardRegion, splitPayment, payoutSchedule } from "./money.ts";
+import { bookedLines } from "./booking-options.ts";
 import { coolingOffUntil, refundFor } from "./policy.ts";
 import { bookingConfirmed, notify } from "./emails";
 import { moderatorEmails } from "./auth";
@@ -77,7 +78,7 @@ export async function startCheckout(b: FullBooking, kind: "deposit" | "full" | "
       price_data: {
         currency: "gbp",
         unit_amount: amount,
-        product_data: { name: `${label}: ${b.retreat.title}`, description: `${dateRange(b.date.start_date, b.date.end_date)} · ${b.guests_count} guest(s) · ${b.ref}` },
+        product_data: { name: `${label}: ${b.retreat.title}`, description: [dateRange(b.date.start_date, addDays(b.date.end_date, b.extra_nights ?? 0)), `${b.guests_count} guest(s)`, ...bookedLines(b), b.ref].join(" · ").slice(0, 480) },
       },
     }],
     payment_intent_data: {
@@ -133,7 +134,7 @@ export async function markPaymentPaid(paymentId: string, o: { intentId?: string;
   if (first) {
     const fresh = (await loadBooking({ id: b.id }))!;
     await bookingConfirmed({
-      ref: b.ref, retreatTitle: b.retreat.title, startDate: b.date.start_date, endDate: b.date.end_date, total: b.total_pence,
+      ref: b.ref, retreatTitle: b.retreat.title, startDate: b.date.start_date, endDate: addDays(b.date.end_date, b.extra_nights ?? 0), extras: bookedLines(b), total: b.total_pence,
       paid: fresh.amount_paid_pence, deposit: b.deposit_pence, balanceDueDate: b.balance_due_date, balanceRule: b.balance_rule,
       policy: b.cancellation_policy, coolingOffUntil: fresh.cooling_off_until, email: guestEmail, hostEmail: await emailOf(b.host.user_id),
     });
@@ -199,13 +200,27 @@ export async function rebalancePayouts(bookingId: string): Promise<void> {
     }
     const remaining = split.host - released;
     if (remaining <= 0) continue;
-    const rows = payoutSchedule({ host: remaining, start: b.date.start_date, end: b.date.end_date, paidOn: (pay.paid_at ?? pay.created_at).slice(0, 10), rates: env.rates });
+    const rows = payoutSchedule({ host: remaining, start: b.date.start_date, end: addDays(b.date.end_date, b.extra_nights ?? 0), paidOn: (pay.paid_at ?? pay.created_at).slice(0, 10), rates: env.rates });
     const part = (n: number, of: number) => (split.host ? Math.round((n / split.host) * of) : 0);
     await db.from("payouts").insert(rows.map((r) => ({
       booking_id: b.id, payment_id: pay.id, host_id: b.host_id, kind: r.kind, amount_pence: r.amount,
       commission_pence: part(r.amount, split.commission), card_fee_pence: part(r.amount, split.cardFee), release_date: r.releaseDate,
     })));
   }
+}
+
+/** After move_booking(): new payout dates, new reminder emails, a fresh pre-arrival form, and tell both sides. */
+export async function afterMove(bookingId: string): Promise<void> {
+  const db = admin();
+  await rebalancePayouts(bookingId);
+  // Flight times and the room were for the old dates.
+  await db.from("booking_guest_info").update({ arrival_local: null, departure_local: null, flight_number: null, room_id: null, pre_arrival_form_status: "sent" }).eq("booking_id", bookingId);
+  await db.from("email_jobs").delete().eq("booking_id", bookingId);
+  const b = (await loadBooking({ id: bookingId }))!;
+  await scheduleEmails(b);
+  const when = dateRange(b.date.start_date, addDays(b.date.end_date, b.extra_nights ?? 0));
+  await notify.guestMoved(await emailOf(b.guest_id), b.retreat.title, b.ref, when, b.balance_due_date);
+  await notify.hostMoved(await emailOf(b.host.user_id), b.retreat.title, b.ref, when);
 }
 
 /** Cancel and refund. Returns the amount refunded. */
@@ -277,9 +292,10 @@ export async function releaseDuePayouts(): Promise<{ released: number; problems:
       problems.push(`${x.booking.ref}: ${msg}`);
     }
   }
-  // Bookings whose retreat has ended become completed.
-  const { data: ended } = await db.from("bookings").select("id, date:retreat_dates!inner(end_date)").eq("status", "confirmed").lt("date.end_date", today());
-  if (ended?.length) await db.from("bookings").update({ status: "completed" }).in("id", ended.map((r) => r.id));
+  // Bookings whose retreat (and any extra nights) has ended become completed.
+  const { data: past } = await db.from("bookings").select("id, extra_nights, date:retreat_dates!inner(end_date)").eq("status", "confirmed").lt("date.end_date", today());
+  const ended = (past ?? []).filter((x) => addDays((x.date as unknown as { end_date: string }).end_date, x.extra_nights ?? 0) < today());
+  if (ended.length) await db.from("bookings").update({ status: "completed" }).in("id", ended.map((r) => r.id));
   if (problems.length) {
     await notify.moderators(await moderatorEmails(), "Payouts need attention", "/moderate/bookings", `${problems.length} payout(s) couldn’t be released. Open the bookings page for details.`);
   }

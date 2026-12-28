@@ -80,7 +80,7 @@ export function GuestBoard({ initial }: { initial: Board }) {
               <td><span className={`badge ${TONE[g.payment]}`}>{g.payment}</span><br /><span className="small muted">{gbp(g.paid)} of {gbp(g.total)}</span></td>
               <td><select value={g.roomId ?? ""} onChange={(e) => save(g.bookingId, { roomId: e.target.value || null })} className="input">
                 <option value="">{g.roomChoice ? `(${g.roomChoice})` : "Not placed"}</option>
-                {b.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} · {used(r.id)}/{r.beds}</option>)}</select></td>
+                {b.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} · {used(r.id)}/{r.beds}</option>)}</select>{g.extras.length > 0 && <span className="small">Added: {g.extras.join(", ")}</span>}</td>
               <td>{g.dietary ?? "—"}{g.allergies && <><br /><b className="small" style={{ color: "#a3431f" }}>Allergy: {g.allergies}</b></>}</td>
               <td>{when(g.arrival)}<br /><span className="small muted">leaves {when(g.departure)}</span></td>
               <td>{g.flight ?? "—"}<br /><span className="small">{g.pickup === null ? "" : g.pickup ? "Pickup needed" : "No pickup"}</span></td>

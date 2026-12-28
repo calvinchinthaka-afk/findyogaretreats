@@ -6,9 +6,10 @@ import { admin } from "@/lib/supabase/server";
 import { getRetreatById, TYPE_LABEL } from "@/lib/retreats";
 import { reviewVersion, manageListing } from "@/app/actions/moderate";
 import { autoReview, REVIEW_FIELDS, type ReviewItem } from "@/lib/listing-review";
-import { dateRange, money, POLICY_LABEL } from "@/lib/format";
+import { dateRange, money, POLICY_LABEL, today } from "@/lib/format";
 import { detailsRows } from "@/lib/retreat-details";
 import { listingScore } from "@/lib/listing-score.ts";
+import { isPublished } from "@/lib/retreat-form.ts";
 import type { RetreatContent, RetreatVersion } from "@/lib/types";
 
 export const metadata = { title: "Review listing | FindYogaRetreats", robots: { index: false } };
@@ -34,14 +35,17 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
   const list = (versions ?? []) as RetreatVersion[];
   const ver = list.find((x) => x.id === sp.version) ?? list.find((x) => x.status === "in_review") ?? list[0];
   const detailsNow = Object.fromEntries(detailsRows(r.details ?? {})), detailsNew = Object.fromEntries(detailsRows(ver?.content.details ?? {}));
-  const detailKeys = [...new Set([...Object.keys(detailsNew), ...(r.published_version_id ? Object.keys(detailsNow) : [])])];
+  const detailKeys = [...new Set([...Object.keys(detailsNew), ...(isPublished(r) ? Object.keys(detailsNow) : [])])];
   const score = listingScore(ver?.content ?? r, { rooms: r.room_options.filter((o) => o.active), upcomingDates: r.dates.length }).score;
-  const live = r.published_version_id ? (r as unknown as RetreatContent) : null;
+  const nd = ver?.content.details ?? {};
+  const extraPhotos = [...new Map([...(nd.team ?? []).map((t) => [t.photo, t.name]), ...(nd.food_photos ?? []).map((u) => [u, "Food"]), ...(nd.program ?? []).map((x) => [x.photo, x.title])].filter((x): x is [string, string] => !!x[0]))];
+  const soon = r.dates.filter((d) => d.start_date > today());
+  const live = isPublished(r) ? (r as unknown as RetreatContent) : null;
   const { data: history } = await db.from("moderation_log").select("action, note, created_at").eq("entity", "retreat").eq("entity_id", id).order("created_at", { ascending: false }).limit(20);
   return (
     <ModShell viewer={v} current="/moderate/retreats">
       <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}><a href={`/moderate/hosts/${r.host_id}`}>{r.host.name}</a> · host {r.host.verification_status}</p><h1>{ver?.content.title ?? r.title}</h1>
-        <div className="status-line"><StatusBadge status={r.status} />{ver && <StatusBadge status={ver.status} />}<a href={`/retreats/${r.slug}`} target="_blank" style={{ textDecoration: "underline" }}>Guest page</a><span>Listing score {score}/100</span>{r.price_check_url && <a href={r.price_check_url} target="_blank" rel="noopener noreferrer nofollow" style={{ textDecoration: "underline" }}>Check the host’s own price</a>}</div></div></div>
+        <div className="status-line"><StatusBadge status={r.status} />{ver && ver.status !== r.status && <StatusBadge status={ver.status} />}<a href={`/retreats/${r.slug}`} target="_blank" style={{ textDecoration: "underline" }}>Guest page</a><span>Listing score {score}/100</span>{r.price_check_url && <a href={r.price_check_url} target="_blank" rel="noopener noreferrer nofollow" style={{ textDecoration: "underline" }}>Check the host’s own price</a>}</div></div></div>
       {sp.done && <p className="notice">{({ remarks: "Remarks sent to the host. The listing stays live.", unpublish: "Unpublished. The host has the list of changes.", republish: "Live again.", delete: "Listing removed from the site." } as Record<string, string>)[sp.done] ?? "Done."}</p>}
       {sp.error === "remarks" && <p className="notice error">Tick at least one thing to fix, or write a note.</p>}
       {sp.error === "confirm" && <p className="notice error">Tick the box to confirm you want to delete this listing.</p>}
@@ -67,6 +71,7 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
               })}</tbody>}
             </table></div>
             {ver.content.images.length > 0 && <div className="photo-grid mt-1">{ver.content.images.map((u) => <figure key={u}><img src={u} alt="" /></figure>)}</div>}
+            {extraPhotos.length > 0 && <><h3 className="mt-2">Team, food and programme photos</h3><div className="photo-grid mt-1 plain">{extraPhotos.map(([u, what]) => <figure key={u}><img src={u} alt={what} /></figure>)}</div></>}
             <p className="small muted mt-1">Check photos: real venue, no stock, logos, watermarks, text, QR codes or contact details.</p>
           </div>
           {ver.status === "in_review" ? (
@@ -118,7 +123,9 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
       })()}
       <div className="panel mt-2">
         <h2>Dates and prices (live, not moderated)</h2>
-        <ul className="timeline">{r.dates.map((d) => <li key={d.id}><span>{dateRange(d.start_date, d.end_date)} · {d.status}</span><b>{money(d.price_pp_pence)} pp · deposit {money(d.deposit_pp_pence)} · {d.spots_left}/{d.capacity} left</b></li>)}</ul>
+        <ul className="timeline">{soon.slice(0, 12).map((d) => <li key={d.id}><span>{dateRange(d.start_date, d.end_date)} · {d.status}</span><b>{money(d.price_pp_pence)} pp · deposit {money(d.deposit_pp_pence)} · {d.spots_left}/{d.capacity} left</b></li>)}</ul>
+        {soon.length > 12 && <p className="small muted">And {soon.length - 12} more dates{r.booking_options?.open?.on ? ", from an open-all-year calendar" : ""}.</p>}
+        {(r.booking_options?.extras ?? []).length > 0 && <p className="small"><b>Sold with the booking:</b> {r.booking_options!.extras!.map((x) => `${x.name} (${money(x.price_pence)} per ${x.per})`).join(", ")}</p>}
       </div>
       {list.length > 1 && <div className="panel mt-2"><h2>Versions</h2><ul className="timeline">{list.map((x) => <li key={x.id}><a href={`?version=${x.id}`}>{new Date(x.created_at).toLocaleString("en-GB")}</a><StatusBadge status={x.status} /></li>)}</ul></div>}
       {(history ?? []).length > 0 && <div className="panel mt-2"><h2>History</h2><ul className="timeline">{(history ?? []).map((h, i) => <li key={i}><span>{h.action}{h.note ? `: ${h.note}` : ""}</span><span className="muted">{new Date(h.created_at).toLocaleDateString("en-GB")}</span></li>)}</ul></div>}
