@@ -3,14 +3,14 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, isAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { getRetreatBySlug, getRetreatById, isBookable } from "@/lib/retreats";
 import { chosenExtras, chosenNights, moveBlock } from "@/lib/booking-options.ts";
 import { moveOptions } from "@/lib/moves";
 import { addDays, today } from "@/lib/format";
 import { BALANCE_DAYS, quote } from "@/lib/pricing.ts";
-import { loadBooking, newRef, startCheckout, cancelBooking, afterMove } from "@/lib/bookings";
+import { loadBooking, newRef, startCheckout, cancelBooking, afterMove, releaseOwnHold } from "@/lib/bookings";
 
 const Details = z.object({
   slug: z.string(), date: z.string().uuid(), room: z.string().optional(), guests: z.coerce.number().int().min(1).max(8),
@@ -42,12 +42,13 @@ export async function startBooking(formData: FormData) {
 
   // Host referral link (/r/<host>) gives the host a lower commission on guests they bring.
   const referral = (await cookies()).get("fyr_ref")?.value === r.host_id;
-  const rate = referral ? (r.host.referral_commission_rate ?? env.referralCommissionRate) : (r.host.commission_rate ?? env.rates.commission);
+  const rate = referral ? Math.min(r.host.referral_commission_rate ?? env.referralCommissionRate, r.host.commission_rate ?? env.rates.commission) : (r.host.commission_rate ?? env.rates.commission);
 
   const db = admin();
   await db.from("profiles").update({ first_name: d.first_name, last_name: d.last_name, country_of_residence: d.country.toUpperCase() }).eq("id", v.id);
   await db.from("guest_private_details").upsert({ user_id: v.id, phone: d.phone, date_of_birth: d.date_of_birth, updated_at: new Date().toISOString() });
 
+  await releaseOwnHold(v.id, date.id);
   const { data: id, error } = await db.rpc("create_booking", { p: {
     ref: newRef(), guest_id: v.id, host_id: r.host_id, retreat_id: r.id, retreat_date_id: date.id,
     room_option_id: opt?.id ?? "", room_choice: opt?.name ?? null, guests_count: d.guests,
@@ -66,7 +67,7 @@ async function bookingFor(ref: string, who: "guest" | "host") {
   if (!v) redirect(`/signin?next=/booking/${ref}`);
   const b = await loadBooking({ ref });
   if (!b) redirect("/account");
-  const ok = (who === "guest" ? b.guest_id === v.id : b.host.user_id === v.id) || isModerator(v);
+  const ok = (who === "guest" ? b.guest_id === v.id : b.host.user_id === v.id) || isAdmin(v); // refunds move money: admins only
   if (!ok) redirect("/account");
   return { v, b };
 }
@@ -94,7 +95,7 @@ export async function guestMove(formData: FormData) {
   const to = (await moveOptions(b, r!)).find((d) => d.id === formData.get("date"));
   if (!to) bad("Choose one of the dates in the list.");
   if (formData.get("confirm") !== "yes") bad("Please tick the box to confirm the new date.");
-  const due = b.balance_due_date ? addDays(to!.start_date, -BALANCE_DAYS) : null;
+  const due = b.balance_due_date && b.amount_paid_pence < b.total_pence ? addDays(to!.start_date, -BALANCE_DAYS) : null;
   const { error } = await admin().rpc("move_booking", { p_booking: b.id, p_date: to!.id, p_balance_due: due });
   if (error) bad(/not_enough/.test(error.message) ? "Those places were just taken. Please choose another date." : "We couldn’t move your booking. Please try again, or message your host.");
   await afterMove(b.id);
@@ -109,6 +110,7 @@ export async function hostCancel(formData: FormData) {
   redirect("/host/bookings?done=cancel");
 }
 
+const choice = <T extends [string, ...string[]]>(xs: T) => z.preprocess((x) => x || undefined, z.enum(xs).optional()); // "Not sure yet" arrives empty
 const PreArrival = z.object({
   ref: z.string(),
   emergency_contact_name: z.string().trim().min(1).max(120), emergency_contact_relationship: z.string().trim().max(60).optional(),
@@ -116,7 +118,7 @@ const PreArrival = z.object({
   dietary_needs: z.string().max(500).optional(), allergies: z.string().max(500).optional(), health_notes: z.string().max(2000).optional(),
   health_consent: z.literal("on").optional(),
   arrival_local: z.string().max(20).optional(), departure_local: z.string().max(20).optional(), flight_number: z.string().max(20).optional(),
-  pickup_needed: z.enum(["yes", "no"]).optional(), travel_plan: z.enum(["retreat_only", "part_of_longer_trip", "continuous_travel"]).optional(),
+  pickup_needed: choice(["yes", "no"]), travel_plan: choice(["retreat_only", "part_of_longer_trip", "continuous_travel"]),
 });
 
 /** Pre-arrival form: saves to the guest's profile (for next time) and to this booking. */

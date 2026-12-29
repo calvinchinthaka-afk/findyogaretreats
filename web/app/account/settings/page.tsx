@@ -16,6 +16,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <SideNav viewer={v} current="/account/settings" area="account" />
         <main>
           <div className="pane-head"><h1>Settings</h1></div>
+          {sp.error && <p className="notice error">Sorry, that didn’t save. Please try again.</p>}
           {sp.saved && <p className="notice">{sp.saved === "health" ? "Your health information has been deleted." : "Saved."}</p>}
           <form action={saveSettings} className="panel stack" style={{ maxWidth: 640 }}>
             <div className="form-grid">

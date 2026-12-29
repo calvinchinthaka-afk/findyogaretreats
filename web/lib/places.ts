@@ -16,10 +16,19 @@ const ALIASES: Record<string, string[]> = {
 /** "Europe" → its countries; "Bali, Indonesia" → words to look for in the listing. */
 export function placeQuery(q: string): { countries?: string[]; terms?: string[] } {
   const clean = q.replace(/\s+/g, " ").trim().toLowerCase();
-  if (REGIONS[clean]) return { countries: REGIONS[clean] };
+  if (Object.hasOwn(REGIONS, clean)) return { countries: REGIONS[clean] };
   const first = clean.split(",")[0].trim();
-  const terms = ALIASES[clean] ?? ALIASES[first] ?? [first];
+  const known = (k: string) => (Object.hasOwn(ALIASES, k) ? ALIASES[k] : undefined);
+  const terms = known(clean) ?? known(first) ?? [first];
   return { terms: terms.map((t) => t.replace(/[%,().:*\\"]/g, " ").trim()).filter(Boolean) };
+}
+
+/** Short words must stand alone in the title or summary: "Amed" isn't in "named", nor "Goa" in "goal". */
+export function mentions(r: { title: string; summary?: string | null; location?: string | null; country?: string | null }, term: string): boolean {
+  const t = term.toLowerCase(), has = (x?: string | null) => (x ?? "").toLowerCase().includes(t);
+  if (has(r.location) || has(r.country)) return true;
+  if (!has(r.title) && !has(r.summary)) return false;
+  return t.length > 4 || new RegExp(`(?<![\\p{L}\\p{N}])${t.replace(/[^\p{L}\p{N} ]/gu, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(`${r.title} ${r.summary ?? ""}`);
 }
 
 /** "02" → the next February as "2027-02", so month links never go out of date. */

@@ -23,7 +23,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
             <form className="panel" id="contactForm" action={sendContact}>
               <h2>Send us a message</h2>
               {sp.sent && <p className="notice"><b>Thank you!</b> We’ve emailed you a copy and will reply within one working day.</p>}
-              {sp.error && <p className="notice error">Please fill in your name, a valid email and a message.</p>}
+              {sp.error && <p className="notice error">{sp.error === "save" ? "Sorry, your message didn’t send. Please wait a little and try again." : "Please fill in your name, a valid email and a message."}</p>}
               <div className="form-grid">
                 <div className="fld"><label htmlFor="cName">Your name</label><input id="cName" name="name" autoComplete="name" required defaultValue={[v?.profile.first_name, v?.profile.last_name].filter(Boolean).join(" ")} /></div>
                 <div className="fld"><label htmlFor="cEmail">Email</label><input id="cEmail" name="email" type="email" autoComplete="email" required defaultValue={v?.email ?? ""} /></div>

@@ -13,12 +13,13 @@ export async function createPost(f: FormData) {
   const v = await getViewer();
   if (!v) redirect("/signin?next=/community/new");
   const title = clean(f, "title", 200), body = clean(f, "body", 5000), topic = clean(f, "topic", 40);
-  const retreat = clean(f, "retreat_id", 40) || null;
+  const asked = clean(f, "retreat_id", 40), retreat = /^[0-9a-f-]{36}$/.test(asked) ? asked : null;
   if (title.length < 8 || !TOPICS[topic]) redirect(`/community/new?error=1${retreat ? `&retreat=${retreat}` : ""}`);
   const flagged = scanText(`${title}\n${body}`).length > 0;
   const { data } = await admin().from("community_posts").insert({ author_id: v.id, topic, retreat_id: retreat, title, body, status: flagged ? "flagged" : "live" }).select("id").single();
   if (flagged) await notify.moderators(await moderatorEmails(), "Community post held for review", "/moderate/community", "A post contained possible contact details and is waiting for review.");
-  redirect(`/community/${data!.id}${flagged ? "?held=1" : ""}`);
+  if (!data) redirect("/community/new?error=1");
+  redirect(`/community/${data.id}${flagged ? "?held=1" : ""}`);
 }
 
 export async function answer(f: FormData) {

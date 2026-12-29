@@ -141,7 +141,7 @@ test("most is released when the retreat starts, the hold-back 48 hours after it 
   const rows = payoutSchedule({ host: 88000, start: "2027-03-08", end: "2027-03-14", paidOn: "2027-01-20", rates: DEFAULT_RATES });
   assert.deepEqual(rows, [
     { kind: "main", amount: 74800, releaseDate: "2027-03-08" },
-    { kind: "holdback", amount: 13200, releaseDate: "2027-03-16" },
+    { kind: "holdback", amount: 13200, releaseDate: "2027-03-17" },
   ]);
 });
 

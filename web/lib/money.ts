@@ -20,10 +20,10 @@ export interface Rates {
   intlCardFee: number;     // 0.02 (allowed 0.02–0.03), added for European and international cards
   holdbackPct: number;     // 0.15 (allowed 0.10–0.20), held until the complaint window closes
   maxHoldDays: number;     // 85: Stripe can only delay payouts about 90 days
-  complaintWindowDays: number; // 2 (48 hours after the retreat ends)
+  complaintWindowDays: number; // 3: the first day when a full 48 hours have passed since the retreat ended
 }
 
-export const DEFAULT_RATES: Rates = { commission: 0.12, intlCardFee: 0.02, holdbackPct: 0.15, maxHoldDays: 85, complaintWindowDays: 2 };
+export const DEFAULT_RATES: Rates = { commission: 0.12, intlCardFee: 0.02, holdbackPct: 0.15, maxHoldDays: 85, complaintWindowDays: 3 };
 
 export function clampRates(r: Partial<Rates>): Rates {
   const x = { ...DEFAULT_RATES, ...Object.fromEntries(Object.entries(r).filter(([, v]) => Number.isFinite(v))) } as Rates;

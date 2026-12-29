@@ -46,7 +46,7 @@ export async function askHost(formData: FormData) {
   const { data: r } = await db.from("retreats").select("id, title, host:hosts(*)").eq("id", retreatId).single();
   if (!r) redirect("/search");
   const host = r.host as unknown as Host;
-  let { data: thread } = await db.from("threads").select("id").eq("guest_id", v.id).eq("retreat_id", r.id).maybeSingle();
+  let { data: thread } = await db.from("threads").select("id").eq("guest_id", v.id).eq("retreat_id", r.id).order("created_at").limit(1).maybeSingle();
   if (!thread) ({ data: thread } = await db.from("threads").insert({ retreat_id: r.id, host_id: host.id, guest_id: v.id, subject: r.title }).select("id").single());
   const blocked = await post(thread!.id, v.id, text.data, host, v.id);
   if (!blocked) await notify.newMessage(await emailOf(host.user_id), thread!.id, r.title);

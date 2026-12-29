@@ -16,7 +16,8 @@ export async function GET(req: Request) {
     ["Diet", (g) => g.dietary], ["Allergies", (g) => g.allergies], ["Health", (g) => g.health], ["Yoga level", (g) => g.yogaLevel],
     ["Emergency contact", (g) => g.emergency], ["Mobile", (g) => g.phone], ["Notes", (g) => g.notes],
   ];
-  const cell = (x: unknown) => { const s = String(x ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  // Guests type some of this: a leading = + - @ would run as a formula in a spreadsheet (plain phone numbers are fine).
+  const cell = (x: unknown) => { let s = String(x ?? ""); if (/^[=+\-@\t\r]/.test(s) && !/^\+[\d\s()-]+$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const csv = [cols.map((c) => c[0]).join(","), ...b.guests.map((g) => cols.map((c) => cell(c[1](g))).join(","))].join("\n");
   return new Response("﻿" + csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="guests-${b.start}.csv"`, "Cache-Control": "no-store" } });
 }

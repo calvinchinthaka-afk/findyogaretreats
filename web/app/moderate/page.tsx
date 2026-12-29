@@ -21,8 +21,9 @@ export default async function ModHome({ searchParams }: { searchParams: Promise<
     db.from("hosts").select("id, name, insurance_expiry_date").lt("insurance_expiry_date", new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)).eq("verification_status", "verified"),
   ]);
   const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
-  const vs = (versions ?? []) as unknown as { id: string; retreat_id: string; submitted_at: string | null; scan_flags: unknown[]; content: { title: string }; retreat: { status: string; host: { name: string; verification_status: string } } }[];
-  const cs = (checks ?? []) as unknown as { id: string; type: string; status: string; created_at: string; host: { id: string; name: string } }[];
+  const vs = ((versions ?? []) as unknown as { id: string; retreat_id: string; submitted_at: string | null; scan_flags: unknown[]; content: { title: string }; retreat: { status: string; host: { name: string; verification_status: string } } }[])
+    .filter((x) => x.retreat.status !== "archived"); // removed listings need no decision
+  const cs = ((checks ?? []) as unknown as { id: string; type: string; status: string; created_at: string; host: { id: string; name: string } }[]).filter((c) => c.type !== "id" && c.type !== "bank"); // Stripe decides those two
   return (
     <ModShell viewer={v} current="/moderate">
       <div className="dash-top"><h1>Review queue</h1><span className="small muted">Target: listings within 24 hours, urgent safety items within 1 hour</span></div>

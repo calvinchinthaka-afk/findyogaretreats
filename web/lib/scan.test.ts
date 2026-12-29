@@ -21,4 +21,9 @@ test("finds bypass and promo wording", () => {
 
 test("leaves normal listing text alone", () => {
   assert.deepEqual(scanText("Seven slow days near Ubud, 2026-2027 season. Classes at 7.30am and 5pm. Max 14 guests."), []);
+  for (const t of ["I trained at Rishikesh. My style is slow.", "We meet at noon. Lunch follows.", "Classes start at 7. Bring a mat.", "There is little phone signal in the valley."]) assert.deepEqual(scanText(t), [], t);
+});
+
+test("still finds an address written out in words", () => {
+  for (const t of ["write to sari at gmail dot com", "sari @ gmail.com", "sari at gmail.com", "message me on Signal"]) assert.ok(scanText(t).length > 0, t);
 });

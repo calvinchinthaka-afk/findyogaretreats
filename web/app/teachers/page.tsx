@@ -1,10 +1,12 @@
+import { asset } from "@/lib/asset";
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { TeacherCard } from "@/components/TeacherCard";
 import { AskEmily } from "@/components/AskEmily";
 import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
-import { listTeachers, teacherOptions, langName } from "@/lib/teachers";
+import { single } from "@/lib/params";
+import { allTeachers, listTeachers, teacherOptions, langName } from "@/lib/teachers";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -13,22 +15,22 @@ export const metadata: Metadata = {
   alternates: { canonical: "/teachers" },
 };
 
-type SP = Record<string, string | undefined>;
+type SP = Record<string, string | string[] | undefined>;
 
 export default async function Teachers({ searchParams }: { searchParams: Promise<SP> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const years = Number(sp.years) || 0;
   const q = (sp.q ?? "").trim();
   const [found, opts, all] = await Promise.all([
-    listTeachers({ country: sp.where || undefined, style: sp.style || undefined, expertise: sp.expertise || undefined, lang: sp.lang || undefined, years }),
+    listTeachers({ country: sp.where || undefined, style: sp.style || undefined, expertise: sp.expertise || undefined, lang: sp.lang || undefined, years }, 500),
     teacherOptions(),
-    listTeachers({}, 500),
+    allTeachers(),
   ]);
   // Free-text search: name, place, style, expertise, language or anything in their tagline.
   const norm = (x: string) => x.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const words = norm(q).split(/\s+/).filter((w) => w.length > 1 && !["in", "and", "the", "who", "with", "teacher", "teachers", "yoga", "speaks", "speak"].includes(w));
   const hay = (t: (typeof found)[number]) => norm([t.display_name, t.location, t.country, t.tagline, ...t.styles, ...t.expertise, ...t.languages.map(langName)].filter(Boolean).join(" "));
-  const teachers = words.length ? found.filter((t) => words.every((w) => hay(t).includes(w))) : found;
+  const teachers = (words.length ? found.filter((t) => words.every((w) => hay(t).includes(w))) : found).slice(0, 60);
   const suggestions = [...new Set([...all.map((t) => t.display_name), ...opts.countries, ...all.map((t) => t.location).filter((x): x is string => !!x), ...opts.styles, ...opts.expertise, ...opts.languages.map(([, l]) => `Speaks ${l}`)])];
   const dropdowns = Boolean(sp.where || sp.style || sp.expertise || sp.lang || years);
   const filtered = dropdowns || Boolean(q);
@@ -100,7 +102,7 @@ export default async function Teachers({ searchParams }: { searchParams: Promise
           </div>
         </section>
       </main>
-      <script src="/assets/voice.js" defer />
+      <script src={asset("voice.js")} defer />
     </Shell>
   );
 }

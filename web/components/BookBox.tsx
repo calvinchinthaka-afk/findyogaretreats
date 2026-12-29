@@ -53,7 +53,7 @@ export function BookBox(p: Props) {
 
   return (
     <div className="book-card">
-      <div className="book-price"><div><span>from</span> <strong>{money(from)}</strong> <span>/ person</span></div></div>
+      {p.dates.length > 0 && <div className="book-price"><div><span>from</span> <strong>{money(from)}</strong> <span>/ person</span></div></div>}
       {!p.dates.length ? <p className="muted">No dates are open right now. Follow the host to hear about new dates.</p> : (
         <>
           <span className="book-label">Choose a start date</span>
@@ -117,15 +117,15 @@ export function BookBox(p: Props) {
               {bookedWithin14Days(date.start) && <div><span className="small" style={{ color: "#a3431f" }}><b>Booked within 14 days: this booking is non-refundable.</b></span></div>}
             </div>
           )}
-          {p.bookable
-            ? roomGone ? <p className="notice warn">That room is full on this date. Please choose another room.</p> : (p.request ? <a className="btn btn-primary" href="#ask">Request to book</a> : <a className="btn btn-primary" href={href}>Book instantly, pay {q ? money(q.payNow) : ""} today</a>)
+          {!date ? <p className="notice">Every date is fully booked. Ask the host about new dates below.</p> : p.bookable
+            ? roomGone || (opt && !sleepsAll(opt)) ? <p className="notice warn">{roomGone ? "That room is full on this date." : "That room is too small for your group."} Please choose another room.</p> : (p.request ? <a className="btn btn-primary" href="#ask">Request to book</a> : <a className="btn btn-primary" href={href}>Book instantly, pay {q ? money(q.payNow) : ""} today</a>)
             : <p className="notice warn">{p.sample ? "This is an example listing for the preview. It can’t be booked." : "This retreat isn’t taking bookings yet."}</p>}
         </>
       )}
       <a className="btn btn-ghost" href="#ask" style={{ color: "var(--forest)" }}>Ask the host a question</a>
       <div className="book-assure">
         <div>✓ No booking or card fees for guests</div>
-        <div>✓ Your money is held by Stripe until the retreat starts</div>
+        <div>✓ Your money is held by Stripe until the retreat starts (85 days at most)</div>
         <div>✓ 72-hour cooling-off when you book 14+ days ahead</div>
       </div>
     </div>

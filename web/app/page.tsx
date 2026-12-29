@@ -1,3 +1,4 @@
+import { asset } from "@/lib/asset";
 import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
 import { readContent } from "@/lib/content";
@@ -57,7 +58,7 @@ export default async function Home() {
         </section>
       )}
       <Html html={rest} />
-      <script src="/assets/voice.js" defer />
+      <script src={asset("voice.js")} defer />
     </Shell>
   );
 }

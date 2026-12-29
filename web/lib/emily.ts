@@ -19,11 +19,11 @@ const HELP: [RegExp, string][] = [
   [/forgot|reset|password/i, "No problem. On the sign-in page, choose “Forgot password?” and we’ll email you a link to set a new one."],
   [/host.*(sign|log) ?in|(sign|log) ?in.*host/i, "Hosts sign in on the For hosts page, or the Hosts tab on the sign-in page. You’ll go straight to your host dashboard."],
   [/account.*book|book.*account|need an account/i, "Yes, you need a free account to book, so you can see your booking, message the host and get refunds if plans change."],
-  [/delete.*account|close.*account/i, "You can delete your account in Settings, under My account. If you have an upcoming trip, cancel it first."],
+  [/delete.*account|close.*account/i, "Send us a message on the Contact page from the email address you signed up with and we’ll close your account. If you have an upcoming trip, cancel it first."],
   [/insurance/i, "Hosts need public liability insurance that covers yoga teaching. We check the certificate and its expiry date, and ask for the renewal each year."],
   [/commission|fee|cost to list|how much.*(take|charge)/i, () => `Listing is free. We take ${Math.round(env.rates.commission * 100)}% commission on bookings, plus ${Math.round(env.rates.intlCardFee * 100)}% on international cards. No other fees.`] as unknown as [RegExp, string],
   [/paid|payout|get my money/i, "Guests pay us through Stripe. We release your share on a fixed schedule as the retreat starts, straight to your bank."],
-  [/course|academy|training for hosts/i, "Every host gets three free courses from our Retreat Leader Academy: Become a Retreat Leader, Host the Smart Way and Fill Your Retreat."],
+  [/course|academy|training for hosts/i, "Three free courses for hosts are coming soon: Become a Retreat Leader, Host the Smart Way and Fill Your Retreat."],
   [/check|verif/i, "We check every host: identity with Stripe, teaching certificates with the school or Yoga Alliance, insurance, and a short video call of the venue."],
   [/become a host|list my retreat|start hosting/i, "Create a host account on the For hosts page, set up payouts with Stripe, upload your certificate and insurance, then write your listing. Most hosts are live within a week."],
 ];
@@ -95,7 +95,9 @@ const TOOLS: Anthropic.Tool[] = [
 
 
 export async function emilyReply(history: EmilyMsg[], ctx: EmilyContext = {}): Promise<EmilyResult> {
-  const msgs = history.slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
+  const recent = history.slice(-12);
+  // A conversation has to open with the visitor.
+  const msgs = recent.slice(Math.max(0, recent.findIndex((m) => m.role === "user"))).map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
   const last = [...msgs].reverse().find((m) => m.role === "user")?.content ?? "";
   const key = process.env.ANTHROPIC_API_KEY;
   const retreats: EmilyRetreat[] = [], teachers: EmilyTeacher[] = [];

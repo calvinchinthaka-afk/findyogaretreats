@@ -1,3 +1,4 @@
+import { single } from "@/lib/params";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { Shell } from "@/components/Shell";
@@ -8,12 +9,12 @@ import { TOPICS } from "@/lib/community";
 
 export const metadata: Metadata = { title: "Yoga Retreat Questions and Answers | FindYogaRetreats", description: "Ask other guests, hosts and teachers about yoga retreats: going alone, your first retreat, where to go and teacher training. Read the answers or ask your own.", alternates: { canonical: "/community" } };
 
-export default async function Community({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const sp = await searchParams;
+export default async function Community({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = single(await searchParams);
   let posts: { id: string; title: string; topic: string; created_at: string; accepted_answer_id: string | null; answers: { count: number }[]; author: { first_name: string | null } }[] = [];
   if (isConfigured.supabase()) {
     let q = admin().from("community_posts").select("id, title, topic, created_at, accepted_answer_id, answers:community_answers!community_answers_post_id_fkey(count), author:profiles!community_posts_author_id_fkey(first_name)").eq("status", "live").order("created_at", { ascending: false }).limit(60);
-    if (sp.topic && TOPICS[sp.topic]) q = q.eq("topic", sp.topic);
+    if (sp.topic && Object.hasOwn(TOPICS, sp.topic)) q = q.eq("topic", sp.topic);
     if (sp.q) q = q.ilike("title", `%${sp.q.replace(/[%,]/g, "")}%`);
     posts = ((await q).data ?? []) as unknown as typeof posts;
   }

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { teacherChecks, type Cert, type VerificationRow } from "@/lib/teacher-checks";
@@ -29,7 +30,10 @@ export async function listTeachers(f: TeacherFilters = {}, limit = 60): Promise<
   if (f.lang) q = q.contains("languages", [f.lang]);
   if (f.years) q = q.gte("years_teaching", f.years);
   const { data } = await q.order("featured", { ascending: false }).order("years_teaching", { ascending: false, nullsFirst: false }).limit(limit);
-  return withChecks(await onlyPublic((data ?? []) as (Omit<TeacherCardData, "checks" | "checkedOn"> & { is_sample: boolean })[]));
+  const all = (data ?? []) as (Omit<TeacherCardData, "checks" | "checkedOn"> & { is_sample: boolean })[];
+  const [shown, checked] = await Promise.all([onlyPublic(all), withChecks(all)]);
+  const ok = new Set(shown.map((t) => t.id));
+  return checked.filter((t) => ok.has(t.id));
 }
 
 /** Teachers are listed once their host has passed our checks (or they're preview samples). */
@@ -44,9 +48,12 @@ export async function featuredTeachers(n = 6) {
   return (await listTeachers({}, 30)).filter((t) => t.featured).slice(0, n);
 }
 
+/** Every listed teacher, remembered for the request. */
+export const allTeachers = cache(() => listTeachers({}, 500));
+
 /** Values for the filter menus, from the teachers we have. */
 export async function teacherOptions() {
-  const all = await listTeachers({}, 500);
+  const all = await allTeachers();
   const uniq = (xs: string[]) => [...new Set(xs)].sort((a, b) => a.localeCompare(b));
   return {
     countries: uniq(all.map((t) => t.country).filter((c): c is string => !!c)),

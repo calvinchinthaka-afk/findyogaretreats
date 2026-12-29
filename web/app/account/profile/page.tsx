@@ -18,6 +18,7 @@ export default async function MyProfile({ searchParams }: { searchParams: Promis
         <SideNav viewer={v} current="/account/profile" area="account" />
         <main>
           <div className="pane-head"><h1>My profile</h1><a className="btn btn-outline btn-sm" href={`/guests/${v.id}`}>See how it looks</a></div>
+          {sp.error && <p className="notice error">Sorry, that didn’t save. Please try again.</p>}
           {sp.saved && <p className="notice">Saved.</p>}
           <p className="muted">Private by default: only hosts of retreats you’ve booked can see it. Tick “Public” for anything you’re happy for everyone to see. We only ever show your first name, never your surname, location or contact details.</p>
           <form action={saveProfile} className="panel stack" style={{ maxWidth: 700 }}>

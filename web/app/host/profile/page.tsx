@@ -7,6 +7,7 @@ import { admin } from "@/lib/supabase/server";
 import { updateHostProfile, saveTeacherStory } from "@/app/actions/host";
 import { COUNTRIES } from "@/lib/countries";
 import { LANGS } from "@/lib/teachers";
+import { TeacherMediaEditor } from "@/components/TeacherMediaEditor";
 
 export const metadata = { title: "Host profile | FindYogaRetreats", robots: { index: false } };
 
@@ -19,7 +20,12 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
   const v = await requireHost("/host/profile");
   const sp = await searchParams;
   const h = v.host;
-  const { data: t } = await admin().from("teachers").select("*").eq("user_id", v.id).maybeSingle();
+  const db = admin();
+  const [{ data: t }, { data: retreats }] = await Promise.all([
+    db.from("teachers").select("*").eq("user_id", v.id).maybeSingle(),
+    db.from("retreats").select("images").eq("host_id", h.id),
+  ]);
+  const gallery = [...new Set((retreats ?? []).flatMap((r) => (r.images ?? []) as string[]))];
   return (
     <Shell>
       <div className="wrap side-layout">
@@ -56,6 +62,7 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
             <div className="fld"><span className="lbl">Languages you teach in</span><div className="check-grid">{Object.entries(LANGS).map(([k, l]) => <label key={k}><input type="checkbox" name="languages" value={k} defaultChecked={(t?.languages ?? ["en"]).includes(k)} /> {l}</label>)}</div>
               <input type="hidden" name="other_languages" value={((t?.languages ?? []) as string[]).filter((x) => !(x in LANGS)).join(", ")} /></div>
             <div className="fld"><PhotoPicker name="teacher_photo" userId={v.id} initial={t?.photo_url} label="Teacher photo" /></div>
+            <TeacherMediaEditor userId={v.id} gallery={gallery} initial={t?.media} />
             <div className="fld"><label>Certificates (one per line)</label><textarea name="certifications" defaultValue={((t?.certifications ?? []) as { name: string }[]).map((c) => c.name).join("\n")} placeholder="Yoga Alliance RYT-500" /></div>
             {STORY.map(([k, q]) => <div key={k} className="fld"><label htmlFor={`story_${k}`}>{q}</label><textarea id={`story_${k}`} name={`story_${k}`} defaultValue={(t?.story as Record<string, string> | undefined)?.[k] ?? ""} /><WriteWithEmily target={`story_${k}`} field="teacher_story" hint={q} /></div>)}
             <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save teacher page</button>

@@ -30,6 +30,8 @@ export async function reviewVersion(f: FormData) {
   if (!ver) redirect("/moderate");
   const { data: r } = await db.from("retreats").select("*, host:hosts(*)").eq("id", ver.retreat_id).single<Retreat & { host: Host }>();
   const back = `/moderate/retreats/${ver.retreat_id}`;
+  // The host may have changed or withdrawn it while this page was open: never publish something nobody has read.
+  if (ver.status !== "in_review" || (ver.submitted_at ?? "") !== s(f, "submitted_at")) redirect(`${back}?error=changed`);
   if (decision !== "approve" && !note) redirect(`${back}?error=note`);
   if (decision === "approve" && r!.host.verification_status !== "verified" && !r!.host.is_sample) redirect(`${back}?error=unverified`);
   const now = new Date().toISOString();
@@ -67,7 +69,7 @@ export async function manageListing(f: FormData) {
     const unpublish = decision === "unpublish";
     await db.from("retreats").update({ review_items: items, review_note: note || null, ...(unpublish ? { status: "changes_needed" } : {}), updated_at: now }).eq("id", id);
     await notify.host(email, `${unpublish ? "Unpublished" : "Changes requested"}: ${r.title}`,
-      p(unpublish ? "We’ve taken your listing off the site until these changes are made:" : "Your listing stays live, but please make these changes:")
+      p(unpublish ? "We’ve taken your listing off the site until these changes are made:" : r.status === "live" ? "Your listing stays live, but please make these changes:" : "Before your listing goes live, please make these changes:")
       + (list ? `<ul>${list}</ul>` : "") + (note ? `<blockquote>${esc(note)}</blockquote>` : "") + p("Edit the listing and send it for review. The list is also in your dashboard."),
       `/host/retreats/${id}`, "Edit listing");
   } else if (decision === "republish") {
@@ -79,6 +81,7 @@ export async function manageListing(f: FormData) {
     const { count } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("retreat_id", id).in("status", ["confirmed", "pending_payment"]);
     if ((count ?? 0) > 0) redirect(`${back}?error=bookings`);
     await db.from("retreats").update({ status: "archived", review_note: note || "Removed by our team", updated_at: now }).eq("id", id);
+    await db.from("retreat_versions").update({ status: "draft" }).eq("retreat_id", id).eq("status", "in_review"); // out of the review queue
     await notify.host(email, `Removed: ${r.title}`, p(`Your listing “${esc(r.title)}” has been removed from FindYogaRetreats.`) + (note ? `<blockquote>${esc(note)}</blockquote>` : ""), "/host/retreats", "Your retreats");
   } else redirect(back);
   await log("retreat", id, v.id, decision, [note, ...items.map((i) => `${i.label}: ${i.note}`)].filter(Boolean).join(" | "));
@@ -105,7 +108,11 @@ export async function checkVerification(f: FormData) {
 export async function recordVenueCall(f: FormData) {
   const v = await requireModerator();
   const hostId = s(f, "host_id");
-  await admin().from("verifications").insert({ host_id: hostId, type: "venue_call", status: "passed", note: s(f, "note", 500) || "Video call done", checked_by: v.id, checked_at: new Date().toISOString() });
+  const db = admin();
+  const row = { status: "passed", note: s(f, "note", 500) || "Video call done", checked_by: v.id, checked_at: new Date().toISOString() };
+  // Close the host's open request, so it leaves the queue.
+  const { data: asked } = await db.from("verifications").update(row).eq("host_id", hostId).eq("type", "venue_call").in("status", ["requested", "pending"]).select("id");
+  if (!asked?.length) await db.from("verifications").insert({ ...row, host_id: hostId, type: "venue_call" });
   await recomputeHostStatus(hostId);
   await log("host", hostId, v.id, "venue_call_pass");
   redirect(`/moderate/hosts/${hostId}?saved=1`);

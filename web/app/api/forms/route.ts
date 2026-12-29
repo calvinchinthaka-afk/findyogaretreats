@@ -26,9 +26,9 @@ export async function POST(req: Request) {
     return error ? Response.json({ ok: false, error: "Sorry, that didn’t work. Please try again." }, { status: 500 }) : Response.json({ ok: true });
   }
   const email = Object.entries(f).find(([k, v]) => /email/i.test(k) && /@/.test(v))?.[1];
-  const name = Object.entries(f).find(([k]) => /name/i.test(k))?.[1] ?? "Website visitor";
+  const name = (Object.entries(f).find(([k]) => /your name/i.test(k)) ?? Object.entries(f).find(([k]) => /name/i.test(k) && !/recipient/i.test(k)))?.[1] ?? "Website visitor";
   if (!email) return Response.json({ ok: false, error: "Please add your email." }, { status: 400 });
   const message = Object.entries(f).map(([k, v]) => `${k}: ${v}`).join("\n");
-  await saveAndNotify({ name, email, topic: parsed.data.form, message });
+  if (!(await saveAndNotify({ name, email, topic: parsed.data.form, message }))) return Response.json({ ok: false, error: "Sorry, that didn’t send. Please wait a little and try again." }, { status: 500 });
   return Response.json({ ok: true });
 }

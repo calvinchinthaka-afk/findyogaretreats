@@ -370,6 +370,9 @@
         const val = choice && el.value === 'on' ? tidy(el.closest('label') && el.closest('label').textContent) || 'yes' : el.value;
         fields[key] = fields[key] ? fields[key] + ', ' + val : val;
       });
+      // Chosen with buttons rather than fields (gift card amount and design).
+      $$('.chip.on[data-amt], .chip[aria-pressed="true"][data-amt]', form).forEach(c => { fields.Amount = c.textContent.trim(); });
+      $$('.swatch[aria-pressed="true"]', form).forEach(c => { fields.Design = c.getAttribute('aria-label') || ''; });
       btn.disabled = true;
       fetch('/api/forms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form: type === 'host' ? 'host-lead' : type === 'gift' ? 'gift' : 'group', fields }) })
         .then(r => r.json()).then(r => { if (r.ok) finish(); else { btn.disabled = false; alert(r.error || 'Sorry, that didn’t send. Please try again.'); } })

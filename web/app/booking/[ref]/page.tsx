@@ -58,7 +58,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
         {sp.error && <p className="notice error">{sp.error === "confirm" ? "Please tick the box to confirm you want to cancel." : sp.error}</p>}
         <p className="eyebrow">Booking {b.ref}</p>
         <h1>{b.retreat.title}</h1>
-        <div className="status-line" style={{ marginBottom: 24 }}><StatusBadge status={b.status} />{b.on_hold && <span className="badge red">Under review</span>}{inCoolingOff && <span className="badge green">Cooling-off until {new Date(b.cooling_off_until!).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</span>}</div>
+        <div className="status-line" style={{ marginBottom: 24 }}><StatusBadge status={b.status} />{b.on_hold && <span className="badge red">Under review</span>}{inCoolingOff && b.status !== "cancelled" && <span className="badge green">Cooling-off until {new Date(b.cooling_off_until!).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</span>}</div>
 
         {isGuest && b.status === "confirmed" && (
           <div className="grid-3" style={{ marginBottom: 20 }}>

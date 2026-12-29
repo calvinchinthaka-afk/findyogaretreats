@@ -15,6 +15,7 @@ import { syncOpenDates } from "@/lib/open-calendar";
 import { applicationFromForm } from "@/lib/host-application.ts";
 import { recomputeHostStatus, syncStripeAccount } from "@/lib/verification";
 import { LANGS } from "@/lib/teachers";
+import { mediaFromForm } from "@/lib/teacher-media.ts";
 import type { Retreat } from "@/lib/types";
 
 const str = (f: FormData, k: string, max = 500) => String(f.get(k) ?? "").trim().slice(0, max) || null;
@@ -87,19 +88,26 @@ export async function saveTeacherStory(f: FormData) {
   const v = await requireHost("/host/profile");
   const db = admin();
   const keys = ["started", "why", "inspires", "style", "suits", "take_home", "fun_fact"];
+  const { media, error: badVideo } = mediaFromForm(f);
+  if (badVideo) fail("/host/profile", badVideo);
   const story = Object.fromEntries(keys.map((k) => [k, str(f, `story_${k}`, 1500)]).filter(([, x]) => x));
   const fields = {
     display_name: str(f, "display_name", 120) ?? v.host.name, styles: csv(f, "styles"),
     location: str(f, "teacher_location", 120), country: str(f, "teacher_country", 80), expertise: csv(f, "expertise"), tagline: str(f, "tagline", 160),
     years_teaching: Number(f.get("years_teaching")) || null, languages: [...new Set([...f.getAll("languages").map(String).filter((x) => x in LANGS), ...csv(f, "other_languages", 100).map((x) => x.toLowerCase()).filter((x) => /^[a-z]{2,3}$/.test(x))])],
     certifications: (str(f, "certifications", 1000) ?? "").split("\n").map((x) => x.trim()).filter(Boolean).map((name) => ({ name })),
-    story, photo_url: str(f, "teacher_photo") ?? null,
+    story, photo_url: str(f, "teacher_photo") ?? null, media,
   };
-  const { data: t } = await db.from("teachers").select("id").eq("user_id", v.id).maybeSingle();
+  const { data: t } = await db.from("teachers").select("id, certifications").eq("user_id", v.id).maybeSingle<{ id: string; certifications: { name: string; body?: string; verified?: boolean }[] | null }>();
+  // Keep what our team has recorded about each certificate.
+  fields.certifications = fields.certifications.map((c) => t?.certifications?.find((o) => o.name === c.name) ?? c);
   if (!fields.languages.length) fields.languages = ["en"];
   noContacts("/host/profile", { story: Object.values(story).join("\n"), tagline: fields.tagline, location: fields.location, expertise: fields.expertise });
-  if (t) await db.from("teachers").update(fields).eq("id", t.id);
-  else { await db.from("teachers").insert({ ...fields, user_id: v.id, host_id: v.host.id, slug: await uniqueSlug("teachers", fields.display_name) }); await addRole(v.id, "teacher"); }
+  const { error } = t
+    ? await db.from("teachers").update(fields).eq("id", t.id)
+    : await db.from("teachers").insert({ ...fields, user_id: v.id, host_id: v.host.id, slug: await uniqueSlug("teachers", fields.display_name) });
+  if (error) { console.error(error); fail("/host/profile", "Couldn’t save your teacher page. Please try again."); }
+  if (!t) await addRole(v.id, "teacher");
   redirect("/host/profile?saved=teacher");
 }
 
@@ -118,7 +126,8 @@ export async function startPayoutSetup() {
       capabilities: { transfers: { requested: true } },
       ...(["GB", "US"].includes(v.host.country) ? {} : { tos_acceptance: { service_agreement: "recipient" } }),
       metadata: { host_id: v.host.id },
-    });
+    }).catch((e) => { console.error("[stripe account]", e); return null; });
+    if (!account) return fail("/host/payouts", "Stripe couldn’t open an account for your payout country. Check the country on your profile, or message us and we’ll help.");
     accountId = account.id;
     await db.from("hosts").update({ stripe_account_id: accountId }).eq("id", v.host.id);
   }
@@ -245,6 +254,11 @@ export async function saveRetreat(f: FormData): Promise<SaveResult> {
   if (content.title.length < 5) return no("Add a title of at least 5 characters, then we can save.");
   const problems = submitting ? submitProblems(content) : [];
   if (problems.length) return no(`Not sent yet. ${problems.map((x) => x.text).join(". ")}.`);
+  if (submitting && content.balance_rule === "on_arrival") {
+    const { data: ds } = await db.from("retreat_dates").select("start_date, price_pp_pence, deposit_pp_pence").eq("retreat_id", r.id).eq("status", "open").gte("start_date", today()).order("start_date");
+    const short = (ds ?? []).find((d) => depositTooLow({ ...r, balance_rule: "on_arrival" }, d.price_pp_pence, d.deposit_pp_pence));
+    if (short) return no(`Not sent yet. ${longDate(short.start_date)}: ${depositTooLow({ ...r, balance_rule: "on_arrival" }, short.price_pp_pence, short.deposit_pp_pence)}`);
+  }
   const flags = scanContent(content);
   const now = new Date().toISOString();
 
@@ -312,7 +326,15 @@ export async function saveDates(f: FormData): Promise<SaveResult> {
     rows.push({ id: ids[i] ?? "", row: { start_date: starts[i], end_date: isDay(ends[i]) && ends[i] >= starts[i] ? ends[i] : starts[i], capacity: Math.max(0, Math.min(200, Math.round(Number(caps[i])) || 0)), price_pp_pence: price, deposit_pp_pence: deposit,
       early_price_pp_pence: early, early_until: until, book_by: by, status: ["open", "closed", "cancelled"].includes(sts[i]) ? sts[i] : "open" } });
   }
-  const { data: old } = await db.from("retreat_dates").select("id").eq("retreat_id", r.id).eq("source", "host");
+  const { data: old } = await db.from("retreat_dates").select("id, start_date, end_date, status").eq("retreat_id", r.id).eq("source", "host");
+  // Guests booked these days, and their refunds and payouts are worked out from them.
+  const moved = rows.filter((x) => { const o = (old ?? []).find((d) => d.id === x.id); return o && (o.start_date !== x.row.start_date || o.end_date !== x.row.end_date || (x.row.status === "cancelled" && o.status !== "cancelled")); });
+  if (moved.length) {
+    const { data: booked, error } = await db.from("bookings").select("retreat_date_id").in("retreat_date_id", moved.map((x) => x.id)).in("status", ["confirmed", "pending_payment"]).limit(1);
+    if (error) return no("Couldn’t check your bookings. Please try again.");
+    const o = booked?.length ? (old ?? []).find((d) => d.id === booked[0].retreat_date_id) : null;
+    if (o) return no(`${longDate(o.start_date)} has bookings, so its days can’t change and it can’t be set to Cancelled. Set it to Closed to stop new bookings, or cancel those bookings first in Bookings & guests, so guests get their refund.`);
+  }
   const keep = new Set(rows.map((x) => x.id).filter(Boolean));
   const gone = (old ?? []).filter((d) => !keep.has(d.id)).map((d) => d.id as string);
   if (gone.length) {
@@ -394,6 +416,9 @@ export async function saveRoomOptions(f: FormData): Promise<SaveResult> {
 
 export async function archiveRetreat(f: FormData) {
   const v = await requireHost();
-  await admin().from("retreats").update({ status: "archived" }).eq("id", String(f.get("id"))).eq("host_id", v.host.id);
+  const db = admin();
+  const { data: r } = await db.from("retreats").update({ status: "archived" }).eq("id", String(f.get("id"))).eq("host_id", v.host.id).select("id").maybeSingle();
+  // Nothing left to check, so take it out of our team's queue.
+  if (r) await db.from("retreat_versions").update({ status: "draft" }).eq("retreat_id", r.id).eq("status", "in_review");
   redirect("/host/retreats?archived=1");
 }

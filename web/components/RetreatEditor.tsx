@@ -19,7 +19,7 @@ export async function RetreatEditor({ r, content, versionStatus, userId, venues,
     id: "", name: o.name, supplement: String(o.supplement_pence / 100), desc: o.description ?? "", kind: o.kind ?? "shared", bed: o.bed ?? "", sleeps: String(o.sleeps ?? 1), size: o.size_m2 ? String(o.size_m2) : "", features: (o.features ?? []).join("|"), photos: (o.photos ?? []).join("|"), quantity: o.quantity ? String(o.quantity) : "" }));
   const gallery = [...new Set(others.flatMap((o) => [...(o.images ?? []), ...(o.details?.food_photos ?? [])]))].slice(0, 80);
   return (<>
-    <RetreatWizard r={r} content={{ ...contentOf(r as unknown as RetreatContent), ...content }} versionStatus={versionStatus} userId={userId} venues={venues} booked={booked} typeLabels={TYPE_LABEL}
+    <RetreatWizard r={{ ...r, host: { id: r.host.id, name: r.host.name, slug: r.host.slug } as typeof r.host }} content={{ ...contentOf(r as unknown as RetreatContent), ...content }} versionStatus={versionStatus} userId={userId} venues={venues} booked={booked} typeLabels={TYPE_LABEL}
       minDep={Math.round((env.rates.commission + 0.03) * 100)} gallery={gallery} savedTeam={savedTeam} savedRooms={savedRooms} />
     {r.status !== "archived" && <form action={archiveRetreat} className="mt-2"><input type="hidden" name="id" value={r.id} /><button className="link-btn small" type="submit">Archive this retreat (hide it from guests)</button></form>}
   </>);

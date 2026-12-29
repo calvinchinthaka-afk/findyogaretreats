@@ -17,7 +17,7 @@ export default async function HostHome() {
     db.from("bookings").select("id, status, total_pence, guests_count, booked_at").eq("host_id", h.id).in("status", ["confirmed", "completed"]),
     db.from("payouts").select("amount_pence, reversed_pence, status, release_date").eq("host_id", h.id).in("status", ["scheduled", "released"]),
     db.from("retreat_dates").select("id, start_date, end_date, capacity, spots_left, retreat:retreats!inner(title, host_id)").eq("retreat.host_id", h.id).gte("end_date", today()).order("start_date").limit(6),
-    db.from("messages").select("id, thread:threads!inner(host_id)", { count: "exact", head: true }).eq("thread.host_id", h.id).is("read_at", null).neq("sender_id", v.id),
+    db.from("messages").select("id, thread:threads!inner(host_id)", { count: "exact", head: true }).eq("thread.host_id", h.id).is("read_at", null).eq("blocked_content", false).neq("sender_id", v.id),
   ]);
   const bs = bookings ?? [];
   const month = today().slice(0, 7);

@@ -17,6 +17,7 @@ export const env = {
   supabaseServiceKey: key(process.env.SUPABASE_SERVICE_ROLE_KEY),
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
+  stripeConnectWebhookSecret: process.env.STRIPE_CONNECT_WEBHOOK_SECRET || "",
   resendApiKey: process.env.RESEND_API_KEY || "",
   emailFrom: process.env.EMAIL_FROM || "FindYogaRetreats <hello@findyogaretreats.com>",
   supportEmail: process.env.SUPPORT_EMAIL || "",
@@ -26,7 +27,7 @@ export const env = {
     intlCardFee: num(process.env.INTL_CARD_FEE_RATE, 0.02),
     holdbackPct: num(process.env.PAYOUT_HOLDBACK_PCT, 0.15),
     maxHoldDays: num(process.env.MAX_HOLD_DAYS, 85),
-    complaintWindowDays: 2,
+    complaintWindowDays: 3, // the third day, so a full 48 hours have passed whatever time the retreat ends
   }),
   referralCommissionRate: num(process.env.REFERRAL_COMMISSION_RATE, 0.06),
   cronSecret: process.env.CRON_SECRET || "",

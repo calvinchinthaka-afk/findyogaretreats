@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { Shell } from "@/components/Shell";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
@@ -13,12 +14,12 @@ import { describe, withBrand } from "@/lib/seo.ts";
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
 type Post = { id: string; title: string; body: string; topic: string; status: string; author_id: string; accepted_answer_id: string | null; created_at: string; retreat: { slug: string; title: string; host_id: string } | null };
 
-async function load(id: string) {
+const load = cache(async (id: string) => {
   if (!isConfigured.supabase()) return null;
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const { data } = await admin().from("community_posts").select("*, retreat:retreats(slug, title, host_id)").eq("id", id).maybeSingle<Post>();
   return data;
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load((await params).id);
@@ -29,9 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PostPage({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
-  const p = await load(id);
+  const [p, v] = await Promise.all([load(id), getViewer()]);
   if (!p) notFound();
-  const v = await getViewer();
   if (p.status !== "live" && p.author_id !== v?.id && !isModerator(v)) notFound();
   const db = admin();
   const { data: answers } = await db.from("community_answers").select("id, body, created_at, author_id, status, author:profiles!community_answers_author_id_fkey(first_name), votes(value, user_id)").eq("post_id", id).order("created_at");
@@ -51,7 +51,7 @@ export default async function PostPage({ params, searchParams }: Props) {
   const canAccept = v && (v.id === p.author_id || isModerator(v));
   const jsonLd = list.length ? {
     "@type": "QAPage", "@id": `${SITE}/community/${p.id}#webpage`, url: `${SITE}/community/${p.id}`, isPartOf: { "@id": `${SITE}/#website` }, breadcrumb: { "@id": `${SITE}/community/${p.id}#breadcrumb` }, mainEntity: { "@type": "Question", name: p.title, text: p.body || p.title, answerCount: list.length, dateCreated: p.created_at,
-      ...(p.accepted_answer_id ? { acceptedAnswer: { "@type": "Answer", text: list.find((a) => a.id === p.accepted_answer_id)?.body, url: `${SITE}/community/${p.id}#a-${p.accepted_answer_id}` } } : {}),
+      ...(list.some((a) => a.id === p.accepted_answer_id) ? { acceptedAnswer: { "@type": "Answer", text: list.find((a) => a.id === p.accepted_answer_id)?.body, url: `${SITE}/community/${p.id}#a-${p.accepted_answer_id}` } } : {}),
       suggestedAnswer: list.filter((a) => a.id !== p.accepted_answer_id).slice(0, 5).map((a) => ({ "@type": "Answer", text: a.body, upvoteCount: a.score })) },
   } : null;
   return (

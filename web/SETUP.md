@@ -120,12 +120,10 @@ The demo hosts' bookings appear on each guest board. Open **Host → Bookings & 
 ## 4. Stripe Connect (real payments)
 
 1. **Create the account:** create a Stripe account in **test mode**, then under **Connect** choose **Marketplace** with **Express** accounts.
-2. **Add the webhook:** in **Developers → Webhooks**, add `https://YOUR-SITE/api/stripe/webhook` with these events:
-   - `checkout.session.completed`
-   - `checkout.session.expired`
-   - `charge.dispute.created`
-   - `account.updated`, with "Connected accounts" ticked
-3. **Add the keys to Vercel:** add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and turn `DEMO_LOGINS` off for the real site.
+2. **Add two webhooks:** in **Developers → Webhooks**, add `https://YOUR-SITE/api/stripe/webhook` twice. Each one has its own secret.
+   - Events on **your account**: `checkout.session.completed`, `checkout.session.expired`, `charge.dispute.created` (secret: `STRIPE_WEBHOOK_SECRET`)
+   - Events on **connected accounts**: `account.updated` (secret: `STRIPE_CONNECT_WEBHOOK_SECRET`)
+3. **Add the keys to Vercel:** add `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_CONNECT_WEBHOOK_SECRET`, and turn `DEMO_LOGINS` off for the real site.
 4. **Test it:**
    - Host: **Payouts → Set up payouts**.
    - Moderator: approve the host's checks and the listing.

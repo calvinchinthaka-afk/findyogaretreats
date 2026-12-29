@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { createClient, admin } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { safePath } from "@/lib/safe-next.ts";
+import { landing } from "@/lib/landing";
 
 /** Only allow redirects to pages on this site. */
 const safeNext = (v: FormDataEntryValue | null) => safePath(v);
@@ -19,24 +20,13 @@ const back = (mode: string, next: string, error: string, from?: FormDataEntryVal
     ? `/for-hosts?mode=${mode}&error=${encodeURIComponent(error)}#sign-in`
     : `/signin?mode=${mode}&next=${encodeURIComponent(next)}&error=${encodeURIComponent(error)}`;
 
-/** Where someone lands after signing in, by role: moderators and admins, then hosts, then guests. */
-async function landing(supabase: Awaited<ReturnType<typeof createClient>>, from?: FormDataEntryValue | null) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return "/account";
-  const { data: profile } = await supabase.from("profiles").select("roles").eq("id", user.id).maybeSingle<{ roles: string[] }>();
-  if (profile?.roles?.some((r) => r === "admin" || r === "moderator")) return "/moderate";
-  const { data: host } = await supabase.from("hosts").select("id").eq("user_id", user.id).maybeSingle();
-  if (host) return "/host";
-  return from === "for-hosts" ? "/host/apply" : "/account";
-}
-
 export async function signIn(formData: FormData) {
   const raw = String(formData.get("next") ?? "");
   const next = safeNext(formData.get("next"));
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: String(formData.get("email")), password: String(formData.get("password")) });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: String(formData.get("email")), password: String(formData.get("password")) });
   if (error) redirect(back("in", next, error.message === "Email not confirmed" ? "Please confirm your email first. Check your inbox." : "Wrong email or password.", formData.get("from")));
-  redirect(raw ? next : await landing(supabase, formData.get("from")));
+  redirect(raw ? next : await landing(data.user!.id, formData.get("from") === "for-hosts"));
 }
 
 export async function signUp(formData: FormData) {
@@ -63,11 +53,13 @@ export async function signUp(formData: FormData) {
 }
 
 export async function signInWithGoogle(formData: FormData) {
-  const next = safeNext(formData.get("next"));
+  const raw = String(formData.get("next") ?? "");
+  const next = safeNext(raw);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
+    // No page asked for: the callback sends each person to their own area.
+    options: { redirectTo: `${await origin()}/auth/callback${raw ? `?next=${encodeURIComponent(next)}` : ""}` },
   });
   if (error || !data.url) redirect(back("in", next, "Google sign-in isn’t available right now."));
   redirect(data.url);

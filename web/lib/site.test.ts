@@ -5,6 +5,7 @@ import { contentOf } from "./retreat-content.ts";
 import { listingScore } from "./listing-score.ts";
 import { applicationFromForm } from "./host-application.ts";
 import { detailsFromForm, videoEmbed, detailsRows, groupText } from "./retreat-details.ts";
+import { mediaFromForm, shownMedia } from "./teacher-media.ts";
 import { placeQuery, resolveMonth } from "./places.ts";
 import { bestFits, parseFit } from "./match.ts";
 
@@ -64,4 +65,18 @@ test("quiz: women-only first when asked, trainings only when wanted", () => {
   assert.ok(!bestFits(list, parseFit("00110")!).some((x) => x.r.title === "Women"));
   assert.equal(bestFits(list, parseFit("33013")!)[0].r.title, "TTC");
   assert.equal(parseFit("9999"), null);
+});
+
+test("teacher pages show only ticked pictures and videos, six and two at most", () => {
+  const f = new FormData();
+  const pic = (n: number) => `https://example.supabase.co/p${n}.jpg`;
+  for (let n = 1; n <= 14; n++) { f.append("media_photo", pic(n)); if (n !== 2) f.append("media_photo_show", pic(n)); }
+  f.append("media_photo", "javascript:alert(1)");
+  f.set("media_video_0", "https://youtu.be/dQw4w9WgXcQ"); f.set("media_video_1", "https://vimeo.com/12345"); f.set("media_video_show_1", "on");
+  const { media } = mediaFromForm(f);
+  assert.equal(media.photos!.length, 12);
+  assert.deepEqual(shownMedia(media), { photos: [1, 3, 4, 5, 6, 7].map(pic), videos: ["https://player.vimeo.com/video/12345?dnt=1"] });
+  f.set("media_video_0", "https://example.com/video");
+  assert.ok(mediaFromForm(f).error);
+  assert.deepEqual(shownMedia(undefined), { photos: [], videos: [] });
 });

@@ -757,7 +757,7 @@
 .write-emily .btn { color: var(--forest-2); padding-left: 0; }
 
 /* Moderator remarks and the host's to-do list */
-.review-grid { display: grid; gap: 8px; }
+.manage-listing .review-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .review-row { display: grid; grid-template-columns: 230px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; }
 .review-row.flagged { background: #f2f2f3; }
 .review-row .badge { margin-left: 6px; background: var(--terra); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; }

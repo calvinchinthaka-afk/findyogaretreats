@@ -1,3 +1,4 @@
+import { asset } from "@/lib/asset";
 import { AskEmily } from "./AskEmily";
 import { MagazineIssue, MagazineBar } from "./MagazineIssue";
 import { downloadIssue } from "@/app/actions/magazine";
@@ -44,7 +45,7 @@ export function IssueView({ issue, pages, all, sp, single }: { issue: Issue; pag
       <AskEmily title="Ask Emily about anything you read" lede="Read about a place or a teacher you liked? Ask Emily to find retreats like it."
           suggestions={["Retreats like the Algarve feature", "Is a first retreat right for me?", "What should I pack?", "Retreats with Sari Dewi"]}
           placeholder="Ask Emily about a story, a place or a teacher…" />
-      <script src="/assets/magazine.js" defer />
+      <script src={asset("magazine.js")} defer />
     </main>
   );
 }

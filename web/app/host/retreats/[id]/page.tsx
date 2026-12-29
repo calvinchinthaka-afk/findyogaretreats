@@ -13,8 +13,7 @@ export const metadata = { title: "Edit retreat | FindYogaRetreats", robots: { in
 export default async function EditRetreat({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params;
   const sp = await searchParams;
-  const v = await requireHost(`/host/retreats/${id}`);
-  const r = await getRetreatById(id);
+  const [v, r] = await Promise.all([requireHost(`/host/retreats/${id}`), getRetreatById(id)]);
   if (!r || r.host_id !== v.host.id) redirect("/host/retreats");
   const db = admin();
   const [{ data: venues }, { data: open }, { data: bookings }] = await Promise.all([

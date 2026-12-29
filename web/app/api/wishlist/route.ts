@@ -7,7 +7,8 @@ import { safePath } from "@/lib/safe-next.ts";
 export async function POST(req: Request) {
   const form = await req.formData();
   const retreatId = String(form.get("retreat_id") ?? "");
-  const backRaw = String(form.get("back") ?? "") || new URL(req.headers.get("referer") ?? "/", req.url).pathname;
+  const from = new URL(req.headers.get("referer") ?? "/", req.url);
+  const backRaw = String(form.get("back") ?? "") || from.pathname + from.search;
   const back = safePath(backRaw, "/wishlist");
   const v = await getViewer();
   if (!v) return NextResponse.redirect(new URL(`/signin?next=${encodeURIComponent(back)}`, req.url), 303);

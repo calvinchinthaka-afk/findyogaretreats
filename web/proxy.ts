@@ -6,7 +6,8 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return response;
+  // Visitors who aren't signed in have no session to refresh.
+  if (!url || !key || !request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return response;
 
   const supabase = createServerClient(url, key, {
     cookies: {
@@ -18,7 +19,9 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  // Renews the session when it has run out. Otherwise it only checks the signature here, without a trip to Supabase:
+  // each page asks Supabase who is signed in (see lib/auth.ts).
+  await supabase.auth.getClaims();
   return response;
 }
 

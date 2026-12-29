@@ -13,31 +13,34 @@
     onScroll();
   }
 
+  // Clicks are caught on the document, because signing in or sending a form can swap the page (and its header) without a full load.
   // Mobile drawer
-  const drawer = $('#drawer');
-  if (drawer) {
-    const opener = $('#menuOpen'), closer = $('#menuClose');
-    const setDrawer = (open) => {
-      drawer.classList.toggle('open', open);
-      drawer.setAttribute('aria-hidden', String(!open));
-      opener?.setAttribute('aria-expanded', String(open));
-      document.body.style.overflow = open ? 'hidden' : '';
-      if (open) closer?.focus(); else if (drawer.contains(document.activeElement)) opener?.focus();
-    };
-    opener?.setAttribute('aria-expanded', 'false');
-    opener?.addEventListener('click', () => setDrawer(true));
-    closer?.addEventListener('click', () => setDrawer(false));
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
-    $$('#drawer a').forEach(a => a.addEventListener('click', () => setDrawer(false)));
-  }
+  const setDrawer = (open) => {
+    const drawer = $('#drawer'), opener = $('#menuOpen');
+    if (!drawer) return;
+    drawer.classList.toggle('open', open);
+    drawer.setAttribute('aria-hidden', String(!open));
+    opener?.setAttribute('aria-expanded', String(open));
+    document.body.style.overflow = open ? 'hidden' : '';
+    if (open) $('#menuClose')?.focus(); else if (drawer.contains(document.activeElement)) opener?.focus();
+  };
+  $('#menuOpen')?.setAttribute('aria-expanded', 'false');
+  document.addEventListener('click', e => {
+    if (!(e.target instanceof Element)) return;
+    if (e.target.closest('#menuOpen')) setDrawer(true);
+    else if (e.target.closest('#menuClose, #drawer a')) setDrawer(false);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#drawer')?.classList.contains('open')) setDrawer(false); });
 
   // Wishlist hearts
-  $$('.heart').forEach(btn => btn.addEventListener('click', () => {
+  document.addEventListener('click', e => {
+    const btn = e.target instanceof Element && e.target.closest('.heart');
+    if (!btn) return;
     const on = btn.getAttribute('aria-pressed') !== 'true';
     btn.setAttribute('aria-pressed', String(on));
     btn.setAttribute('aria-label', on ? 'Remove from wishlist' : 'Save to wishlist');
     if (on) window.fyrTrack && fyrTrack('add_to_wishlist', { item_id: btn.closest('[data-id]')?.dataset.id || location.pathname });
-  }));
+  });
 
   // Analytics: search forms + newsletter
   $$('form[role="search"]').forEach(f => f.addEventListener('submit', () => {

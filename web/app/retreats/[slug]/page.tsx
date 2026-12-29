@@ -33,6 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: about(r, price),
     openGraph: { images: r.images[0] ? [r.images[0]] : [] },
     alternates: { canonical: `/retreats/${r.slug}` },
+    ...(r.is_sample || r.host.is_sample ? { robots: { index: false } } : {}),
   };
 }
 
@@ -48,48 +49,52 @@ const countryName = (code: string | null) => (code ? COUNTRIES.find(([c]) => c =
 export default async function RetreatPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = await searchParams;
-  const r = await getRetreatBySlug(slug);
+  const [r, viewer] = await Promise.all([getRetreatBySlug(slug), getViewer()]);
   if (!r) notFound();
-  const viewer = await getViewer();
   const isOwner = !!viewer?.host && viewer.host.id === r.host_id;
   if (!isPublic(r) && !isOwner && !isModerator(viewer)) notFound();
 
   const db = admin();
   const d = ((r as unknown as { details?: RetreatDetails }).details ?? {}) as RetreatDetails;
-  const others = (await searchRetreats({ hostId: r.host_id }, 6)).filter((x) => x.id !== r.id);
-  const [{ data: checks }, { data: reviews }, { data: questions }, { data: teachers }] = await Promise.all([
+  const [sameHost, rooms, { data: wish }, { data: checks }, { data: reviews }, { data: ratings }, { data: questions }, { data: teachers }] = await Promise.all([
+    searchRetreats({ hostId: r.host_id }, 6),
+    r.room_options.some((o) => o.quantity) ? roomsLeft(r.id) : {},
+    viewer ? db.from("wishlist_items").select("retreat_id").eq("user_id", viewer.id).eq("retreat_id", r.id).maybeSingle() : { data: null },
     db.from("verifications").select("type, checked_at").eq("host_id", r.host_id).eq("status", "passed"),
     db.from("reviews").select("rating, text, guest_level, travelled_solo, host_reply, created_at, booking:bookings!inner(retreat_id, guest:profiles(first_name, country_of_residence))").eq("booking.retreat_id", r.id).eq("published", true).order("created_at", { ascending: false }).limit(20),
+    db.from("reviews").select("rating, booking:bookings!inner(retreat_id)").eq("booking.retreat_id", r.id).eq("published", true),
     db.from("community_posts").select("id, title, created_at, answers:community_answers!community_answers_post_id_fkey(count)").eq("retreat_id", r.id).eq("status", "live").order("created_at", { ascending: false }).limit(10),
     db.from("retreat_teachers").select("teacher:teachers(slug, display_name, photo_url, styles, years_teaching)").eq("retreat_id", r.id),
   ]);
+  const others = sameHost.filter((x) => x.id !== r.id);
+  const saved = !!wish;
   const revs = (reviews ?? []) as unknown as { rating: number; text: string | null; guest_level: string | null; travelled_solo: boolean | null; host_reply: string | null; created_at: string; booking: { guest: { first_name: string | null; country_of_residence: string | null } } }[];
   // While the site is a preview, bookings and reviews are examples: say so, and never tell Google they are real ratings.
   const isExample = env.previewMode || r.is_sample || r.host.is_sample;
-  const avg = revs.length ? (revs.reduce((s, x) => s + x.rating, 0) / revs.length).toFixed(1) : null;
+  // The page lists the newest 20 reviews; the average and the count are for all of them.
+  const total = ratings?.length ?? 0;
+  const avg = total ? (ratings!.reduce((s, x) => s + (x.rating as number), 0) / total).toFixed(1) : null;
   const first = r.dates[0];
   const example = first ? quote({ pricePp: first.price_pp_pence, depositPp: first.deposit_pp_pence, guests: 1, startDate: first.start_date, balanceRule: r.balance_rule }) : null;
   const imgs = r.images.length ? r.images : [FALLBACK_IMG];
-  const rooms = r.room_options.some((o) => o.quantity) ? await roomsLeft(r.id) : {};
-  let saved = false;
-  if (viewer) saved = !!(await db.from("wishlist_items").select("retreat_id").eq("user_id", viewer.id).eq("retreat_id", r.id).maybeSingle()).data;
 
-  const jsonLd = {
+  // Google needs a start date, and only real retreats are real events.
+  const jsonLd = first && !r.is_sample && !r.host.is_sample ? {
     "@type": "Event", "@id": `${SITE}/retreats/${r.slug}#event`, mainEntityOfPage: { "@id": `${SITE}/retreats/${r.slug}#webpage` }, name: r.title,
     eventStatus: "https://schema.org/EventScheduled", description: about(r, fromPrice(r)), image: imgs,
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: r.venue?.name ?? r.location, address: [r.location, r.country].filter(Boolean).join(", ") },
     organizer: { "@type": "Organization", name: r.host.name, url: `${SITE}/hosts/${r.host.slug}` },
-    ...(first ? { startDate: first.start_date, endDate: first.end_date, offers: { "@type": "Offer", price: first.price_pp_pence / 100, priceCurrency: "GBP", availability: first.spots_left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut", url: `${SITE}/retreats/${r.slug}` } } : {}),
-    ...(avg && !isExample ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: revs.length } } : {}),
-  };
+    startDate: first.start_date, endDate: first.end_date, offers: { "@type": "Offer", price: first.price_pp_pence / 100, priceCurrency: "GBP", availability: first.spots_left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut", url: `${SITE}/retreats/${r.slug}` },
+    ...(avg && !isExample ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: total } } : {}),
+  } : null;
 
   return (
     <Shell bodyClass="has-mbar">
       <JsonLd data={[
         breadcrumb(`/retreats/${r.slug}`, [["Yoga retreats", "/search"], ...(r.country ? [[r.country, `/search?q=${encodeURIComponent(r.country)}`] as [string, string]] : []), [r.title, `/retreats/${r.slug}`]]),
-        webPage(`/retreats/${r.slug}`, { name: r.title, description: about(r, fromPrice(r)), image: imgs[0], mainEntity: `${SITE}/retreats/${r.slug}#event` }),
-        jsonLd,
+        webPage(`/retreats/${r.slug}`, { name: r.title, description: about(r, fromPrice(r)), image: imgs[0], ...(jsonLd ? { mainEntity: `${SITE}/retreats/${r.slug}#event` } : {}) }),
+        ...(jsonLd ? [jsonLd] : []),
       ]} />
       <main>
         {!isPublic(r) && <div className="wrap" style={{ paddingTop: 20 }}><p className="notice warn"><b>Preview.</b> Only you and our moderators can see this page (status: {r.status.replace("_", " ")}).</p></div>}
@@ -101,7 +106,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               <div>
                 <h1>{r.title}</h1>
                 <div className="r-sub">
-                  {avg && <span className="rating"><Icon name="star" /> {avg} <a href="#reviews">{revs.length} {isExample ? "example " : ""}review{revs.length === 1 ? "" : "s"}</a></span>}
+                  {avg && <span className="rating"><Icon name="star" /> {avg} <a href="#reviews">{total} {isExample ? "example " : ""}review{total === 1 ? "" : "s"}</a></span>}
                   <span className="loc"><Icon name="pin" /> {[r.location, r.country].filter(Boolean).join(", ")}</span>
                   <VerifiedTick checks={checks ?? []} isNew={r.host.trust_status === "new"} sample={isExample} />
                   <AsSeenIn hostId={r.host_id} />

@@ -326,3 +326,20 @@ img.article-cover { aspect-ratio: 16 / 9; height: auto; max-width: 100%; object-
 .wizard .det-group legend + * { clear: both; }
 @media (max-width: 640px) { .wizard .check-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
 .data-table th .link-btn { min-height: 44px; }
+
+/* Teacher page: pictures and videos, and the form that manages them */
+.t-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+.t-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); display: block; background: var(--sand-2); }
+.t-videos { display: grid; gap: 16px; margin-top: 18px; }
+.t-videos .r-video { margin: 0; }
+.media-legend { font-size: 15px; font-weight: 600; padding: 0; }
+.media-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; }
+.media-list img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--radius-sm); display: block; background: var(--sand-2); }
+.media-list .row { gap: 16px; }
+@media (max-width: 480px) { .t-photos { grid-template-columns: 1fr 1fr; } .media-list { grid-template-columns: 1fr 1fr; gap: 14px; } }
+
+/* Tick boxes keep their own size inside form fields, with the words right beside them */
+.fld input[type="checkbox"], .fld input[type="radio"] { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--forest); }
+.fld label.check, .fld .check-grid label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14.5px; font-weight: 400; color: var(--ink-2); }
+@media (max-width: 820px), (pointer: coarse) { .fld input[type="checkbox"], .fld input[type="radio"] { width: 22px; height: 22px; } }
+.media-legend{margin-top:18px}

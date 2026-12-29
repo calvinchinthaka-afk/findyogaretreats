@@ -4,11 +4,13 @@ export interface ScanFlag { kind: "email" | "url" | "phone" | "social" | "bypass
 
 const WORD_DIGITS = "(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)";
 const RULES: [ScanFlag["kind"], RegExp][] = [
-  ["email", /[a-z0-9._%+-]+\s*(?:@|\(at\)|\[at\]|\sat\s)\s*[a-z0-9.-]+\s*(?:\.|\(dot\)|\sdot\s)\s*[a-z]{2,}/gi],
+  ["email", /[a-z0-9._%+-]+\s*(?:@|\(at\)|\[at\])\s*[a-z0-9-]+(?:\.[a-z0-9-]+)*(?:\.[a-z]{2,}|\s*(?:\(dot\)|\[dot\]|\sdot\s)\s*[a-z]{2,})/gi],
+  // The plain word "at" needs a spelled-out "dot" too, or "We meet at noon. Lunch follows." would count.
+  ["email", /[a-z0-9._%+-]+\sat\s[a-z0-9-]+\s*(?:\(dot\)|\[dot\]|\sdot\s)\s*[a-z]{2,}/gi],
   ["url", /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+\.(?:com|co\.uk|net|org|io|me|yoga|retreat|life|studio)\b/gi],
   ["phone", /(?:\+|00)?\d[\d\s().-]{7,}\d/g],
   ["phone", new RegExp(`\\b${WORD_DIGITS}(?:[\\s,-]+${WORD_DIGITS}){5,}\\b`, "gi")],
-  ["social", /(?:^|\s)@[a-z0-9._]{3,}|\b(?:insta(?:gram)?|ig|facebook|fb|whats\s?app|telegram|tiktok|signal)\b/gi],
+  ["social", /(?:^|\s)@[a-z0-9._]{3,}|\b(?:insta(?:gram)?|ig|facebook|fb|whats\s?app|telegram|tiktok)\b|\b(?:on|via|by|my)\s+signal\b|\bsignal\s+(?:me|app|number)\b/gi],
   ["bypass", /\bbook(?:ing)?\s+direct(?:ly)?\b|\b(?:pay|transfer|send)\s+(?:me\s+)?(?:directly|by bank|via (?:bank|paypal|revolut|wise))\b|\boff\s?(?:the\s)?platform\b|\bcheaper\s+(?:if you book|direct)/gi],
   ["promo", /\b(?:promo|discount|coupon|voucher)\s*code\b|\buse code\b/gi],
 ];

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { admin } from "./supabase/server";
 import { isConfigured } from "./env";
 
@@ -23,7 +24,7 @@ export async function publishedIssues(): Promise<Issue[]> {
   return (data ?? []) as Issue[];
 }
 
-export async function loadIssue(slug: string, includeDrafts = false): Promise<{ issue: Issue; pages: MagPage[] } | null> {
+export const loadIssue = cache(async (slug: string, includeDrafts = false): Promise<{ issue: Issue; pages: MagPage[] } | null> => {
   if (!isConfigured.supabase()) return null;
   let q = admin().from("magazine_issues").select("*").eq("slug", slug);
   if (!includeDrafts) q = q.eq("status", "published");
@@ -33,7 +34,7 @@ export async function loadIssue(slug: string, includeDrafts = false): Promise<{ 
     .select("*, ad:magazine_ads(id, advertiser, headline, body, image_url, link_url, size, status), host:hosts(name, slug), article:articles(slug)")
     .eq("issue_id", issue.id).order("position");
   return { issue, pages: (data ?? []) as MagPage[] };
-}
+});
 
 /** Hosts featured in a published issue, for the "As seen in" badge. */
 export async function featuredIn(hostId: string): Promise<{ number: number; slug: string; title: string } | null> {

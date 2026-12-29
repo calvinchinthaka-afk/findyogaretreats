@@ -2,21 +2,39 @@ import { Resend } from "resend";
 import { env } from "./env";
 import { esc } from "./format";
 
-/** Sends an email with Resend. Without RESEND_API_KEY (local development) it prints it to the console instead. */
-export async function sendEmail(to: string | string[], subject: string, html: string, replyTo?: string): Promise<void> {
+/** Sends an email with Resend. Answers false if it wasn't accepted. Without RESEND_API_KEY (local development) it prints it to the console instead. */
+export async function sendEmail(to: string | string[], subject: string, html: string, replyTo?: string): Promise<boolean> {
   const list = (Array.isArray(to) ? to : [to]).filter(Boolean);
-  if (!list.length) return;
+  if (!list.length) return true;
   if (!env.resendApiKey) {
     console.log(`[email] to=${list.join(",")} subject=${subject}\n${html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 600)}`);
-    return;
+    return true;
   }
   try {
     const resend = new Resend(env.resendApiKey);
     const { error } = await resend.emails.send({ from: env.emailFrom, to: list, subject, html: layout(subject, html), replyTo });
     if (error) console.error("[email] failed", subject, error);
+    return !error;
   } catch (e) {
     console.error("[email] failed", subject, e);
+    return false;
   }
+}
+
+/** One email to many people, 100 at a time, so a long list finishes in one go. Answers how many weren't accepted. */
+export async function sendMany(list: { to: string; subject: string; html: string }[]): Promise<number> {
+  if (!env.resendApiKey) { console.log(`[email] ${list.length} to send: ${list[0]?.subject ?? ""}`); return 0; }
+  const resend = new Resend(env.resendApiKey);
+  let missed = 0;
+  for (let i = 0; i < list.length; i += 100) {
+    const part = list.slice(i, i + 100);
+    try {
+      const { error } = await resend.batch.send(part.map((x) => ({ from: env.emailFrom, to: [x.to], subject: x.subject, html: layout(x.subject, x.html) })));
+      if (error) { missed += part.length; console.error("[email] batch failed", error); }
+    } catch (e) { missed += part.length; console.error("[email] batch failed", e); }
+    if (i + 100 < list.length) await new Promise((ok) => setTimeout(ok, 600)); // Resend allows a few calls a second
+  }
+  return missed;
 }
 
 /** Plain, readable email wrapper in the site's colours. */

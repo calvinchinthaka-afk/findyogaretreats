@@ -10,7 +10,7 @@ const site = (path: string) => `${env.siteUrl}${path}`;
 
 export const INTERMEDIARY =
   "FindYogaRetreats is a booking intermediary, not a package organiser. Your contract for the retreat is with the host. " +
-  "We hold your payments securely through Stripe until your retreat starts.";
+  `We hold your payments securely through Stripe until your retreat starts, or for up to ${env.rates.maxHoldDays} days if you book further ahead.`;
 export const INSURANCE_TIP =
   "We recommend separate travel insurance that covers cancellation, medical care and travel disruption. We don’t sell insurance.";
 
@@ -32,7 +32,7 @@ export async function bookingConfirmed(b: BookingMailInfo) {
   await sendEmail(b.email, `Booking confirmed: ${b.retreatTitle}`,
     p(`Your place on <b>${esc(b.retreatTitle)}</b> (${dateRange(b.startDate, b.endDate)}) is confirmed. Reference <b>${b.ref}</b>.`) +
     rows([
-      ...(b.extras?.length ? [["You added", esc(b.extras.join(", "))] as [string, string]] : []),
+      ...(b.extras?.length ? [["You added", b.extras.join(", ")] as [string, string]] : []),
       ["Total", money(b.total)], ["Paid today", money(b.paid)],
       ...(b.balanceDueDate ? [[`Balance due ${longDate(b.balanceDueDate)}`, money(b.total - b.paid)] as [string, string]] : []),
       ...(b.balanceRule === "on_arrival" && b.total > b.paid ? [["Paid to the host on arrival", money(b.total - b.paid)] as [string, string]] : []),
@@ -57,6 +57,8 @@ export const notify = {
     sendEmail(to, `A booking for ${title} moved date`, p(`Booking ${ref} for <b>${esc(title)}</b> moved to <b>${when}</b>. The old place is free again.`) + button(site("/host/bookings"), "Open your bookings")),
   hostCancelled: (to: string, title: string, ref: string) =>
     sendEmail(to, `A booking for ${title} was cancelled`, p(`Booking ${ref} for <b>${esc(title)}</b> was cancelled and the place is free again.`) + button(site("/host/bookings?tab=cancelled"), "See bookings")),
+  paymentReturned: (to: string, title: string, ref: string, amount: number) =>
+    sendEmail(to, `We’ve refunded your payment for ${title}`, p(`We received ${money(amount)} for <b>${esc(title)}</b> (${ref}), but there was no place left to give you, or it was already paid or cancelled. We’ve sent all of it back to your card. Banks usually take 5 to 10 days to show it.`) + button(site(`/booking/${ref}`), "View booking")),
   guestCancelled: (to: string, title: string, ref: string, refund: number, reason?: string) =>
     sendEmail(to, `Booking cancelled: ${title}`, p(`Booking <b>${ref}</b> for ${esc(title)} is cancelled.`) +
       p(refund ? `We’re refunding <b>${money(refund)}</b> to your card. It usually arrives within 5–10 working days.` : "Under the cancellation policy you agreed to, no refund is due.") +

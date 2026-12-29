@@ -1,6 +1,7 @@
 import { env, isConfigured } from "@/lib/env";
 import { admin } from "@/lib/supabase/server";
 import { extendOpenCalendars } from "@/lib/open-calendar";
+import { expireInsurance } from "@/lib/verification";
 import { expireStaleCheckouts, releaseDuePayouts, runEmailJobs } from "@/lib/bookings";
 
 // Called every hour by Supabase pg_cron (see supabase/migrations/0009_scheduled_jobs.sql)
@@ -24,11 +25,15 @@ async function run(req: Request) {
   if (!s || req.headers.get("authorization") !== `Bearer ${s}`) {
     return new Response("Unauthorized", { status: 401 });
   }
-  const expired = await expireStaleCheckouts();
-  const emails = await runEmailJobs();
-  const payouts = await releaseDuePayouts();
-  const calendars = await extendOpenCalendars();
-  return Response.json({ expired, emails, calendars, ...payouts });
+  // One job failing never stops the others.
+  const failed: string[] = [];
+  const job = <T,>(name: string, go: () => Promise<T>) => go().catch((e) => { console.error("[cron]", name, e); failed.push(name); return null; });
+  const expired = await job("checkouts", expireStaleCheckouts);
+  const emails = await job("emails", runEmailJobs);
+  const payouts = await job("payouts", releaseDuePayouts);
+  const calendars = await job("calendars", extendOpenCalendars);
+  const insurance = await job("insurance", expireInsurance);
+  return Response.json({ expired, emails, calendars, insurance, ...payouts, failed }, { status: failed.length ? 500 : 200 });
 }
 
 export const POST = run;

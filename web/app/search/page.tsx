@@ -1,3 +1,4 @@
+import { single } from "@/lib/params";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { Shell } from "@/components/Shell";
@@ -11,14 +12,14 @@ import { admin } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Find a Yoga Retreat: Search by Place, Date and Budget", description: "Search yoga retreats by country, type, month, level and budget. Every listing shows the full price per person, the deposit and what you get back if you cancel.", alternates: { canonical: "/search" } };
 
-type SP = Promise<Record<string, string | undefined>>;
+type SP = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function Search({ searchParams }: { searchParams: SP }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const month = resolveMonth(sp.month), fit = parseFit(sp.fit);
-  const fits = fit ? bestFits(await searchRetreats({}, 300), fit) : [];
-  const list = fit ? fits.map((x) => x.r) : await searchRetreats({ q: sp.q, type: sp.type, month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, level: sp.level, length: sp.length });
-  const v = await getViewer();
+  const [found, v] = await Promise.all([fit ? searchRetreats({}, 300) : searchRetreats({ q: sp.q, type: sp.type, month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, level: sp.level, length: sp.length }), getViewer()]);
+  const fits = fit ? bestFits(found, fit) : [];
+  const list = fit ? fits.map((x) => x.r) : found;
   const saved = new Set<string>();
   if (v) ((await admin().from("wishlist_items").select("retreat_id").eq("user_id", v.id)).data ?? []).forEach((x) => saved.add(x.retreat_id));
   const months = Array.from({ length: 12 }, (_, i) => {

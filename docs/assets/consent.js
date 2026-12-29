@@ -36,21 +36,21 @@
   const choice = read();
   if (choice === 'granted') loadAnalytics();
 
-  document.addEventListener('DOMContentLoaded', () => {
-    const banner = document.getElementById('cookieBanner');
-    if (!banner) return;
-    const show = () => { banner.hidden = false; void banner.offsetWidth; banner.classList.add('show'); };
-    const hide = () => { banner.classList.remove('show'); setTimeout(() => { banner.hidden = true; }, 250); };
-    if (!choice) show();
-    banner.querySelectorAll('[data-consent]').forEach(b => b.addEventListener('click', () => {
-      const v = b.dataset.consent;
-      const before = read();
-      save(v);
-      hide();
-      if (v === 'granted') loadAnalytics();
-      // Turning analytics off after it was on: reload so Google's script is no longer on the page.
-      if (v === 'denied' && before === 'granted') location.reload();
-    }));
-    document.querySelectorAll('[data-cookie-settings]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(); }));
+  const banner = () => document.getElementById('cookieBanner');
+  const show = () => { const b = banner(); if (!b) return; b.hidden = false; void b.offsetWidth; b.classList.add('show'); };
+  const hide = () => { const b = banner(); if (!b) return; b.classList.remove('show'); setTimeout(() => { b.hidden = true; }, 250); };
+  document.addEventListener('DOMContentLoaded', () => { if (!choice) show(); });
+  // Caught on the document, so the buttons still work after a form swaps the page without a full load.
+  document.addEventListener('click', e => {
+    if (!(e.target instanceof Element)) return;
+    if (e.target.closest('[data-cookie-settings]')) { e.preventDefault(); show(); return; }
+    const b = e.target.closest('#cookieBanner [data-consent]');
+    if (!b) return;
+    const v = b.dataset.consent, before = read();
+    save(v);
+    hide();
+    if (v === 'granted') loadAnalytics();
+    // Turning analytics off after it was on: reload so Google's script is no longer on the page.
+    if (v === 'denied' && before === 'granted') location.reload();
   });
 })();

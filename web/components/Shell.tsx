@@ -42,7 +42,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
             {viewer
               ? <a className="nav-pill hide-sm" href="/account"><Icon name="user" /> {firstName}</a>
               : <a className="nav-pill hide-sm" href="/signin"><Icon name="user" /> Sign in</a>}
-            <button className="menu-btn" id="menuOpen" aria-label="Open menu"><Icon name="menu" style={{ width: 26, height: 26 }} /></button>
+            <button className="menu-btn" id="menuOpen" aria-expanded={false} aria-label="Open menu"><Icon name="menu" style={{ width: 26, height: 26 }} /></button>
           </div>
         </div>
       </header>

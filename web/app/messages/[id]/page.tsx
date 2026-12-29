@@ -19,7 +19,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
   const isGuest = t.guest_id === v.id, isHost = host.user_id === v.id;
   if (!isGuest && !isHost && !isModerator(v)) redirect("/messages");
   const { data: msgs } = await db.from("messages").select("*").eq("thread_id", id).order("created_at");
-  await db.from("messages").update({ read_at: new Date().toISOString() }).eq("thread_id", id).neq("sender_id", v.id).is("read_at", null);
+  if (isGuest || isHost) await db.from("messages").update({ read_at: new Date().toISOString() }).eq("thread_id", id).neq("sender_id", v.id).is("read_at", null);
   const guest = t.guest as { first_name: string | null; email: string };
   const other = isGuest ? host.name : guest.first_name || "Guest";
   return (

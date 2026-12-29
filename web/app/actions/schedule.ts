@@ -22,11 +22,16 @@ export async function saveSchedule(f: FormData) {
   const flags = scanText([welcome ?? "", ...days!.flatMap((x) => [x.title, ...x.items.map((i) => `${i.title} ${i.note ?? ""}`)])].join("\n"));
   if (flags.length) redirect(`${back}?error=${encodeURIComponent(`No contact details on schedules, please remove: ${flags.map((x) => x.match).join(", ")}`)}`);
   const publish = f.get("intent") === "publish";
-  const { data: old } = await db.from("schedules").select("version, published_at").eq("retreat_date_id", dateId).maybeSingle();
-  await db.from("schedules").upsert({
-    retreat_date_id: dateId, days: days!, welcome_note: welcome, template: String(f.get("template") ?? "classic"), updated_at: new Date().toISOString(),
+  const { data: old } = await db.from("schedules").select("version, published_at, draft").eq("retreat_date_id", dateId).maybeSingle();
+  const template = String(f.get("template") ?? "classic");
+  // Once guests can see a schedule, "Save draft" keeps the changes to one side until the host publishes.
+  const { error } = old?.published_at && !publish
+    ? await db.from("schedules").update({ draft: { days: days!, welcome_note: welcome, template } }).eq("retreat_date_id", dateId)
+    : await db.from("schedules").upsert({
+    retreat_date_id: dateId, days: days!, welcome_note: welcome, template, draft: null, updated_at: new Date().toISOString(),
     ...(publish ? { published_at: new Date().toISOString(), version: (old?.version ?? 0) + 1 } : {}),
   }, { onConflict: "retreat_date_id" });
+  if (error) redirect(`${back}?error=${encodeURIComponent("Couldn’t save the schedule. Please try again.")}`);
   if (publish) {
     // Every guest on this date gets the change (no personal data in the email, just a link).
     const { data: bookings } = await db.from("bookings").select("ref, guest:profiles(email)").eq("retreat_date_id", dateId).eq("status", "confirmed");

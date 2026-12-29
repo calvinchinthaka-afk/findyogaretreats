@@ -31,8 +31,8 @@ export default async function MerchShop({ params, searchParams }: { params: Prom
             <div className="card-body stack">
               <h3>{PRODUCTS[m.product]?.label}</h3><b>{money(m.price_pence)}</b>
               <div className="row">
-                {PRODUCTS[m.product]?.sizes.length ? <select name="size" className="input">{PRODUCTS[m.product].sizes.map((s) => <option key={s}>{s}</option>)}</select> : null}
-                <input className="input" name="quantity" type="number" min={1} max={50} defaultValue={1} style={{ width: 70 }} />
+                {PRODUCTS[m.product]?.sizes.length ? <select name="size" className="input" aria-label="Size">{PRODUCTS[m.product].sizes.map((s) => <option key={s}>{s}</option>)}</select> : null}
+                <input className="input" name="quantity" aria-label="How many" type="number" min={1} max={50} defaultValue={1} style={{ width: 70 }} />
                 <button className="btn btn-dark btn-sm">Order</button>
               </div>
             </div>

@@ -278,6 +278,7 @@ def web_links(body: str) -> str:
     body = re.sub(r'href="host-dashboard\.html(#[^"]*)?"', lambda m: f'href="/host{m.group(1) or ""}"', body)
     body = body.replace('action="search.html"', 'action="/search"').replace('href="journal/', 'href="/journal/')
     body = re.sub(r'href="booking\.html[^"]*"', 'href="/search"', body)
+    body = body.replace('href="advertise.html"', 'href="/magazine/advertise"')
     return re.sub(r'href="([a-z0-9-]+)\.html(\?[^"#]*)?(#[^"]*)?"', lambda m: f'href="/{m.group(1)}{m.group(2) or ""}{m.group(3) or ""}"', body)
 
 

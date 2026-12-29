@@ -25,7 +25,7 @@ export function PhotoPicker({ name, userId, initial, label = "Profile photo" }: 
       const blob = await shrink(file);
       const supabase = createClient();
       const path = `${userId}/${Date.now()}.jpg`;
-      const { error } = await supabase.storage.from("profile-photos").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      const { error } = await supabase.storage.from("profile-photos").upload(path, blob, { contentType: "image/jpeg" });
       if (error) throw error;
       setUrl(supabase.storage.from("profile-photos").getPublicUrl(path).data.publicUrl);
       setMsg("Photo ready. Press Save to keep it.");

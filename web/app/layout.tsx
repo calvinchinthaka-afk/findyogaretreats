@@ -1,3 +1,4 @@
+import { asset } from "@/lib/asset";
 import type { Metadata } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -30,10 +31,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
-        <link rel="stylesheet" href="/assets/styles.css" />
-        <link rel="stylesheet" href="/assets/pages.css" />
-        <link rel="stylesheet" href="/assets/retreat.css" />
-        <link rel="stylesheet" href="/assets/app.css" />
+        <link rel="stylesheet" href={asset("styles.css")} />
+        <link rel="stylesheet" href={asset("pages.css")} />
+        <link rel="stylesheet" href={asset("retreat.css")} />
+        <link rel="stylesheet" href={asset("app.css")} />
         <meta name="theme-color" content="#33383c" />
         <script dangerouslySetInnerHTML={{ __html: `window.FYR_GA_ID=${JSON.stringify(env.gaId)};window.FYR_FORMS=true;` }} />
       </head>
@@ -41,8 +42,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <JsonLd data={siteGraph()} />
         <div dangerouslySetInnerHTML={{ __html: sprite }} />
         {children}
-        <script src="/assets/consent.js" defer />
-        <script src="/assets/main.js" defer />
+        <script src={asset("consent.js")} defer />
+        <script src={asset("main.js")} defer />
         {process.env.NODE_ENV === "production" && <script dangerouslySetInnerHTML={{ __html: "if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))" }} />}
       </body>
     </html>

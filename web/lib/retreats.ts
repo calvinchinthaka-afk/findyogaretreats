@@ -1,5 +1,6 @@
-import { placeQuery } from "./places.ts";
+import { placeQuery, mentions } from "./places.ts";
 import "server-only";
+import { cache } from "react";
 import { admin } from "./supabase/server";
 import { isConfigured } from "./env";
 import { today } from "./format";
@@ -48,29 +49,32 @@ export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise
   if (f.ids?.length) q = q.in("id", f.ids);
   if (f.hostId) q = q.eq("host_id", f.hostId);
   if (f.type) q = q.contains("types", [f.type]);
+  let words: string[] | undefined;
   if (f.q) {
     const place = placeQuery(f.q);
     if (place.countries) q = q.in("country", place.countries);
-    else if (place.terms?.length) q = q.or(place.terms.map((t) => `title.ilike.%${t}%,location.ilike.%${t}%,country.ilike.%${t}%,summary.ilike.%${t}%`).join(","));
+    else if (place.terms?.length) words = place.terms, q = q.or(place.terms.map((t) => `title.ilike.%${t}%,location.ilike.%${t}%,country.ilike.%${t}%,summary.ilike.%${t}%`).join(","));
   }
   const { data, error } = await q;
   if (error) { console.error(error); return []; }
   let list = (data as RetreatWithParts[]).filter(isPublic).map((r) => tidy(r));
+  if (words) list = list.filter((r) => words!.some((w) => mentions(r, w)));
   if (f.level && f.level !== "all") list = list.filter((r) => levelsOf(r).includes(f.level!));
-  if (f.month) list = list.filter((r) => r.dates.some((d) => d.start_date.startsWith(f.month!)));
-  if (f.maxPrice) list = list.filter((r) => r.dates.some((d) => d.price_pp_pence <= f.maxPrice! * 100));
-  if (f.length && LENGTHS[f.length]) { const [, lo, hi] = LENGTHS[f.length]; list = list.filter((r) => r.days >= lo && r.days <= hi); }
+  // The same date has to suit both the month and the budget.
+  if (f.month || f.maxPrice) list = list.filter((r) => r.dates.some((d) => (!f.month || d.start_date.startsWith(f.month)) && (!f.maxPrice || d.price_pp_pence <= f.maxPrice * 100)));
+  if (f.length && Object.hasOwn(LENGTHS, f.length)) { const [, lo, hi] = LENGTHS[f.length]; list = list.filter((r) => r.days >= lo && r.days <= hi); }
   if (f.sort === "price") list.sort((a, b) => (fromPrice(a) ?? 1e12) - (fromPrice(b) ?? 1e12));
   else if (f.sort === "soonest") list.sort((a, b) => (a.dates[0]?.start_date ?? "9").localeCompare(b.dates[0]?.start_date ?? "9"));
   else list.sort((a, b) => Number(a.is_sample) - Number(b.is_sample) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));
   return list.slice(0, limit);
 }
 
-export async function getRetreatBySlug(slug: string): Promise<RetreatWithParts | null> {
+/** Asked for by both the page and its title, so it is remembered for the request. */
+export const getRetreatBySlug = cache(async (slug: string): Promise<RetreatWithParts | null> => {
   if (!isConfigured.supabase()) return null;
   const { data } = await admin().from("retreats").select(SELECT).eq("slug", slug).maybeSingle();
   return data ? tidy(data as RetreatWithParts) : null;
-}
+});
 
 /** For the host editor and moderators: all dates, including past ones. */
 export async function getRetreatById(id: string): Promise<RetreatWithParts | null> {

@@ -1,3 +1,4 @@
+import { asset } from "@/lib/asset";
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 import { JsonLd, JsonLdRaw, SITE, breadcrumb, webPage } from "@/components/JsonLd";
@@ -29,7 +30,7 @@ export default async function Magazine({ searchParams }: { searchParams: Promise
         <AskEmily title="Ask Emily about anything you read" lede="Read about a place or a teacher you liked? Ask Emily to find retreats like it."
           suggestions={["Retreats like the Algarve feature", "Is a first retreat right for me?", "What should I pack?", "Retreats with Sari Dewi"]}
           placeholder="Ask Emily about a story, a place or a teacher…" />
-        <script src="/assets/magazine.js" defer />
+        <script src={asset("magazine.js")} defer />
       </Shell>
     );
   }

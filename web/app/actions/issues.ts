@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { admin } from "@/lib/supabase/server";
 import { requireModerator } from "@/lib/auth";
-import { sendEmail, p as para, button } from "@/lib/email";
+import { sendEmail, sendMany, p as para, button } from "@/lib/email";
 import { env } from "@/lib/env";
 import { esc } from "@/lib/format";
 import type { PageContent, PageLayout } from "@/lib/magazine";
@@ -112,7 +112,8 @@ export async function publishIssue(f: FormData) {
       if (prof) await sendEmail(prof.email, `You’re in Slow Miles`, para(`Good news: ${esc(h.name)} is featured in Issue ${issue.number}. Your profile and retreats now show an “As seen in Slow Miles” badge.`) + button(url, "Read the issue"));
     }
     const { data: subs } = await db.from("newsletter_subscribers").select("id, email").is("unsubscribed_at", null).limit(5000);
-    for (const x of subs ?? []) await sendEmail(x.email, `New: Slow Miles, Issue ${issue.number}`, para(`Issue ${issue.number} (${esc(issue.title)}) is out. Read it online or download the PDF.`) + button(url, "Read the new issue") + para(`<small>You signed up for our newsletter. <a href="${env.siteUrl}/unsubscribe?id=${x.id}">Unsubscribe</a></small>`));
+    const missed = await sendMany((subs ?? []).map((x) => ({ to: x.email as string, subject: `New: Slow Miles, Issue ${issue.number}`, html: para(`Issue ${issue.number} (${esc(issue.title)}) is out. Read it online or download the PDF.`) + button(url, "Read the new issue") + para(`<small>You signed up for our newsletter. <a href="${env.siteUrl}/unsubscribe?id=${x.id}">Unsubscribe</a></small>`) })));
+    if (missed) console.error(`[issue ${issue.number}] ${missed} subscriber emails were not accepted`);
   }
   redirect(`/moderate/issues/${id}?saved=published`);
 }

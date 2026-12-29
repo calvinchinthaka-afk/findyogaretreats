@@ -2,6 +2,7 @@ import { photo, THUMB } from "@/lib/photo.ts";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { VerifiedTick } from "@/components/VerifiedTick";
@@ -16,11 +17,11 @@ import type { Host } from "@/lib/types";
 
 type Props = { params: Promise<{ slug: string }> };
 
-async function load(slug: string) {
+const load = cache(async (slug: string) => {
   if (!isConfigured.supabase()) return null;
   const { data } = await admin().from("hosts").select("*").eq("slug", slug).maybeSingle<Host>();
   return data;
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const h = await load((await params).slug);
@@ -32,9 +33,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** Instagram-style host profile: stats, highlights, photo grid, retreats, follow. */
 export default async function HostProfile({ params }: Props) {
-  const h = await load((await params).slug);
+  const { slug } = await params;
+  const [h, v] = await Promise.all([load(slug), getViewer()]);
   if (!h) notFound();
-  const v = await getViewer();
   const visible = h.verification_status === "verified" || h.is_sample || v?.host?.id === h.id || isModerator(v);
   if (!visible || h.verification_status === "suspended") notFound();
   const db = admin();
@@ -56,8 +57,7 @@ export default async function HostProfile({ params }: Props) {
       <JsonLd data={[breadcrumb(`/hosts/${h.slug}`, [[h.name, `/hosts/${h.slug}`]]),
         webPage(`/hosts/${h.slug}`, { type: "ProfilePage", name: `${h.name} yoga retreats`, description: h.bio?.slice(0, 160), mainEntity: `${SITE}/hosts/${h.slug}#host` }),
         { "@type": "Organization", "@id": `${SITE}/hosts/${h.slug}#host`, name: h.name, url: `${SITE}/hosts/${h.slug}`, description: h.bio ?? undefined, image: h.photo_url ?? undefined,
-          address: h.location ? { "@type": "PostalAddress", addressLocality: h.location } : undefined,
-          ...(ratings.length && !isExample ? { aggregateRating: { "@type": "AggregateRating", ratingValue: avg, reviewCount: ratings.length, bestRating: 5 } } : {}) },
+          address: h.location ? { "@type": "PostalAddress", addressLocality: h.location } : undefined, },
         ...(retreats.length > 1 ? [itemList(`/hosts/${h.slug}`, `Retreats by ${h.name}`, retreats.map((r) => ({ name: r.title, url: `/retreats/${r.slug}` })))] : [])]} />
       <main className="wrap app-page" style={{ maxWidth: 980 }}>
         <div className="ig-head">

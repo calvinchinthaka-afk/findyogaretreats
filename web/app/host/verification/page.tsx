@@ -4,7 +4,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { DocumentUpload } from "@/components/EditorParts";
 import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
-import { CHECKS, latestByType } from "@/lib/verification";
+import { CHECKS, currentChecks, latestByType } from "@/lib/verification";
 import { submitDocument, requestVenueCall } from "@/app/actions/host";
 import { longDate } from "@/lib/format";
 import type { Verification } from "@/lib/types";
@@ -16,7 +16,8 @@ export default async function HostVerification({ searchParams }: { searchParams:
   const sp = await searchParams;
   const { data } = await admin().from("verifications").select("*").eq("host_id", v.host.id);
   const latest = latestByType((data ?? []) as Verification[]);
-  const done = CHECKS.filter((c) => latest[c.type]?.status === "passed").length;
+  const now = currentChecks((data ?? []) as Verification[]);
+  const done = CHECKS.filter((c) => now[c.type]?.status === "passed").length;
   return (
     <Shell>
       <div className="wrap side-layout">
@@ -36,6 +37,7 @@ export default async function HostVerification({ searchParams }: { searchParams:
                 <div className="row between"><h3 style={{ margin: 0 }}>{c.title}</h3>{x ? <StatusBadge status={x.status === "passed" ? "verified" : x.status === "failed" ? "rejected" : "pending"} /> : <span className="badge">Not started</span>}</div>
                 <p className="muted" style={{ margin: 0 }}>{c.how}</p>
                 {x?.note && x.status === "failed" && <p className="notice error">{x.note}</p>}
+                {x?.status === "pending" && now[c.type]?.status === "passed" && <p className="small">We’re checking your new document. The one we already passed still counts until it expires.</p>}
                 {x?.expires_at && <p className="small">Expires {longDate(x.expires_at)}</p>}
                 {c.byStripe && x?.status !== "passed" && <a className="btn btn-outline btn-sm" href="/host/payouts" style={{ justifySelf: "start" }}>Set up payouts with Stripe</a>}
                 {c.upload && x?.status !== "pending" && (
@@ -47,7 +49,7 @@ export default async function HostVerification({ searchParams }: { searchParams:
                     <button className="btn btn-dark btn-sm" type="submit" style={{ justifySelf: "start" }}>Send for checking</button>
                   </form>
                 )}
-                {c.type === "venue_call" && !x && (
+                {c.type === "venue_call" && (!x || x.status === "failed") && (
                   <form action={requestVenueCall} className="stack">
                     <div className="fld"><label htmlFor="vc">Good times for a 15-minute call (your time zone)</label><input id="vc" name="note" placeholder="Weekday mornings, UK time" /></div>
                     <button className="btn btn-dark btn-sm" type="submit" style={{ justifySelf: "start" }}>Request a venue call</button>

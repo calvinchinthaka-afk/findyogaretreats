@@ -21,6 +21,7 @@ const FIELDS: [keyof RetreatContent, string][] = [
 const show = (k: keyof RetreatContent, val: unknown) => {
   if (Array.isArray(val)) return k === "types" ? val.map((t) => TYPE_LABEL[t] ?? t).join(", ") : k === "images" ? `${val.length} photos` : val.join(", ");
   if (k === "cancellation_policy") return POLICY_LABEL[val as "flexible"];
+  if (k === "balance_rule") return val === "on_arrival" ? "Paid to the host on arrival" : "Paid to us 30 days before";
   return String(val ?? "—");
 };
 
@@ -52,6 +53,7 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
       {sp.error === "bookings" && <p className="notice error">This retreat has bookings. Cancel or move them before deleting; you can unpublish it instead.</p>}
       {sp.error === "never" && <p className="notice error">This listing has never been approved, so there’s nothing to republish.</p>}
       {sp.error === "note" && <p className="notice error">Please write a note telling the host what to change.</p>}
+      {sp.error === "changed" && <p className="notice error">The host changed this listing after you opened it, so nothing was decided. Please read the latest version below.</p>}
       {sp.error === "unverified" && <p className="notice error">The host isn’t verified yet. Finish their checks first.</p>}
       {ver && ver.scan_flags.length > 0 && <p className="notice warn"><b>Automatic flags:</b> {ver.scan_flags.map((f) => `${f.kind} “${f.match}” in ${f.field}`).join(" · ")}</p>}
       {ver ? (
@@ -74,16 +76,16 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
             {extraPhotos.length > 0 && <><h3 className="mt-2">Team, food and programme photos</h3><div className="photo-grid mt-1 plain">{extraPhotos.map(([u, what]) => <figure key={u}><img src={u} alt={what} /></figure>)}</div></>}
             <p className="small muted mt-1">Check photos: real venue, no stock, logos, watermarks, text, QR codes or contact details.</p>
           </div>
-          {ver.status === "in_review" ? (
+          {ver.status === "in_review" && r.status !== "archived" ? (
             <form action={reviewVersion} className="panel mod-actions">
               <h2>Decision</h2>
-              <input type="hidden" name="version_id" value={ver.id} />
+              <input type="hidden" name="version_id" value={ver.id} /><input type="hidden" name="submitted_at" value={ver.submitted_at ?? ""} />
               <div className="fld"><label htmlFor="note">Note to the host</label><textarea id="note" name="note" placeholder="Required for changes or rejection: what to change and why." /></div>
               <button className="btn btn-primary" name="decision" value="approve">Approve and publish</button>
               <button className="btn btn-outline" name="decision" value="changes">Changes needed</button>
               <button className="btn btn-outline" name="decision" value="reject" style={{ color: "#a3431f" }}>Reject</button>
             </form>
-          ) : <div className="panel"><p className="muted">This version is {ver.status.replace("_", " ")}.{ver.note ? ` Note: ${ver.note}` : ""}</p></div>}
+          ) : <div className="panel"><p className="muted">{r.status === "archived" ? "This listing has been removed." : `This version is ${ver.status.replace("_", " ")}.`}{ver.note ? ` Note: ${ver.note}` : ""}</p></div>}
         </div>
       ) : <p className="muted">No versions submitted.</p>}
       {(() => {

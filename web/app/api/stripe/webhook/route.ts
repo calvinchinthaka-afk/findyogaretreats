@@ -8,14 +8,16 @@ import { moderatorEmails } from "@/lib/auth";
 import { sendEmail, p, button } from "@/lib/email";
 
 // Stripe → Developers → Webhooks → add endpoint https://findyogaretreats.com/api/stripe/webhook
-// Events: checkout.session.completed, checkout.session.expired, account.updated, charge.dispute.created
-// Tick "Listen to events on Connected accounts" as well for account.updated.
+// 1. "Your account": checkout.session.completed, checkout.session.expired, charge.dispute.created → STRIPE_WEBHOOK_SECRET
+// 2. "Connected accounts", same address: account.updated → STRIPE_CONNECT_WEBHOOK_SECRET
 export async function POST(req: Request) {
   const sig = req.headers.get("stripe-signature");
   const payload = await req.text();
   let event: Stripe.Event;
   try {
-    event = stripe().webhooks.constructEvent(payload, sig ?? "", env.stripeWebhookSecret);
+    // Stripe gives our own events and connected accounts' events separate endpoints, each with its own secret.
+    try { event = stripe().webhooks.constructEvent(payload, sig ?? "", env.stripeWebhookSecret); }
+    catch (e) { if (!env.stripeConnectWebhookSecret) throw e; event = stripe().webhooks.constructEvent(payload, sig ?? "", env.stripeConnectWebhookSecret); }
   } catch (e) {
     return new Response(`Bad signature: ${(e as Error).message}`, { status: 400 });
   }

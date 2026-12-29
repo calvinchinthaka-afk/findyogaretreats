@@ -13,7 +13,10 @@ export async function optInMerch() {
   const { data: r } = await db.from("retreats").select("title, location").eq("host_id", v.host.id).eq("status", "live").limit(1).maybeSingle();
   const designs = designsFor(v.host.name, r?.title ?? null, r?.location ?? v.host.location);
   await db.from("merch_designs").delete().eq("host_id", v.host.id).eq("status", "draft");
-  await db.from("merch_designs").insert(Object.entries(designs).map(([product, design]) => ({ host_id: v.host.id, template: "auto-1", product, design, price_pence: PRODUCTS[product].price })));
+  // Designs already approved or on sale stay as they are, so "Start again" never makes a second copy.
+  const { data: kept } = await db.from("merch_designs").select("product").eq("host_id", v.host.id);
+  const fresh = Object.entries(designs).filter(([product]) => !kept?.some((k) => k.product === product));
+  if (fresh.length) await db.from("merch_designs").insert(fresh.map(([product, design]) => ({ host_id: v.host.id, template: "auto-1", product, design, price_pence: PRODUCTS[product].price })));
   redirect("/host/merch?created=1");
 }
 
