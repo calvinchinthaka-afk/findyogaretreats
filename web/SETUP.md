@@ -49,7 +49,7 @@ Video is never served from our own servers.
 
 ## Where things stand (1 December 2026)
 
-- **Supabase: done.** Project `findyogaretreats` (ref `tizrwgmwddykqxcyoogp`, London) has migrations 0001–0003 applied. The free plan allows two projects, so **ratedfixers was paused** to make room. Restore it from the Supabase dashboard when you need it (it holds 2 of your free slots).
+- **Supabase: done.** Project `findyogaretreats` (ref `dxouivbmhmiyjqrascfn`, London) has migrations 0001–0011 applied. The live site moved to it on 29 December 2026. The free plan allows two projects, so **ratedfixers was paused** to make room. Restore it from the Supabase dashboard when you need it (it holds 2 of your free slots).
 - **Vercel: not done yet.** Pick one way:
   - **From GitHub (redeploys on every push):**
     1. GitHub → Settings → Applications → Vercel → Configure → add the `findyogaretreats` repository.
@@ -59,7 +59,7 @@ Video is never served from our own servers.
 
   | Name | Value |
   |---|---|
-  | `NEXT_PUBLIC_SUPABASE_URL` | `https://tizrwgmwddykqxcyoogp.supabase.co` |
+  | `NEXT_PUBLIC_SUPABASE_URL` | `https://dxouivbmhmiyjqrascfn.supabase.co` |
   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the publishable key from Supabase → Project Settings → API Keys |
   | `SUPABASE_SERVICE_ROLE_KEY` | the secret key from the same page. **Keep it private.** Or connect the Supabase integration in Vercel, which adds these for you. |
   | `NEXT_PUBLIC_SITE_URL` | your Vercel address, later `https://findyogaretreats.com` |
