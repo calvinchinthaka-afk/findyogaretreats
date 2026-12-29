@@ -11,7 +11,7 @@ export default async function ModHome({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const db = admin();
   const [{ data: versions }, { data: checks }, { count: holds }, { count: contacts }, { count: flagged }, { count: flaggedA }, { count: merch }, { data: overdue }] = await Promise.all([
-    db.from("retreat_versions").select("id, retreat_id, submitted_at, scan_flags, content, retreat:retreats(status, host:hosts(name, verification_status))").eq("status", "in_review").order("submitted_at"),
+    db.from("retreat_versions").select("id, retreat_id, submitted_at, scan_flags, content, retreat:retreats!retreat_versions_retreat_id_fkey(status, host:hosts(name, verification_status))").eq("status", "in_review").order("submitted_at"),
     db.from("verifications").select("id, type, status, created_at, host:hosts(id, name)").in("status", ["pending", "requested"]).order("created_at"),
     db.from("bookings").select("id", { count: "exact", head: true }).eq("on_hold", true),
     db.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new"),

@@ -11,7 +11,7 @@ export const metadata = { title: "Your retreats | FindYogaRetreats", robots: { i
 export default async function HostRetreats({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const v = await requireHost("/host/retreats");
   const sp = await searchParams;
-  const { data } = await admin().from("retreats").select("id, slug, title, status, images, review_note, dates:retreat_dates(start_date), versions:retreat_versions(status)").eq("host_id", v.host.id).order("updated_at", { ascending: false });
+  const { data } = await admin().from("retreats").select("id, slug, title, status, images, review_note, dates:retreat_dates(start_date), versions:retreat_versions!retreat_versions_retreat_id_fkey(status)").eq("host_id", v.host.id).order("updated_at", { ascending: false });
   const list = (data ?? []) as unknown as { id: string; slug: string; title: string; status: string; images: string[]; review_note: string | null; dates: { start_date: string }[]; versions: { status: string }[] }[];
   return (
     <Shell>
