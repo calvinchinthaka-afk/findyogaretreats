@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { safePath } from "@/lib/safe-next.ts";
 import { landing } from "@/lib/landing";
 import { mergeSaved } from "@/lib/saves";
+import { DEMO_DOMAIN, demoRoles } from "@/lib/demo.ts";
 
 /** Only allow redirects to pages on this site. */
 const safeNext = (v: FormDataEntryValue | null) => safePath(v);
@@ -85,15 +86,14 @@ export async function updatePassword(formData: FormData) {
   redirect("/account?updated=password");
 }
 
-/** Preview deployments only (DEMO_LOGINS=true): one-click sign-in as a demo account. */
+/** While DEMO_LOGINS is on: one-click sign-in as a demo guest or host. Moderator and admin also need DEMO_STAFF_LOGINS. */
 export async function demoSignIn(formData: FormData) {
   const role = String(formData.get("role"));
   const emails: Record<string, string> = {
-    guest: "guest1@demo.findyogaretreats.com", host: "host1@demo.findyogaretreats.com",
-    moderator: "moderator@demo.findyogaretreats.com", admin: "admin@demo.findyogaretreats.com",
+    guest: `guest1${DEMO_DOMAIN}`, host: `host1${DEMO_DOMAIN}`, moderator: `moderator${DEMO_DOMAIN}`, admin: `admin${DEMO_DOMAIN}`,
   };
   const home: Record<string, string> = { guest: "/account", host: "/host", moderator: "/moderate", admin: "/moderate" };
-  if (!env.demoLogins || !emails[role]) redirect("/signin");
+  if (!demoRoles(env.demoLogins, env.demoStaff).includes(role)) redirect("/signin");
   // A one-time sign-in link is created on the server and used straight away, so the
   // demo accounts don't need a password that someone has to share or type.
   const { data, error } = await admin().auth.admin.generateLink({ type: "magiclink", email: emails[role] });

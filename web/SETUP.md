@@ -63,7 +63,7 @@ Video is never served from our own servers.
   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the publishable key from Supabase → Project Settings → API Keys |
   | `SUPABASE_SERVICE_ROLE_KEY` | the secret key from the same page. **Keep it private.** Or connect the Supabase integration in Vercel, which adds these for you. |
   | `NEXT_PUBLIC_SITE_URL` | your Vercel address, later `https://findyogaretreats.com` |
-  | `DEMO_LOGINS` | `true` |
+  | `DEMO_LOGINS` | `true` (example guest and host only). Never add `DEMO_STAFF_LOGINS` here: it opens the example moderator and admin, who can read real messages. |
   | `NEXT_PUBLIC_PREVIEW_MODE` | `true` |
 
 - **After the first deploy:**
@@ -114,6 +114,8 @@ Or, on the deployed site, POST to `/api/demo/load`. This creates the accounts be
 | Moderator | moderator@demo.findyogaretreats.com |
 | Hosts | host1@ (Sari, Bali, trusted, founding 8%), host2@ (Inês, Algarve), host3@ (Eleni, Corfu, new) |
 | Guests | guest1@ … guest9@ (all @demo.findyogaretreats.com) |
+
+The example moderator and admin only open when `DEMO_STAFF_LOGINS=true` is also set. Use that on a copy with no real data, never on the live site.
 
 The demo hosts' bookings appear on each guest board. Open **Host → Bookings & guests → the upcoming date**.
 

@@ -10,8 +10,8 @@ import { recomputeHostStatus } from "@/lib/verification";
 import type { Host, Retreat, RetreatVersion, Role } from "@/lib/types";
 import { itemsFromForm } from "@/lib/listing-review";
 import { contentOf } from "@/lib/retreat-content.ts";
+import { isDemoEmail } from "@/lib/demo.ts";
 
-const DEMO_DOMAIN = "@demo.findyogaretreats.com";
 const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 async function log(entity: string, id: string, moderator: string, action: string, note?: string) {
   await admin().from("moderation_log").insert({ entity, entity_id: id, moderator_id: moderator, action, note: note || null });
@@ -240,7 +240,7 @@ export async function setRole(f: FormData) {
   const { data: target } = await db.from("profiles").select("id, roles").eq("email", email).maybeSingle();
   if (!target) redirect("/moderate/team?error=nouser");
   // The demo admin is open to anyone while demo logins are on: it must never hand out real access.
-  if (v.email.endsWith(DEMO_DOMAIN) && !email.endsWith(DEMO_DOMAIN)) redirect("/moderate/team?error=demo");
+  if (isDemoEmail(v.email) && !isDemoEmail(email)) redirect("/moderate/team?error=demo");
   if (target.id === v.id) redirect("/moderate/team?error=self");
   const roles = new Set<Role>(target.roles as Role[]);
   roles.delete("moderator"); roles.delete("admin");

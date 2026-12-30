@@ -32,8 +32,10 @@ export const env = {
   referralCommissionRate: num(process.env.REFERRAL_COMMISSION_RATE, 0.06),
   cronSecret: process.env.CRON_SECRET || "",
   previewMode: process.env.NEXT_PUBLIC_PREVIEW_MODE !== "false",
-  // Demo logins: one-click sign-in as the demo guest/host/moderator/admin. Preview deployments only.
+  // Demo logins: one-click sign-in as the demo guest or host.
   demoLogins: process.env.DEMO_LOGINS === "true",
+  // The demo moderator and admin too. They can read real messages: never on the live site.
+  demoStaff: process.env.DEMO_LOGINS === "true" && process.env.DEMO_STAFF_LOGINS === "true",
   gaId: process.env.NEXT_PUBLIC_GA_ID || "",
 };
 

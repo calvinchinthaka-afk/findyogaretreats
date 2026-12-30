@@ -4,6 +4,7 @@ import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { signIn, signUp, signInWithGoogle, sendReset, demoSignIn } from "@/app/actions/auth";
 import { env } from "@/lib/env";
+import { demoRoles } from "@/lib/demo.ts";
 import { COUNTRIES } from "@/lib/countries";
 
 export const metadata: Metadata = { title: "Sign in or create an account | FindYogaRetreats", robots: { index: false } };
@@ -68,7 +69,7 @@ export default async function SignIn({ searchParams }: Props) {
                   <div className="panel demo-box mt-2">
                     <b>Try the demo</b>
                     <p className="small muted" style={{ margin: "4px 0 10px" }}>Sign in as one of the demo accounts. Demo data only, payments are simulated.</p>
-                    <div className="row">{["guest", "host", "moderator", "admin"].map((r) => (
+                    <div className="row">{demoRoles(env.demoLogins, env.demoStaff).map((r) => (
                       <form key={r} action={demoSignIn}><input type="hidden" name="role" value={r} /><button className="btn btn-outline btn-sm" type="submit">{r.charAt(0).toUpperCase() + r.slice(1)}</button></form>
                     ))}</div>
                   </div>

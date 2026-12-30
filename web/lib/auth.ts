@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient, admin } from "./supabase/server";
 import { env, isConfigured } from "./env";
+import { usableRoles } from "./demo.ts";
 import type { Host, Profile, Role } from "./types";
 
 export interface Viewer { id: string; email: string; profile: Profile; host: Host | null }
@@ -27,7 +28,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     // Signed up before the database trigger existed: create the profile now.
     ({ data: profile } = await db.from("profiles").upsert({ id: user.id, email: user.email! }).select("*").single<Profile>());
   }
-  return { id: user.id, email: user.email!, profile: profile!, host: host ?? null };
+  const email = user.email!;
+  return { id: user.id, email, profile: { ...profile!, roles: usableRoles(email, profile!.roles, env.demoStaff) }, host: host ?? null };
 });
 
 export const hasRole = (v: Viewer | null, ...roles: Role[]) => !!v && v.profile.roles.some((r) => roles.includes(r));
