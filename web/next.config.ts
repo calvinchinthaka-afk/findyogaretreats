@@ -26,7 +26,7 @@ const config: NextConfig = {
   },
   images: { unoptimized: true },
   // Content pages are read from content/*.json at request time; ship them with the server code.
-  outputFileTracingIncludes: { "/**": ["./content/**"] },
+  outputFileTracingIncludes: { "/**": ["./content/**"], "/api/places": ["./data/*.gz"], "/host/**": ["./data/*.gz"] },
 };
 
 export default config;

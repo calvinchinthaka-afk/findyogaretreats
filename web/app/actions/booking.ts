@@ -106,6 +106,7 @@ export async function hostCancel(formData: FormData) {
   const { b } = await bookingFor(String(formData.get("ref")), "host");
   const reason = String(formData.get("reason") || "").trim();
   if (!reason) redirect(`/host/bookings?error=${encodeURIComponent("Please give the guest a reason.")}`);
+  if (String(formData.get("confirm_word") ?? "").trim().toUpperCase() !== "CANCEL") redirect(`/host/bookings?error=${encodeURIComponent("Nothing was cancelled. Type CANCEL in the box to confirm.")}`);
   try { await cancelBooking(b, "host", reason); } catch (e) { redirect(`/host/bookings?error=${encodeURIComponent((e as Error).message)}`); }
   redirect("/host/bookings?done=cancel");
 }

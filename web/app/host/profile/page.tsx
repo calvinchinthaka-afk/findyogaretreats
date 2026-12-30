@@ -6,7 +6,10 @@ import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { updateHostProfile, saveTeacherStory } from "@/app/actions/host";
 import { COUNTRIES } from "@/lib/countries";
-import { LANGS } from "@/lib/teachers";
+import { langName } from "@/lib/teachers";
+import { LANGUAGES } from "@/lib/languages";
+import { STYLE_IDEAS } from "@/lib/retreat-details";
+import { TagsField, TownCountry } from "@/components/Suggest";
 import { TeacherMediaEditor } from "@/components/TeacherMediaEditor";
 
 export const metadata = { title: "Host profile | FindYogaRetreats", robots: { index: false } };
@@ -38,7 +41,7 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
             <h2>Host profile</h2>
             <div className="fld"><label htmlFor="name">Business or teacher name</label><input id="name" name="name" required defaultValue={h.name} /></div>
             <div className="form-grid">
-              <div className="fld"><label htmlFor="location">Where you run retreats</label><input id="location" name="location" defaultValue={h.location ?? ""} /></div>
+              <TownCountry label="Where you run retreats" countryName={null} town={h.location} />
               <div className="fld"><label htmlFor="country">Payout country</label><select id="country" name="country" defaultValue={h.country} disabled={!!h.stripe_account_id}>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
                 {h.stripe_account_id && <span className="hint">Fixed once payouts are set up.</span>}</div>
             </div>
@@ -53,14 +56,12 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
             <div className="form-grid">
               <div className="fld"><label>Name on your teacher page</label><input name="display_name" defaultValue={t?.display_name ?? [v.profile.first_name, v.profile.last_name].filter(Boolean).join(" ")} /></div>
               <div className="fld"><label>Years teaching</label><input name="years_teaching" type="number" min={0} max={70} defaultValue={t?.years_teaching ?? ""} /></div>
-              <div className="fld"><label>Styles</label><input name="styles" defaultValue={(t?.styles ?? []).join(", ")} placeholder="Hatha, Yin" /></div>
               <div className="fld"><label htmlFor="expertise">Known for</label><input id="expertise" name="expertise" defaultValue={(t?.expertise ?? []).join(", ")} placeholder="Breathwork, back care" /></div>
-              <div className="fld"><label htmlFor="teacher_location">Town or area</label><input id="teacher_location" name="teacher_location" defaultValue={t?.location ?? ""} placeholder="Ubud, Bali" /></div>
-              <div className="fld"><label htmlFor="teacher_country">Country</label><input id="teacher_country" name="teacher_country" defaultValue={t?.country ?? ""} placeholder="Indonesia" /></div>
+              <TownCountry town={t?.location} country={t?.country} townName="teacher_location" countryName="teacher_country" />
             </div>
             <div className="fld"><label htmlFor="tagline">One line about you</label><input id="tagline" name="tagline" maxLength={160} defaultValue={t?.tagline ?? ""} placeholder="Slow, breath-led Hatha for people who sit all day" /><span className="hint">Shown on your card in Find a teacher.</span></div>
-            <div className="fld"><span className="lbl">Languages you teach in</span><div className="check-grid">{Object.entries(LANGS).map(([k, l]) => <label key={k}><input type="checkbox" name="languages" value={k} defaultChecked={(t?.languages ?? ["en"]).includes(k)} /> {l}</label>)}</div>
-              <input type="hidden" name="other_languages" value={((t?.languages ?? []) as string[]).filter((x) => !(x in LANGS)).join(", ")} /></div>
+            <TagsField id="teacher_styles" name="styles" label="Styles" initial={(t?.styles ?? []) as string[]} ideas={STYLE_IDEAS} placeholder="Hatha, Yin…" hint="Choose from the list, or type your own and press Enter." />
+            <TagsField id="languages" name="languages" label="Languages you teach in" initial={((t?.languages ?? ["en"]) as string[]).map(langName)} ideas={Object.values(LANGUAGES)} placeholder="English…" hint="Choose from the list, or type any other language and press Enter." />
             <div className="fld"><PhotoPicker name="teacher_photo" userId={v.id} initial={t?.photo_url} label="Teacher photo" /></div>
             <TeacherMediaEditor userId={v.id} gallery={gallery} initial={t?.media} />
             <div className="fld"><label>Certificates (one per line)</label><textarea name="certifications" defaultValue={((t?.certifications ?? []) as { name: string }[]).map((c) => c.name).join("\n")} placeholder="Yoga Alliance RYT-500" /></div>

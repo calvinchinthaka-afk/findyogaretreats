@@ -60,7 +60,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
     searchRetreats({ hostId: r.host_id }, 6),
     r.room_options.some((o) => o.quantity) ? roomsLeft(r.id) : {},
     viewer ? db.from("wishlist_items").select("retreat_id").eq("user_id", viewer.id).eq("retreat_id", r.id).maybeSingle() : { data: null },
-    db.from("verifications").select("type, checked_at").eq("host_id", r.host_id).eq("status", "passed"),
+    db.from("verifications").select("type, checked_at").eq("host_id", r.host_id).eq("status", "passed").neq("type", "other_insurance"),
     db.from("reviews").select("rating, text, guest_level, travelled_solo, host_reply, created_at, booking:bookings!inner(retreat_id, guest:profiles(first_name, country_of_residence))").eq("booking.retreat_id", r.id).eq("published", true).order("created_at", { ascending: false }).limit(20),
     db.from("reviews").select("rating, booking:bookings!inner(retreat_id)").eq("booking.retreat_id", r.id).eq("published", true),
     db.from("community_posts").select("id, title, created_at, answers:community_answers!community_answers_post_id_fkey(count)").eq("retreat_id", r.id).eq("status", "live").order("created_at", { ascending: false }).limit(10),

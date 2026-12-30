@@ -26,10 +26,10 @@ export interface Host {
   application?: import("./host-application").HostApplication;
 }
 
-export type VerificationType = "id" | "bank" | "certificate" | "insurance" | "venue_call";
+export type VerificationType = "id" | "bank" | "certificate" | "insurance" | "venue_call" | "other_insurance";
 export interface Verification {
   id: string; host_id: string; type: VerificationType; status: "requested" | "pending" | "passed" | "failed" | "expired";
-  evidence_path: string | null; note: string | null; checked_at: string | null; expires_at: string | null; created_at: string;
+  evidence_path: string | null; note: string | null; checked_at: string | null; expires_at: string | null; created_at: string; details?: import("./registers").CheckDetails | null;
 }
 
 export interface Venue { id: string; host_id: string; name: string; country: string; region: string | null; lat: number | null; lng: number | null; timezone: string; wifi: string | null; house_rules: string | null }

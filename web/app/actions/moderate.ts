@@ -99,7 +99,7 @@ export async function checkVerification(f: FormData) {
   await db.from("verifications").update({ status: decision === "pass" ? "passed" : "failed", note: note || null, checked_by: v.id, checked_at: new Date().toISOString(), ...(expires ? { expires_at: expires } : {}) }).eq("id", id);
   const status = await recomputeHostStatus(ver.host_id);
   await log("host", ver.host_id, v.id, `${ver.type}_${decision}`, note);
-  if (decision === "fail") await notify.host(await hostEmail(ver.host_id), "Please check your verification", p(`We couldn’t pass your ${ver.type.replace("_", " ")} check: ${esc(note)}`), "/host/verification", "Open verification");
+  if (decision === "fail") await notify.host(await hostEmail(ver.host_id), "Please check your verification", p(`We couldn’t pass your ${ver.type.replaceAll("_", " ")} check: ${esc(note)}`), "/host/verification", "Open verification");
   if (status === "verified") await notify.host(await hostEmail(ver.host_id), "You’re verified", p("All checks passed. Your listings can now be approved and go live."), "/host", "Open your dashboard");
   redirect(`/moderate/hosts/${ver.host_id}?saved=1`);
 }
@@ -159,6 +159,7 @@ export async function moderatorCancel(f: FormData) {
   if (!isAdmin(v)) redirect("/moderate/bookings?error=admin");
   const id = s(f, "id"), reason = s(f, "reason", 500);
   if (!reason) redirect("/moderate/bookings?error=reason");
+  if (s(f, "confirm_word", 20).toUpperCase() !== "CANCEL") redirect("/moderate/bookings?error=word");
   const b = await loadBooking({ id });
   if (!b) redirect("/moderate/bookings");
   try { await cancelBooking(b, "moderator", reason); } catch (e) { redirect(`/moderate/bookings?error=${encodeURIComponent((e as Error).message)}`); }

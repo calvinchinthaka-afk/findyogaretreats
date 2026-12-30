@@ -3,6 +3,7 @@ import { SideNav } from "@/components/SideNav";
 import { StatusBadge } from "@/components/StatusBadge";
 import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
+import { ConfirmWord } from "@/components/ConfirmWord";
 import { hostCancel } from "@/app/actions/booking";
 import { bookedLines, type BookedExtra } from "@/lib/booking-options.ts";
 import { dateRange, longDate, money, today } from "@/lib/format";
@@ -55,6 +56,7 @@ export default async function HostBookings({ searchParams }: { searchParams: Pro
                     <form action={hostCancel} className="stack" style={{ minWidth: 220 }}><input type="hidden" name="ref" value={b.ref} />
                       <textarea name="reason" placeholder="Reason (sent to the guest)" required style={{ minHeight: 70, width: "100%" }} />
                       <p className="small muted" style={{ margin: 0 }}>The guest gets a full refund. Host cancellations count towards your reliability score.</p>
+                      <ConfirmWord id={`word-${b.id}`} />
                       <button className="btn btn-outline btn-sm" type="submit">Cancel and refund in full</button></form></details>)}</td>
               </tr>))}</tbody>
           </table></div></div> : <div className="empty"><h2>Nothing here yet</h2><p>Bookings will appear here.</p></div>}

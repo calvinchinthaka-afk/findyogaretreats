@@ -44,7 +44,7 @@ export default async function ModHome({ searchParams }: { searchParams: Promise<
       <div className="panel mt-2">
         <h2>Verification</h2>
         {cs.length ? cs.map((c) => (
-          <a key={c.id} className="task" href={`/moderate/hosts/${c.host.id}`}><span className="ico-circle"><Icon name="shield" /></span><div><b>{c.host.name}: {c.type.replace("_", " ")}</b><small>{c.status === "requested" ? "Call to book" : "Document to check"} · {when(c.created_at)}</small></div></a>
+          <a key={c.id} className="task" href={`/moderate/hosts/${c.host.id}`}><span className="ico-circle"><Icon name="shield" /></span><div><b>{c.host.name}: {c.type.replaceAll("_", " ")}</b><small>{c.status === "requested" ? "Call to book" : "Document to check"} · {when(c.created_at)}</small></div></a>
         )) : <p className="muted">Nothing waiting.</p>}
         {(overdue ?? []).map((h) => <a key={h.id} className="task" href={`/moderate/hosts/${h.id}`}><span className="ico-circle"><Icon name="info" /></span><div><b>{h.name}: insurance expires {h.insurance_expiry_date}</b><small>Yearly recheck due</small></div></a>)}
       </div>

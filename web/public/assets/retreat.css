@@ -333,7 +333,9 @@
 .prog-days > li { border-left: 3px solid var(--terra); padding: 4px 0 4px 14px; }
 .prog-days h3 { margin: 0 0 4px; font-size: 18px; }
 .prog-days ul { margin: 0; padding-left: 18px; color: var(--ink-2); }
-.food-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.food-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 26px; }
+.food-photos figure { margin: 0; }
+.food-photos figcaption { font-size: 13.5px; color: var(--ink-2); margin-top: 4px; }
 .food-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
 .team-list { display: grid; gap: 16px; }
 .team-member { display: flex; gap: 14px; align-items: flex-start; }

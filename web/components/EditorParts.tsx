@@ -1,13 +1,14 @@
 "use client";
 import { cloneElement, createContext, useContext, useId, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
-import { BEDS, ROOM_FEATURES, ROOM_KINDS } from "@/lib/retreat-details";
+import { BEDS, MEALS, ROOM_FEATURES, ROOM_IDEAS, ROOM_KINDS } from "@/lib/retreat-details";
+import { matching, SuggestBox } from "./Suggest";
 import { AIRPORTS, findAirports } from "@/lib/airports";
 import { MAX_PHOTOS } from "@/lib/retreat-form";
 import { WEEKDAYS, type BookingOptions, type OpenCalendar } from "@/lib/booking-options";
 
-/** Who is uploading, and photos they already have here that can be used again. */
-export const PhotoContext = createContext<{ userId: string; gallery: string[] }>({ userId: "", gallery: [] });
+/** Who is uploading, which retreat it is for (its photos share one folder), and photos they already have here that can be used again. */
+export const PhotoContext = createContext<{ userId: string; gallery: string[]; retreat?: string }>({ userId: "", gallery: [] });
 
 /** A label tied to its field, with an optional hint that screen readers read too. */
 export function F({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactElement<{ id?: string; "aria-describedby"?: string }> }) {
@@ -178,7 +179,9 @@ export function RoomOptionsEditor({ initial, saved }: { initial: OptRow[]; saved
         <input type="hidden" name="opt_features" value={r.features} />
         <input type="hidden" name="opt_photos" value={r.photos} />
         <div className="form-grid">
-          <F label="Room name"><input name="opt_name" value={r.name} onChange={(e) => set("name", e.target.value)} placeholder="Garden double room" /></F>
+          <F label="Room name" hint="Choose one or type your own."><SuggestBox name="opt_name" maxLength={80} value={r.name} onChange={(v) => set("name", v)} placeholder="Garden double room"
+            options={matching(ROOM_IDEAS.map((x) => x.name), r.name).filter((x) => x !== r.name).map((x) => ({ key: x, text: x }))}
+            onPick={(name) => { const x = ROOM_IDEAS.find((y) => y.name === name)!; set("name", name); set("kind", x.kind); set("bed", x.bed); set("sleeps", String(x.sleeps)); if (x.feature && !feats.includes(x.feature)) set("features", [...feats, x.feature].join("|")); }} /></F>
           <F label="Type"><select name="opt_kind" value={r.kind} onChange={(e) => set("kind", e.target.value)}>{Object.entries(ROOM_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></F>
           <F label="Beds"><select name="opt_bed" value={r.bed} onChange={(e) => set("bed", e.target.value)}><option value="">Not set</option>{Object.entries(BEDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></F>
           <F label="Sleeps" hint="People sharing one room"><input name="opt_sleeps" type="number" inputMode="numeric" min={1} max={20} value={r.sleeps} onChange={(e) => set("sleeps", e.target.value)} /></F>
@@ -222,7 +225,7 @@ export function AirportFinder({ country, onPick }: { country: string; onPick: (a
   );
 }
 
-/** Uploads straight from the browser to Supabase Storage (public bucket retreat-photos/<user id>/…). */
+/** Uploads straight from the browser to Supabase Storage (public bucket retreat-photos/<user id>/<retreat>/<rooms, food, team…>/…). */
 async function uploadPhotos(files: File[], userId: string, folder: string, minPx: number): Promise<{ urls: string[]; error: string }> {
   const store = createClient().storage.from("retreat-photos");
   const urls: string[] = [];
@@ -244,7 +247,8 @@ async function uploadPhotos(files: File[], userId: string, folder: string, minPx
 
 /** Photos kept by the parent: upload, choose from photos already here, reorder and remove. */
 export function PhotoField({ value, onChange, label, hint, max, folder = "", minPx = 1200, id }: { value: string[]; onChange: (v: string[]) => void; label: string; hint?: string; max: number; folder?: string; minPx?: number; id?: string }) {
-  const { userId, gallery } = useContext(PhotoContext);
+  const { userId, gallery, retreat } = useContext(PhotoContext);
+  const into = [retreat, folder].filter(Boolean).join("/");
   const auto = useId();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -254,7 +258,7 @@ export function PhotoField({ value, onChange, label, hint, max, folder = "", min
     const files = Array.from(input.files ?? []).slice(0, Math.max(0, max - value.length));
     if (!files.length) return;
     setBusy(true); setErr("");
-    try { const r = await uploadPhotos(files, userId, folder, minPx); onChange([...value, ...r.urls].slice(0, max)); setErr(r.error); }
+    try { const r = await uploadPhotos(files, userId, into, minPx); onChange([...value, ...r.urls].slice(0, max)); setErr(r.error); }
     catch { setErr("The upload stopped. Check your connection and try again."); }
     input.value = "";
     setBusy(false);
@@ -262,7 +266,7 @@ export function PhotoField({ value, onChange, label, hint, max, folder = "", min
   const move = (i: number, to: number) => { const v = [...value]; v.splice(to, 0, ...v.splice(i, 1)); onChange(v); };
   return (
     <div className="stack photo-field">
-      {value.length > 0 && <div className={`photo-grid${max > 1 ? "" : " one"}`}>{value.map((u, i) => (
+      {value.length > 0 && <div className={`photo-grid${max > 1 ? (folder === "food" ? " plain" : "") : " one"}`}>{value.map((u, i) => (
         <figure key={u}><img src={u} alt={`Photo ${i + 1}`} loading="lazy" />
           {i > 0 && <button type="button" className="mv" aria-label={`Move photo ${i + 1} earlier`} onClick={() => move(i, i - 1)}>‹</button>}
           <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onChange(value.filter((x) => x !== u))}>×</button></figure>
@@ -277,33 +281,60 @@ export function PhotoField({ value, onChange, label, hint, max, folder = "", min
 }
 
 /** The same, saved with the form it sits in. */
-export function PhotosEditor({ initial, name = "images", label = "Add photos", hint }: { initial: string[]; name?: string; label?: string; hint?: string }) {
+export function PhotosEditor({ initial, name = "images", label = "Add photos", hint, folder = "photos" }: { initial: string[]; name?: string; label?: string; hint?: string; folder?: string }) {
   const [urls, setUrls] = useState<string[]>(initial);
   return (<>
     {urls.map((u) => <input key={u} type="hidden" name={name} value={u} />)}
-    <PhotoField id={`photos-${name}`} label={label} max={MAX_PHOTOS} value={urls} onChange={setUrls}
+    <PhotoField id={`photos-${name}`} label={label} max={MAX_PHOTOS} folder={folder} value={urls} onChange={setUrls}
       hint={hint ?? "Real photos of your venue only: no stock photos, logos, watermarks, text, QR codes or contact details. At least 1200 pixels on the longest side, up to 8 MB each. The first photo is the cover."} />
   </>);
 }
 
-/** Uploads a certificate or insurance document to the private bucket, then fills the hidden `path` field. */
+/** Food photos, with tick boxes for the meal each one shows. */
+export function FoodPhotos({ initial, meals: saved }: { initial: string[]; meals?: Record<string, string[]> }) {
+  const [urls, setUrls] = useState(initial);
+  const [meals, setMeals] = useState<Record<string, string[]>>(saved ?? {});
+  const tick = (u: string, m: string, on: boolean) => setMeals((all) => ({ ...all, [u]: on ? [...(all[u] ?? []), m] : (all[u] ?? []).filter((x) => x !== m) }));
+  const kept = Object.fromEntries(urls.filter((u) => meals[u]?.length).map((u) => [u, meals[u]]));
+  return (<>
+    {urls.map((u) => <input key={u} type="hidden" name="food_photos" value={u} />)}
+    <input type="hidden" name="food_photo_meals" value={JSON.stringify(kept)} />
+    <PhotoField id="photos-food_photos" label="Food photos" max={12} folder="food" value={urls} onChange={setUrls} hint="Real photos of the meals you serve. At least 1200 pixels on the longest side." />
+    {urls.length > 0 && <fieldset className="det-group"><legend>Which meal does each photo show?</legend>
+      <ul className="meal-list">{urls.map((u, i) => <li key={u}><img src={u} alt={`Food photo ${i + 1}`} loading="lazy" />
+        <div className="fld" role="group" aria-label={`Meals in food photo ${i + 1}`}><div className="check-grid">{MEALS.map((m) => <label key={m}><input type="checkbox" checked={!!meals[u]?.includes(m)} onChange={(e) => tick(u, m, e.target.checked)} /> {m}</label>)}</div></div></li>)}</ul>
+    </fieldset>}
+  </>);
+}
+
+/** Uploads a certificate or insurance document to the private bucket, then fills the hidden `path` field. On a phone or tablet the camera can be used instead. */
 export function DocumentUpload({ userId, type }: { userId: string; type: string }) {
+  const id = useId();
   const [path, setPath] = useState("");
-  const [msg, setMsg] = useState("");
-  async function upload(file: File | undefined) {
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function upload(input: HTMLInputElement) {
+    const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { setMsg("Files must be under 10 MB."); return; }
-    setMsg("Uploading…");
-    const p = `${userId}/${type}-${Date.now()}.${(file.name.split(".").pop() || "pdf").toLowerCase()}`;
-    const { error } = await createClient().storage.from("host-documents").upload(p, file, { contentType: file.type });
-    if (error) { setMsg(error.message); return; }
-    setPath(p); setMsg(`Uploaded ${file.name}`);
+    if (!/^(application\/pdf|image\/)/.test(file.type)) { setMsg({ text: "Use a PDF or a photo.", bad: true }); return; }
+    if (file.size > 10 * 1024 * 1024) { setMsg({ text: "Files must be under 10 MB.", bad: true }); return; }
+    setBusy(true); setMsg({ text: "Uploading…" });
+    try {
+      const p = `${userId}/${type}-${Date.now()}.${(file.name.split(".").pop() || "pdf").toLowerCase().replace(/[^a-z0-9]/g, "")}`;
+      const { error } = await createClient().storage.from("host-documents").upload(p, file, { contentType: file.type });
+      if (error) setMsg({ text: "It didn’t upload. Use a PDF or a JPG photo and try again.", bad: true });
+      else { setPath(p); setMsg({ text: `Ready to send: ${file.name}` }); }
+    } catch { setMsg({ text: "The upload stopped. Check your connection and try again.", bad: true }); }
+    setBusy(false); input.value = "";
   }
   return (
-    <div className="fld">
+    <div className="stack">
       <input type="hidden" name="path" value={path} />
-      <input type="file" accept="application/pdf,image/*" onChange={(e) => upload(e.target.files?.[0])} />
-      {msg && <span className="hint">{msg}</span>}
+      <div className="form-grid">
+        <div className="fld"><label htmlFor={`${id}f`}>Choose a file</label><input id={`${id}f`} type="file" accept="application/pdf,image/*" disabled={busy} onChange={(e) => upload(e.target)} /><span className="hint">PDF or photo, up to 10 MB. Only our team can open it.</span></div>
+        <div className="fld touch-only"><label htmlFor={`${id}c`}>Or take a photo</label><input id={`${id}c`} type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => upload(e.target)} /><span className="hint">Lay it flat, with all four corners showing.</span></div>
+      </div>
+      {msg && <p className={`notice${msg.bad ? " error" : ""}`} role={msg.bad ? "alert" : "status"} style={{ margin: 0 }}>{msg.text}</p>}
     </div>
   );
 }

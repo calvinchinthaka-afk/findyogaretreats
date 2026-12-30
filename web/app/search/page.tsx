@@ -4,7 +4,7 @@ import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd
 import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
 import { Icon } from "@/components/Icon";
-import { searchRetreats, TYPE_LABEL, LENGTHS, LEVELS } from "@/lib/retreats";
+import { searchRetreats, searchTypes, LENGTHS, LEVELS } from "@/lib/retreats";
 import { getViewer } from "@/lib/auth";
 import { resolveMonth } from "@/lib/places.ts";
 import { bestFits, parseFit } from "@/lib/match.ts";
@@ -17,7 +17,7 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 export default async function Search({ searchParams }: { searchParams: SP }) {
   const sp = single(await searchParams);
   const month = resolveMonth(sp.month), fit = parseFit(sp.fit);
-  const [found, v] = await Promise.all([fit ? searchRetreats({}, 300) : searchRetreats({ q: sp.q, type: sp.type, month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, level: sp.level, length: sp.length }), getViewer()]);
+  const [found, v, types] = await Promise.all([fit ? searchRetreats({}, 300) : searchRetreats({ q: sp.q, type: sp.type, month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, level: sp.level, length: sp.length }), getViewer(), searchTypes(sp.type)]);
   const fits = fit ? bestFits(found, fit) : [];
   const list = fit ? fits.map((x) => x.r) : found;
   const saved = new Set<string>();
@@ -37,7 +37,7 @@ export default async function Search({ searchParams }: { searchParams: SP }) {
         <form className="search-form" method="get">
           <div className="fld q"><label htmlFor="q">Destination</label><input id="q" name="q" defaultValue={sp.q} placeholder="Bali, Portugal, Greece…" /></div>
           <div className="fld"><label htmlFor="type">Retreat type</label>
-            <select id="type" name="type" defaultValue={sp.type ?? ""}><option value="">Any type</option>{Object.entries(TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+            <select id="type" name="type" defaultValue={sp.type ?? ""}><option value="">Any type</option>{types.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div className="fld"><label htmlFor="month">Month</label>
             <select id="month" name="month" defaultValue={month ?? ""}><option value="">Any time</option>{months.map((m) => <option key={m.v} value={m.v}>{m.label}</option>)}</select></div>
           <div className="fld"><label htmlFor="max">Budget pp (£)</label>

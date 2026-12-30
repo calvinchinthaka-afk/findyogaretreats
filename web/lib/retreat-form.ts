@@ -1,9 +1,9 @@
 // The host's "Your page" form (listing and details together), read the same way in the browser and on the server.
-import { detailsFromForm, detailsText, isPhotoUrl, LEVEL_NAMES } from "./retreat-details.ts";
+import { detailsFromForm, detailsText, isPhotoUrl, LEVEL_NAMES, TYPE_LABEL } from "./retreat-details.ts";
 import { scanFields } from "./scan.ts";
 import type { RetreatContent } from "./types.ts";
 
-export const TYPES = ["beginner", "women_only", "meditation_silent", "detox_wellness", "surf_yoga", "luxury", "teacher_training"];
+export const TYPES = Object.keys(TYPE_LABEL);
 export const MIN_PHOTOS = 5, GOOD_PHOTOS = 10, MAX_PHOTOS = 24;
 
 const list = (f: FormData, k: string, split: RegExp, max = 30) => String(f.get(k) ?? "").split(split).map((x) => x.trim().slice(0, 300)).filter(Boolean).slice(0, max);

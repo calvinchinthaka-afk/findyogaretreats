@@ -9,7 +9,7 @@ export type RetreatDetails = {
   not_included?: string[];
   check_in?: string; check_out?: string;
   program_intro?: string; program?: ProgramDay[];
-  food_about?: string; meals?: string[]; diets?: string[]; food_photos?: string[];
+  food_about?: string; meals?: string[]; diets?: string[]; food_photos?: string[]; food_photo_meals?: Record<string, string[]>;
   team?: TeamMember[];
   location_about?: string; activities?: string[]; facilities?: string[];
   airports?: Airport[]; by_air?: string; transfers?: string; by_train?: string; by_bus?: string; by_car?: string;
@@ -21,6 +21,18 @@ export type RetreatDetails = {
   levels?: string[]; no_experience?: boolean; special?: string; atmosphere?: string[]; surroundings?: string[];
   same_every_day?: boolean; drinks?: string[]; by_taxi?: string; vaccinations?: string; insurance?: "recommended" | "required";
 };
+
+/** Kinds of retreat. The keys are stored and used in search, so they never change. */
+export const TYPE_LABEL: Record<string, string> = {
+  beginner: "Beginner friendly", women_only: "Women only", meditation_silent: "Meditation & silent", detox_wellness: "Detox & wellness",
+  surf_yoga: "Surf & yoga", luxury: "Luxury", teacher_training: "Teacher training",
+  couples: "Couples", family: "Family", solo: "Solo travellers", friends: "Friends and groups", weekend: "Weekend break", rest: "Rest and sleep", spa: "Spa",
+  digital_detox: "Digital detox", breathwork: "Breathwork", sound: "Sound baths", yin_restorative: "Yin and restorative", ayurveda: "Ayurveda", spiritual: "Spiritual",
+  ashram: "Ashram stay", nature: "Nature and eco", beach: "Beach", mountain: "Mountain", hiking: "Hiking and yoga", ski: "Ski and yoga", adventure: "Adventure", fitness: "Fitness",
+  pilates: "Pilates", dance: "Dance and movement", creative: "Art and writing", food: "Food and cooking", pregnancy: "Pregnancy", over_50: "Over 50s", corporate: "Work teams", budget: "Budget",
+};
+/** Styles to choose from. Hosts can add their own. */
+export const STYLE_IDEAS = ["Hatha", "Vinyasa", "Yin", "Ashtanga", "Restorative", "Iyengar", "Kundalini", "Power", "Hot", "Slow flow", "Gentle", "Sivananda", "Jivamukti", "Anusara", "Bikram", "Yoga Nidra", "Yin Yang", "Mysore", "Rocket", "Mandala", "Dharma", "Forrest", "Kripalu", "Viniyoga", "Scaravelli", "Integral", "Tantra", "Raja", "Bhakti", "Aerial", "Acro", "Chair", "SUP", "Pre-natal", "Post-natal", "Kids", "Family", "Seniors", "Trauma-informed", "Therapeutic", "Somatic", "Yoga for back care", "Pranayama", "Meditation", "Yogalates", "Partner"];
 
 export const MEALS = ["Breakfast", "Brunch", "Lunch", "Dinner", "Snacks", "Juices and smoothies"];
 export const DIETS = ["Vegetarian", "Vegan", "Gluten-free", "Dairy-free", "Nut-free", "Organic", "Pescatarian", "Halal", "Kosher", "Ayurvedic", "Raw food", "Sugar-conscious", "Keto-friendly", "Low FODMAP", "Egg-free", "Low fat", "Paleo-friendly", "Diabetic-friendly"];
@@ -43,6 +55,17 @@ export const BRING = ["Yoga clothes", "Your own mat (if you prefer)", "A warm la
 
 export const ROOM_KINDS: Record<string, string> = { shared: "Shared room", private: "Private room", dorm: "Dormitory", villa: "Private villa or house", tent: "Tent or glamping" };
 export const BEDS: Record<string, string> = { double: "1 double bed", queen: "1 queen bed", king: "1 king bed", twin: "2 single beds (twin)", single: "1 single bed", triple: "3 single beds", bunks: "Bunk beds", mixed: "Mix of beds" };
+/** Ready-made room choices: a name, and what it fills in. */
+export const ROOM_IDEAS: { name: string; kind: string; bed: string; sleeps: number; feature?: string }[] = [
+  { name: "Double room", kind: "private", bed: "double", sleeps: 2 }, { name: "Single room", kind: "private", bed: "single", sleeps: 1 }, { name: "Twin room", kind: "private", bed: "twin", sleeps: 2 },
+  { name: "Double room, one person", kind: "private", bed: "double", sleeps: 1 }, { name: "Triple room", kind: "private", bed: "triple", sleeps: 3 }, { name: "Family room", kind: "private", bed: "mixed", sleeps: 4 },
+  { name: "Garden view double", kind: "private", bed: "double", sleeps: 2, feature: "Garden view" }, { name: "Sea view double", kind: "private", bed: "double", sleeps: 2, feature: "Sea view" }, { name: "Mountain view double", kind: "private", bed: "double", sleeps: 2, feature: "Mountain view" },
+  { name: "Garden view twin", kind: "private", bed: "twin", sleeps: 2, feature: "Garden view" }, { name: "Sea view twin", kind: "private", bed: "twin", sleeps: 2, feature: "Sea view" },
+  { name: "Double room with balcony", kind: "private", bed: "double", sleeps: 2, feature: "Balcony or terrace" }, { name: "Ensuite double", kind: "private", bed: "double", sleeps: 2, feature: "Ensuite bathroom" }, { name: "Suite", kind: "private", bed: "king", sleeps: 2, feature: "Ensuite bathroom" },
+  { name: "Bed in a twin room", kind: "shared", bed: "twin", sleeps: 2 }, { name: "Bed in a triple room", kind: "shared", bed: "triple", sleeps: 3 }, { name: "Bed in a dormitory", kind: "dorm", bed: "bunks", sleeps: 6 },
+  { name: "Bungalow", kind: "villa", bed: "double", sleeps: 2 }, { name: "Private villa", kind: "villa", bed: "double", sleeps: 2 }, { name: "Villa with private pool", kind: "villa", bed: "double", sleeps: 2, feature: "Private pool" }, { name: "Treehouse", kind: "villa", bed: "double", sleeps: 2 },
+  { name: "Glamping tent", kind: "tent", bed: "double", sleeps: 2 }, { name: "Yurt", kind: "tent", bed: "double", sleeps: 2 }, { name: "Shared tent", kind: "tent", bed: "twin", sleeps: 2 },
+];
 export const ROOM_FEATURES = ["Ensuite bathroom", "Shared bathroom", "Air conditioning", "Fan", "Balcony or terrace", "Sea view", "Garden view", "Mountain view", "Wi-fi", "Desk", "Wardrobe", "Mosquito net", "Kettle", "Bathtub", "Private pool", "Kitchen"];
 
 /** Plugs and voltage, so guests pack the right adapter. */
@@ -73,6 +96,15 @@ export function videoEmbed(link?: string | null): string | null {
   return vimeo ? `https://player.vimeo.com/video/${vimeo}?dnt=1` : null;
 }
 
+/** Which meals each food photo shows. Only photos on this listing and meals we know are kept. */
+function photoMeals(f: FormData, photos: string[]): Record<string, string[]> | undefined {
+  let raw: unknown;
+  try { raw = JSON.parse(String(f.get("food_photo_meals") || "{}")); } catch { return undefined; }
+  const map = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out = photos.flatMap((u) => { const picked = Object.hasOwn(map, u) && Array.isArray(map[u]) ? MEALS.filter((m) => (map[u] as unknown[]).includes(m)) : []; return picked.length ? [[u, picked] as const] : []; });
+  return out.length ? Object.fromEntries(out) : undefined;
+}
+
 /** Read the host's form into details. Programme: "Day 1: Arrive" lines start a day; other lines are its items. */
 export function detailsFromForm(f: FormData): RetreatDetails {
   const program: ProgramDay[] = [];
@@ -95,15 +127,16 @@ export function detailsFromForm(f: FormData): RetreatDetails {
   const video = txt(f, "video_url", 300);
   const ageLo = age(f, "age_min"), ageHi = age(f, "age_max");
   const guests = String(f.get("guests") ?? "");
+  const foodPhotos = f.getAll("food_photos").map(String).filter(isPhotoUrl).slice(0, 12);
   return {
-    min_group: min, max_group: max && min && max < min ? min : max, languages: txt(f, "retreat_languages", 120), video_url: videoEmbed(video) ? video : undefined, extras,
+    min_group: min, max_group: max && min && max < min ? min : max, languages: txt(f, "retreat_languages", 300), video_url: videoEmbed(video) ? video : undefined, extras,
     guests: guests === "women" || guests === "men" ? guests : "everyone", suits: picks(f, "suits", SUITS), age_min: ageLo, age_max: ageHi && ageLo && ageHi < ageLo ? undefined : ageHi,
     levels: picks(f, "levels", Object.keys(LEVEL_NAMES)), no_experience: f.get("no_experience") === "on", special: txt(f, "special", 1500),
     atmosphere: picks(f, "atmosphere", ATMOSPHERE), surroundings: picks(f, "surroundings", SURROUNDINGS), same_every_day: f.get("same_every_day") === "on",
     drinks: picks(f, "drinks", DRINKS), by_taxi: txt(f, "by_taxi"), vaccinations: txt(f, "vaccinations"), insurance: f.get("insurance") === "required" ? "required" : "recommended",
     not_included: lines(f, "not_included"), check_in: txt(f, "check_in", 40), check_out: txt(f, "check_out", 40),
     program_intro: txt(f, "program_intro"), program,
-    food_about: txt(f, "food_about"), meals: picks(f, "meals", MEALS), diets: picks(f, "diets", DIETS), food_photos: f.getAll("food_photos").map(String).filter(isPhotoUrl).slice(0, 12),
+    food_about: txt(f, "food_about"), meals: picks(f, "meals", MEALS), diets: picks(f, "diets", DIETS), food_photos: foodPhotos, food_photo_meals: photoMeals(f, foodPhotos),
     team, location_about: txt(f, "location_about"), activities: picks(f, "activities", ACTIVITIES), facilities: picks(f, "facilities", FACILITIES),
     airports, by_air: txt(f, "by_air"), transfers: txt(f, "transfers"), by_train: txt(f, "by_train"), by_bus: txt(f, "by_bus"), by_car: txt(f, "by_car"),
     visa: txt(f, "visa"), what_to_bring: picks(f, "what_to_bring", BRING), seasonal: txt(f, "seasonal"), weather: txt(f, "weather"),
@@ -124,7 +157,7 @@ export function detailsRows(d: RetreatDetails): [string, string][] {
     ["Check-in and out", [d.check_in, d.check_out].filter(Boolean).join(" / ")], ["A typical day", d.program_intro],
     ["Programme", d.program?.map((p) => `${p.title}: ${p.items.join("; ")}${p.photo ? " (photo)" : ""}`).join("\n")], ["Not included", d.not_included?.join(", ")],
     ["Optional extras", d.extras?.map((x) => `${x.name} (${x.price || "no price"})${x.about ? `: ${x.about}` : ""}`).join("\n")],
-    ["Food", d.food_about], ["Meals", d.meals?.join(", ")], ["Drinks", d.drinks?.join(", ")], ["Diets", d.diets?.join(", ")], ["Food photos", d.food_photos?.length ? `${d.food_photos.length} photos` : ""],
+    ["Food", d.food_about], ["Meals", d.meals?.join(", ")], ["Drinks", d.drinks?.join(", ")], ["Diets", d.diets?.join(", ")], ["Food photos", d.food_photos?.map((u, i) => `Photo ${i + 1}: ${d.food_photo_meals?.[u]?.join(", ") ?? "meal not set"}`).join("\n")],
     ["Team", d.team?.map((t) => `${t.name}, ${t.role}: ${t.bio}`).join("\n")], ["The area", d.location_about], ["Activities", d.activities?.join(", ")], ["Facilities", d.facilities?.join(", ")],
     ["Airports", d.airports?.map((a) => `${a.code} ${a.name}, ${a.time}${a.transfer ? `, ${a.transfer}` : ""}`).join("\n")],
     ["By air", d.by_air], ["Transfers", d.transfers], ["By train", d.by_train], ["By bus", d.by_bus], ["By car", d.by_car], ["By taxi", d.by_taxi], ["Visas", d.visa], ["Vaccinations", d.vaccinations], ["Travel insurance", d.insurance === "required" ? "Required" : ""],

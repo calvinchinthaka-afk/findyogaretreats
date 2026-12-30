@@ -2,6 +2,7 @@ import { cache } from "react";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { teacherChecks, type Cert, type VerificationRow } from "@/lib/teacher-checks";
+import { LANGUAGES } from "@/lib/languages";
 import type { Check } from "@/components/VerifiedBadge";
 
 export type TeacherCardData = {
@@ -12,11 +13,7 @@ export type TeacherCardData = {
 
 export type TeacherFilters = { country?: string; style?: string; expertise?: string; years?: number; lang?: string };
 
-export const LANGS: Record<string, string> = {
-  en: "English", id: "Indonesian", pt: "Portuguese", es: "Spanish", el: "Greek", hi: "Hindi", th: "Thai", fr: "French",
-  ar: "Arabic", si: "Sinhala", de: "German", it: "Italian", nl: "Dutch", ja: "Japanese",
-};
-export const langName = (code: string) => LANGS[code] ?? code.toUpperCase();
+export const langName = (code: string) => LANGUAGES[code] ?? (code.length <= 3 ? code.toUpperCase() : code);
 
 const COLS = "id, slug, display_name, photo_url, styles, expertise, years_teaching, languages, location, country, tagline, featured, host_id, certifications, is_sample";
 

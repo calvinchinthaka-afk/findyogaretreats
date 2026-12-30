@@ -10,8 +10,8 @@ import type { Host, Verification, VerificationType } from "./types";
 export const CHECKS: { type: VerificationType; title: string; how: string; byStripe?: boolean; upload?: boolean; yearly?: boolean }[] = [
   { type: "id", title: "Identity", how: "Checked by Stripe when you set up payouts.", byStripe: true },
   { type: "bank", title: "Bank account", how: "Checked by Stripe when you set up payouts.", byStripe: true },
-  { type: "certificate", title: "Teaching certificate", how: "Upload your certificate (e.g. Yoga Alliance RYT). We check it against the register.", upload: true },
-  { type: "insurance", title: "Public liability insurance", how: "Upload your current certificate and its expiry date. We recheck it every year.", upload: true, yearly: true },
+  { type: "certificate", title: "Teaching certificate", how: "Upload your certificate or take a photo of it. We look you up on the register you’re on.", upload: true },
+  { type: "insurance", title: "Public liability insurance", how: "Upload your current certificate or take a photo of it, and tell us its dates. We recheck it every year.", upload: true, yearly: true },
   { type: "venue_call", title: "Venue video call", how: "A 15-minute video call where you show us around the venue.", },
 ];
 
@@ -37,7 +37,7 @@ export async function recomputeHostStatus(hostId: string): Promise<Host["verific
   if (!host || host.verification_status === "suspended" || host.verification_status === "rejected") return host?.verification_status ?? "unverified";
   const { data } = await db.from("verifications").select("*").eq("host_id", hostId);
   const latest = currentChecks((data ?? []) as Verification[]);
-  const status = CHECKS.every((c) => valid(latest[c.type])) ? "verified" : Object.keys(latest).length ? "pending" : "unverified";
+  const status = CHECKS.every((c) => valid(latest[c.type])) ? "verified" : CHECKS.some((c) => latest[c.type]) ? "pending" : "unverified";
   const insurance = latest.insurance?.status === "passed" ? latest.insurance.expires_at : null;
   await db.from("hosts").update({ verification_status: status, insurance_expiry_date: insurance }).eq("id", hostId);
   return status;

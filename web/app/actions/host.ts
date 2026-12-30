@@ -13,8 +13,10 @@ import { contentFromForm, isPublished, scanContent, submitProblems } from "@/lib
 import { openFromForm, pence, rulesFromForm } from "@/lib/booking-options.ts";
 import { syncOpenDates } from "@/lib/open-calendar";
 import { applicationFromForm } from "@/lib/host-application.ts";
+import { INSURANCES, REGISTERS, type CheckDetails } from "@/lib/registers";
 import { recomputeHostStatus, syncStripeAccount } from "@/lib/verification";
-import { LANGS } from "@/lib/teachers";
+import { langCode } from "@/lib/languages.ts";
+import { timeZoneFor } from "@/lib/world-places.ts";
 import { mediaFromForm } from "@/lib/teacher-media.ts";
 import type { Retreat } from "@/lib/types";
 
@@ -94,7 +96,7 @@ export async function saveTeacherStory(f: FormData) {
   const fields = {
     display_name: str(f, "display_name", 120) ?? v.host.name, styles: csv(f, "styles"),
     location: str(f, "teacher_location", 120), country: str(f, "teacher_country", 80), expertise: csv(f, "expertise"), tagline: str(f, "tagline", 160),
-    years_teaching: Number(f.get("years_teaching")) || null, languages: [...new Set([...f.getAll("languages").map(String).filter((x) => x in LANGS), ...csv(f, "other_languages", 100).map((x) => x.toLowerCase()).filter((x) => /^[a-z]{2,3}$/.test(x))])],
+    years_teaching: Number(f.get("years_teaching")) || null, languages: [...new Set(csv(f, "languages").map((x) => langCode(x.slice(0, 40))))],
     certifications: (str(f, "certifications", 1000) ?? "").split("\n").map((x) => x.trim()).filter(Boolean).map((name) => ({ name })),
     story, photo_url: str(f, "teacher_photo") ?? null, media,
   };
@@ -155,12 +157,24 @@ export async function submitDocument(f: FormData) {
   const v = await requireHost("/host/verification");
   const type = String(f.get("type"));
   const path = String(f.get("path") ?? "");
-  if (!["certificate", "insurance"].includes(type) || !path.startsWith(`${v.id}/`)) fail("/host/verification", "Please choose a file to upload.");
-  const expires = str(f, "expires_at", 10);
-  if (type === "insurance" && (!expires || expires <= today())) fail("/host/verification", "Please add the insurance expiry date (in the future).");
-  await admin().from("verifications").insert({ host_id: v.host.id, type, status: "pending", evidence_path: path, note: str(f, "note", 500), expires_at: expires });
+  const back = `/host/verification#check-${type}`;
+  if (!["certificate", "insurance", "other_insurance"].includes(type)) fail("/host/verification", "Please choose what you’re sending.");
+  if (!path.startsWith(`${v.id}/`) || path.includes("..")) fail(back, "Please choose a file or take a photo first.");
+  const isDate = (d: string | null) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+  const expires = str(f, "expires_at", 10), starts = str(f, "starts", 10);
+  const insurance = type !== "certificate";
+  if (insurance && (!isDate(expires) || expires! <= today())) fail(back, "Please add the date the insurance ends. It must be in the future.");
+  if (starts && (!isDate(starts) || (expires && starts >= expires))) fail(back, "The start date must be before the end date.");
+  const register = str(f, "register", 10), kind = str(f, "kind", 40);
+  if (type === "other_insurance" && !INSURANCES.includes(kind ?? "")) fail(back, "Please choose which insurance this is.");
+  if (type === "certificate" && !Object.hasOwn(REGISTERS, register ?? "")) fail(back, "Please choose the register you’re on, or “Not on a register”.");
+  const details: CheckDetails = Object.fromEntries(Object.entries(insurance
+    ? { insurer: str(f, "insurer", 120), policy: str(f, "policy", 60), starts, ...(type === "other_insurance" ? { kind } : {}) }
+    : { register, number: str(f, "number", 60) }).filter(([, x]) => x));
+  const { error } = await admin().from("verifications").insert({ host_id: v.host.id, type, status: "pending", evidence_path: path, note: str(f, "note", 500), expires_at: insurance ? expires : null, details });
+  if (error) { console.error(error); fail(back, "Couldn’t send it. Please try again."); }
   await recomputeHostStatus(v.host.id);
-  await notify.moderators(await moderatorEmails(), `Document to check: ${v.host.name}`, `/moderate/hosts/${v.host.id}`, `A ${type} was uploaded and needs checking.`);
+  await notify.moderators(await moderatorEmails(), `Document to check: ${v.host.name}`, `/moderate/hosts/${v.host.id}`, `${type === "certificate" ? "A teaching certificate" : type === "insurance" ? "A public liability certificate" : `${kind} insurance`} was uploaded and needs checking.`);
   redirect("/host/verification?sent=" + type);
 }
 
@@ -175,13 +189,29 @@ export async function requestVenueCall(f: FormData) {
 // ---------------------------------------------------------------------------
 // Venues and rooms
 // ---------------------------------------------------------------------------
+/** Adds a venue from inside the retreat form: just the name and place. The rest is filled in under Venues & rooms. */
+export async function addVenue(f: FormData): Promise<{ ok: true; venue: { id: string; name: string } } | { ok: false; error: string }> {
+  const v = await requireHost("/host/venues");
+  const db = admin();
+  const name = str(f, "name", 120), country = str(f, "country", 80), region = str(f, "region", 120);
+  if (!name || name.length < 2 || !country) return { ok: false, error: "Add the venue’s name and country." };
+  const found = scanFields({ name });
+  if (found.length) return { ok: false, error: `Please remove contact details or links (${found.map((x) => x.match).join(", ")}).` };
+  const { data: mine } = await db.from("venues").select("id, name").eq("host_id", v.host.id);
+  const same = (mine ?? []).find((x) => x.name.trim().toLowerCase() === name.toLowerCase());
+  if (same) return { ok: true, venue: same };
+  if ((mine ?? []).length >= 50) return { ok: false, error: "You have 50 venues already. Remove one under Venues & rooms first." };
+  const { data, error } = await db.from("venues").insert({ host_id: v.host.id, name, country, region, timezone: timeZoneFor(region, country) ?? "Europe/London" }).select("id, name").single();
+  return error || !data ? { ok: false, error: "Couldn’t add the venue. Please try again." } : { ok: true, venue: data };
+}
+
 export async function saveVenue(f: FormData) {
   const v = await requireHost("/host/venues");
   const db = admin();
   const id = str(f, "id", 40);
   const name = str(f, "name", 120), country = str(f, "country", 80);
   if (!name || !country) fail("/host/venues", "Venue name and country are required.");
-  const tz = str(f, "timezone", 60) ?? "Europe/London";
+  const tz = str(f, "timezone", 60) ?? timeZoneFor(str(f, "region", 120), country!) ?? "Europe/London";
   try { new Intl.DateTimeFormat("en-GB", { timeZone: tz }); } catch { fail("/host/venues", `“${tz}” isn’t a time zone. Use one like Europe/Lisbon.`); }
   const row = {
     name, country, region: str(f, "region", 120), timezone: tz, wifi: str(f, "wifi", 200), house_rules: str(f, "house_rules", 2000),

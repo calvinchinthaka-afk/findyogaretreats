@@ -1,8 +1,12 @@
 "use client";
 import { useState } from "react";
-import { F, AirportFinder, ListArea, PhotoField, PhotosEditor, Rows } from "./EditorParts";
+import { F, AirportFinder, FoodPhotos, ListArea, PhotoField, PhotosEditor, Rows } from "./EditorParts";
+import { Programme } from "./Programme";
+import { TagsField, TownCountry } from "./Suggest";
+import { VenueField } from "./VenueField";
 import { WriteWithEmily } from "./WriteWithEmily";
-import { ACTIVITIES, ATMOSPHERE, BRING, DIETS, DRINKS, FACILITIES, FAQ_IDEAS, GUESTS, INCLUDED_IDEAS, LEVEL_NAMES, MEALS, NOT_INCLUDED_IDEAS, SUITS, SURROUNDINGS, levelsOf, type ProgramDay, type RetreatDetails, type TeamMember } from "@/lib/retreat-details";
+import { ACTIVITIES, ATMOSPHERE, BRING, DIETS, DRINKS, FACILITIES, FAQ_IDEAS, GUESTS, INCLUDED_IDEAS, LEVEL_NAMES, MEALS, NOT_INCLUDED_IDEAS, STYLE_IDEAS, SUITS, SURROUNDINGS, levelsOf, type RetreatDetails, type TeamMember } from "@/lib/retreat-details";
+import { LANGUAGES } from "@/lib/languages";
 import { GOOD_PHOTOS, MIN_PHOTOS } from "@/lib/retreat-form";
 import type { RetreatContent, Venue } from "@/lib/types";
 
@@ -24,36 +28,6 @@ function Text({ id, label, value, max, aim, rows, placeholder, hint, emily }: { 
 }
 const Area = (p: { id: string; label: string; value?: string; placeholder?: string; hint?: string; emily?: string }) => <Text {...p} max={3000} rows={4} />;
 
-/** One box for each day of the retreat. Days that are already written always stay, even if the length changes. */
-function Programme({ initial, days, same }: { initial: ProgramDay[]; days: number; same: boolean }) {
-  type Day = { title: string; items: string; photo: string };
-  const [rows, setRows] = useState<Day[]>(initial.map((p) => ({ title: p.title, items: p.items.join("\n"), photo: p.photo ?? "" })));
-  const filled = rows.reduce((n, r, i) => (r.title || r.items || r.photo ? i + 1 : n), 0);
-  const count = Math.min(60, Math.max(same ? 1 : days, filled));
-  const row = (i: number) => rows[i] ?? { title: "", items: "", photo: "" };
-  const set = (i: number, v: Partial<Day>) => setRows((all) => { const next = Array.from({ length: Math.max(all.length, i + 1) }, (_, j) => all[j] ?? { title: "", items: "", photo: "" }); next[i] = { ...next[i], ...v }; return next; });
-  return (
-    <div className="stack">
-      {Array.from({ length: count }, (_, i) => {
-        const r = row(i);
-        const name = same && i === 0 ? "Every day" : `Day ${i + 1}`;
-        return (
-          <details key={i} className="day-card" open={i === 0 || undefined}>
-            <summary>{name}{r.title && r.title !== name ? `: ${r.title.replace(/^Day \d+\s*[:-]?\s*/i, "")}` : ""}<small>{r.items.trim() ? `${r.items.trim().split("\n").length} on the plan` : "Empty"}</small></summary>
-            <div className="stack mt-1">
-              <F label="Title"><input name="day_title" maxLength={120} value={r.title} onChange={(e) => set(i, { title: e.target.value })} placeholder={same ? "A day with us" : i === 0 ? "Day 1: Arrive and settle" : `Day ${i + 1}`} /></F>
-              <F label="What happens" hint="One thing per line."><textarea name="day_items" rows={5} value={r.items} onChange={(e) => set(i, { items: e.target.value })} placeholder={"7:00 Morning yoga\n9:00 Breakfast\n17:00 Yin class"} /></F>
-              {i > 0 && !r.items.trim() && row(i - 1).items.trim() && <button type="button" className="btn btn-outline btn-sm" onClick={() => set(i, { items: row(i - 1).items })}>Copy the day before</button>}
-              <input type="hidden" name="day_photo" value={r.photo} />
-              <PhotoField label="Photo for this day (optional)" max={1} minPx={800} value={r.photo ? [r.photo] : []} onChange={(v) => set(i, { photo: v[0] ?? "" })} />
-            </div>
-          </details>
-        );
-      })}
-    </div>
-  );
-}
-
 export type PageStepsProps = {
   c: RetreatContent; venueId: string | null; priceUrl: string | null; venues: Venue[]; typeLabels: Record<string, string>; savedTeam: TeamMember[]; minDep: number;
   days: string; setDays: (v: string) => void; step: string;
@@ -63,7 +37,7 @@ export type PageStepsProps = {
 export function PageSteps({ c, venueId, priceUrl, venues, typeLabels, savedTeam, minDep, days, setDays, step }: PageStepsProps) {
   const d: RetreatDetails = c.details ?? {};
   const [same, setSame] = useState(!!d.same_every_day);
-  const [country, setCountry] = useState(c.country ?? "");
+  const [place, setPlace] = useState({ town: c.location ?? "", country: c.country ?? "" });
   const S = (key: string, title: string, intro: string, children: React.ReactNode) => (
     <section key={key} className="wiz-step stack" id={`step-${key}`} data-step={key} hidden={step !== key} aria-labelledby={`h-${key}`}>
       <h2 id={`h-${key}`} tabIndex={-1}>{title}</h2><p className="muted" style={{ margin: 0 }}>{intro}</p>{children}
@@ -76,14 +50,13 @@ export function PageSteps({ c, venueId, priceUrl, venues, typeLabels, savedTeam,
       <Text id="title" label="Title" value={c.title} max={120} placeholder="7-Day Jungle Reset: Yoga, Breathwork & Balinese Healing" hint="Say how long, what kind of yoga and where." />
       <Text id="summary" label="One-line summary" value={c.summary} max={300} aim={60} hint="Shown in search and on Google." />
       <div className="form-grid">
-        <F label="Venue" hint={<a href="/host/venues">Add or edit venues</a>}><select name="venue_id" defaultValue={venueId ?? ""}><option value="">No venue yet</option>{venues.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></F>
         <F label="Length in days" hint="Count the arrival and leaving days."><input name="days" type="number" inputMode="numeric" min={1} max={60} value={days} onChange={(e) => setDays(e.target.value)} /></F>
-        <F label="Town or area"><input id="location" name="location" maxLength={120} defaultValue={c.location ?? ""} placeholder="Ubud, Bali" /></F>
-        <F label="Country"><input id="country" name="country" maxLength={80} value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Indonesia" /></F>
+        <TownCountry town={c.location} country={c.country} onChange={setPlace} />
+        <VenueField venues={venues} initial={venueId} town={place.town} country={place.country} />
       </div>
-      <F label="Yoga styles" hint="Separate them with commas."><input id="styles" name="styles" defaultValue={c.styles?.join(", ")} placeholder="Hatha, Yin" /></F>
-      <div className="fld" role="group" aria-label="Retreat type"><span className="lbl">Retreat type</span><div className="check-grid">{Object.entries(typeLabels).filter(([k]) => k !== "women_only").map(([k, l]) => <label key={k}><input type="checkbox" name="types" value={k} defaultChecked={c.types?.includes(k)} /> {l}</label>)}</div></div>
-      <F label="Languages spoken"><input name="retreat_languages" maxLength={200} defaultValue={d.languages ?? ""} placeholder="English, Portuguese" /></F>
+      <TagsField id="styles" name="styles" label="Yoga styles" initial={c.styles ?? []} ideas={STYLE_IDEAS} max={12} placeholder="Hatha, Yin…" hint="Choose from the list, or type your own and press Enter." />
+      <div className="fld" role="group" aria-label="Retreat type"><span className="lbl">Retreat type</span><span className="hint" style={{ margin: "0 0 8px" }}>Tick all that fit. Guests use these to search. For women only, see the next step.</span><div className="check-grid">{Object.entries(typeLabels).filter(([k]) => k !== "women_only").map(([k, l]) => <label key={k}><input type="checkbox" name="types" value={k} defaultChecked={c.types?.includes(k)} /> {l}</label>)}</div></div>
+      <TagsField id="retreat_languages" name="retreat_languages" label="Languages spoken" initial={(d.languages ?? "").split(/,|\band\b/).map((x) => x.trim()).filter(Boolean)} ideas={Object.values(LANGUAGES)} placeholder="English…" hint="Choose from the list, or type any other language and press Enter." />
     </>)}
 
     {S("about", "About and who it suits", "Help the right guests see themselves there.", <>
@@ -125,7 +98,7 @@ export function PageSteps({ c, venueId, priceUrl, venues, typeLabels, savedTeam,
       </div>
       <Area id="program_intro" label="A typical day" value={d.program_intro} placeholder="Mornings start with tea and a 90-minute Hatha class…" emily="the shape of a typical retreat day" />
       <label className="check"><input type="checkbox" name="same_every_day" checked={same} onChange={(e) => setSame(e.target.checked)} /> Every day follows the same plan</label>
-      <Programme initial={d.program ?? []} days={Math.max(1, Math.min(60, Number(days) || 1))} same={same} />
+      <Programme initial={d.program ?? []} days={Math.max(1, Math.min(60, Number(days) || 1))} setDays={setDays} same={same} />
     </>)}
 
     {S("food", "Food and drink", "Guests with allergies and special diets look here first.", <>
@@ -133,7 +106,7 @@ export function PageSteps({ c, venueId, priceUrl, venues, typeLabels, savedTeam,
       <Checks label="Meals provided" name="meals" all={MEALS} on={d.meals} />
       <Checks label="Drinks included" name="drinks" all={DRINKS} on={d.drinks} />
       <Checks label="Diets you can cook for" name="diets" all={DIETS} on={d.diets} />
-      <PhotosEditor initial={d.food_photos ?? []} name="food_photos" label="Food photos" hint="Real photos of the meals you serve. At least 1200 pixels on the longest side." />
+      <FoodPhotos initial={d.food_photos ?? []} meals={d.food_photo_meals} />
     </>)}
 
     {S("team", "Team", "People book teachers as much as places. Add everyone guests will meet.", <div id="team-editor">
@@ -158,7 +131,7 @@ export function PageSteps({ c, venueId, priceUrl, venues, typeLabels, savedTeam,
 
     {S("travel", "Getting there and packing", "Answer the travel questions before guests ask them.", <>
       <Rows initial={(d.airports ?? []).map((a) => ({ code: a.code, name: a.name, time: a.time, transfer: a.transfer ?? "" }))} add="Add an airport by hand" blank={{ code: "", name: "", time: "", transfer: "" }}
-        top={(put, rows) => <AirportFinder country={country} onPick={(a) => { if (!rows.some((r) => r.code === a.code)) put({ code: a.code, name: a.name, time: "", transfer: "" }); }} />} render={(r, set) => (<>
+        top={(put, rows) => <AirportFinder country={place.country} onPick={(a) => { if (!rows.some((r) => r.code === a.code)) put({ code: a.code, name: a.name, time: "", transfer: "" }); }} />} render={(r, set) => (<>
           <F label="Code"><input name="ap_code" maxLength={4} value={r.code} onChange={(e) => set("code", e.target.value)} placeholder="FAO" /></F>
           <F label="Airport"><input name="ap_name" value={r.name} onChange={(e) => set("name", e.target.value)} placeholder="Faro Airport" /></F>
           <F label="Time to you"><input name="ap_time" value={r.time} onChange={(e) => set("time", e.target.value)} placeholder="45 minutes by car" /></F>

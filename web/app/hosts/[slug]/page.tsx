@@ -41,7 +41,7 @@ export default async function HostProfile({ params }: Props) {
   const db = admin();
   const [retreats, { data: checks }, { count: followers }, { data: reviews }, { data: merch }] = await Promise.all([
     searchRetreats({ hostId: h.id }),
-    db.from("verifications").select("type, checked_at").eq("host_id", h.id).eq("status", "passed"),
+    db.from("verifications").select("type, checked_at").eq("host_id", h.id).eq("status", "passed").neq("type", "other_insurance"),
     db.from("host_follows").select("user_id", { count: "exact", head: true }).eq("host_id", h.id),
     db.from("reviews").select("rating, booking:bookings!inner(host_id)").eq("booking.host_id", h.id).eq("published", true),
     db.from("merch_designs").select("id, template").eq("host_id", h.id).eq("status", "live"),

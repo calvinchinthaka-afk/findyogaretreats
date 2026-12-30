@@ -121,7 +121,7 @@ export function Food({ d }: { d: RetreatDetails }) {
     <section id="food">
       <h2>Food</h2>
       <Para text={d.food_about} />
-      {d.food_photos?.length ? <div className="food-photos">{d.food_photos.slice(0, 6).map((u, i) => <img key={u} {...photo(u, "(max-width: 700px) 46vw, 260px")} alt={`Food at the retreat, photo ${i + 1}`} loading="lazy" />)}</div> : null}
+      {d.food_photos?.length ? <div className="food-photos">{d.food_photos.slice(0, 6).map((u, i) => { const meals = d.food_photo_meals?.[u]?.join(", "); return <figure key={u}><img {...photo(u, "(max-width: 700px) 46vw, 260px")} alt={meals ? `${meals} at the retreat` : `Food at the retreat, photo ${i + 1}`} loading="lazy" />{meals && <figcaption>{meals}</figcaption>}</figure>; })}</div> : null}
       <div className="grid-2 mt-1">
         {d.meals?.length ? <div><h3>Meals provided</h3><Chips items={d.meals} /></div> : null}
         {d.drinks?.length ? <div><h3>Drinks included</h3><Chips items={d.drinks} /></div> : null}

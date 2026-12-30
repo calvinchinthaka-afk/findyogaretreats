@@ -3,6 +3,8 @@ import { Shell } from "@/components/Shell";
 import { getViewer } from "@/lib/auth";
 import { applyAsHost } from "@/app/actions/host";
 import { env } from "@/lib/env";
+import { TagsField, TownCountry } from "@/components/Suggest";
+import { STYLE_IDEAS } from "@/lib/retreat-details";
 import { COUNTRIES } from "@/lib/countries";
 import { HOST_TYPES, PER_YEAR, GROUP_SIZE, PRICE_BAND, HELP_WANTED } from "@/lib/host-application.ts";
 
@@ -37,7 +39,7 @@ export default async function Apply({ searchParams }: { searchParams: Promise<Re
           <div className="choice-grid">{Object.entries(HOST_TYPES).map(([k, [l, about]]) => <label key={k} className="choice"><input type="radio" name="host_type" value={k} required /><span><b>{l}</b><small>{about}</small></span></label>)}</div>
           <div className="fld"><label htmlFor="name">Business or teacher name</label><input id="name" name="name" required minLength={2} placeholder="Sari Wellness House" /></div>
           <div className="form-grid">
-            <div className="fld"><label htmlFor="location">Where you run retreats</label><input id="location" name="location" placeholder="Ubud, Bali" /></div>
+            <TownCountry label="Where you run retreats" countryName={null} />
             <div className="fld"><label htmlFor="country">Country your bank account is in</label>
               <select id="country" name="country" defaultValue="GB">{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
               <span className="hint">We pay you through Stripe in this country.</span></div>
@@ -63,7 +65,7 @@ export default async function Apply({ searchParams }: { searchParams: Promise<Re
           <label className="check"><input type="checkbox" name="is_teacher" defaultChecked /> I also teach on my retreats (creates your teacher page)</label>
           <div className="form-grid">
             <div className="fld"><label htmlFor="years_teaching">Years teaching</label><input id="years_teaching" name="years_teaching" type="number" min={0} max={70} /></div>
-            <div className="fld"><label htmlFor="styles">Styles you teach</label><input id="styles" name="styles" placeholder="Hatha, Yin" /></div>
+            <TagsField id="styles" name="styles" label="Styles you teach" initial={[]} ideas={STYLE_IDEAS} placeholder="Hatha, Yin…" hint="Choose from the list, or type your own and press Enter." />
           </div>
           </section>
           <section className="panel stack">

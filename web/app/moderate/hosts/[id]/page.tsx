@@ -5,9 +5,12 @@ import { requireModerator } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { checkVerification, recordVenueCall, updateHost } from "@/app/actions/moderate";
 import { CHECKS } from "@/lib/verification";
+import { checkLine, REGISTERS } from "@/lib/registers";
 import { env } from "@/lib/env";
 import { applicationRows } from "@/lib/host-application.ts";
 import type { Host, Verification } from "@/lib/types";
+
+const OTHER = { type: "other_insurance" as const, title: "Other insurance (optional)", how: "Travel, contents or anything else. Not needed to go live, and not shown to guests.", byStripe: false };
 
 export const metadata = { title: "Host | FindYogaRetreats", robots: { index: false } };
 
@@ -67,7 +70,8 @@ export default async function HostReview({ params, searchParams }: { params: Pro
       </div>
       <div className="panel mt-2">
         <h2>Verification checks</h2>
-        {CHECKS.map((c) => {
+        <p className="small muted">A real-looking file isn’t proof. Find the teacher on the register yourself, and confirm insurance with the insurer, using contact details from their own website and not from the document.</p>
+        {[...CHECKS, OTHER].map((c) => {
           const items = list.filter((x) => x.type === c.type);
           return (
             <div key={c.type} className="ver-row">
@@ -75,11 +79,11 @@ export default async function HostReview({ params, searchParams }: { params: Pro
               <div className="stack">
                 {items.length ? items.map((x) => (
                   <div key={x.id} className="ver-item">
-                    <div className="status-line"><StatusBadge status={x.status === "passed" ? "verified" : x.status === "failed" ? "rejected" : "pending"} /><small>{new Date(x.created_at).toLocaleDateString("en-GB")}{x.expires_at ? ` · expires ${x.expires_at}` : ""}{x.note ? ` · ${x.note}` : ""}</small>{links[x.id] && <a href={links[x.id]} target="_blank" rel="noopener noreferrer">Open document</a>}</div>
+                    <div className="status-line"><StatusBadge status={x.status === "passed" ? "verified" : x.status === "failed" ? "rejected" : "pending"} /><small>{new Date(x.created_at).toLocaleDateString("en-GB")}{x.expires_at ? ` · expires ${x.expires_at}` : ""}{x.note ? ` · ${x.note}` : ""}</small>{checkLine(x.details) && <small><b>{checkLine(x.details)}</b></small>}{x.details?.register && REGISTERS[x.details.register]?.url && <a href={REGISTERS[x.details.register].url!} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Look up on the register</a>}{links[x.id] && <a href={links[x.id]} target="_blank" rel="noopener noreferrer">Open document</a>}</div>
                     {(x.status === "pending" || x.status === "requested") && !c.byStripe && (
                       <form action={checkVerification} className="row">
                         <input type="hidden" name="id" value={x.id} />
-                        {c.type === "insurance" && <input className="input" type="date" name="expires_at" defaultValue={x.expires_at ?? ""} title="Expiry date" />}
+                        {(c.type === "insurance" || c.type === "other_insurance") && <input className="input" type="date" name="expires_at" defaultValue={x.expires_at ?? ""} title="Expiry date" />}
                         <input className="input" name="note" placeholder={c.type === "certificate" ? "Register checked, e.g. YA ID 12345" : "Note"} />
                         <button className="btn btn-dark btn-sm" name="decision" value="pass">Pass</button><button className="btn btn-outline btn-sm" name="decision" value="fail">Fail</button>
                       </form>

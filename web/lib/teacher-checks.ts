@@ -22,6 +22,6 @@ export function teacherChecks(certs: Cert[], rows: VerificationRow[]) {
   checks.push({ label: "Identity", ok: !!id, detail: "Identity and bank account checked by Stripe, our payment provider" });
   const venue = passed("venue_call");
   if (venue) checks.push({ label: "Venue", ok: true, detail: "Video walk-through of the venue with our team" });
-  const last = rows.filter((r) => r.status === "passed" && r.checked_at).map((r) => r.checked_at!).sort().pop() ?? null;
+  const last = rows.filter((r) => r.status === "passed" && r.checked_at && r.type !== "other_insurance").map((r) => r.checked_at!).sort().pop() ?? null;
   return { checks, checkedOn: date(last) };
 }

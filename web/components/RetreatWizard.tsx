@@ -126,7 +126,7 @@ export function RetreatWizard(p: WizardProps) {
   const isPage = i < PAGE.length;
   const mark = useCallback((k: LiveKey, v: boolean) => setDirty((d) => (!!d[k] === v ? d : { ...d, [k]: v })), []);
   const unsaved = (key: string) => (Object.keys(dirty) as LiveKey[]).some((k) => dirty[k] && stepOf(k) === key);
-  const photos = useMemo(() => ({ userId: p.userId, gallery: [...new Set([...content.images, ...(content.details?.food_photos ?? []), ...p.gallery])] }), [p.userId, p.gallery, content.images, content.details?.food_photos]);
+  const photos = useMemo(() => ({ userId: p.userId, retreat: r.slug, gallery: [...new Set([...content.images, ...(content.details?.food_photos ?? []), ...p.gallery])] }), [p.userId, r.slug, p.gallery, content.images, content.details?.food_photos]);
   const problems = submitProblems(content);
   const found = scanContent(content);
   const live = isPublished(r);

@@ -1,5 +1,6 @@
 import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
+import { TownCountry } from "@/components/Suggest";
 import { VenueRoomsEditor } from "@/components/EditorParts";
 import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
@@ -15,9 +16,7 @@ function VenueForm({ venue, rooms }: { venue?: Venue; rooms: Room[] }) {
       <h2>{venue ? venue.name : "Add a venue"}</h2>
       <div className="form-grid">
         <div className="fld"><label>Name</label><input name="name" required defaultValue={venue?.name} /></div>
-        <div className="fld"><label>Country</label><input name="country" required defaultValue={venue?.country} /></div>
-        <div className="fld"><label>Town or region</label><input name="region" defaultValue={venue?.region ?? ""} /></div>
-        <div className="fld"><label>Time zone</label><input name="timezone" defaultValue={venue?.timezone ?? "Europe/London"} placeholder="e.g. Europe/Lisbon, Asia/Makassar" /><span className="hint">Retreat times are always shown in the venue’s time.</span></div>
+        <TownCountry town={venue?.region} country={venue?.country} townName="region" countryName="country" tzName="timezone" tz={venue?.timezone ?? ""} label="Town or region" required />
         <div className="fld"><label>Latitude</label><input name="lat" type="number" step="any" defaultValue={venue?.lat ?? ""} /></div>
         <div className="fld"><label>Longitude</label><input name="lng" type="number" step="any" defaultValue={venue?.lng ?? ""} /></div>
         <div className="fld"><label>Wi-fi (shown on the schedule)</label><input name="wifi" defaultValue={venue?.wifi ?? ""} placeholder="In rooms only" /></div>

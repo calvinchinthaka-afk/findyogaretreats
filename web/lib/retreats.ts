@@ -5,17 +5,21 @@ import { admin } from "./supabase/server";
 import { isConfigured } from "./env";
 import { today } from "./format";
 import { canStillBook, priceOn } from "./booking-options.ts";
-import { levelsOf } from "./retreat-details.ts";
+import { levelsOf, TYPE_LABEL } from "./retreat-details.ts";
 import type { Host, Retreat, RetreatDate, RoomOption, Venue } from "./types";
 
 export interface RetreatWithParts extends Retreat { host: Host; venue: Venue | null; room_options: RoomOption[]; dates: RetreatDate[] }
 
 const SELECT = "*, host:hosts(*), venue:venues(*), room_options:retreat_room_options(*), dates:retreat_dates(*)";
 
-export const TYPE_LABEL: Record<string, string> = {
-  beginner: "Beginner friendly", women_only: "Women only", meditation_silent: "Meditation & silent", detox_wellness: "Detox & wellness",
-  surf_yoga: "Surf & yoga", luxury: "Luxury", teacher_training: "Teacher training",
-};
+export { TYPE_LABEL };
+/** The first seven are always offered in search. The rest appear once a live retreat uses them, so guests never pick an empty one. */
+const ALWAYS = ["beginner", "women_only", "meditation_silent", "detox_wellness", "surf_yoga", "luxury", "teacher_training"];
+export async function searchTypes(current?: string): Promise<[string, string][]> {
+  const { data } = isConfigured.supabase() ? await admin().from("retreats").select("types").eq("status", "live").limit(500) : { data: null };
+  const used = new Set([...ALWAYS, ...(data ?? []).flatMap((r) => (r.types ?? []) as string[]), current ?? ""]);
+  return Object.entries(TYPE_LABEL).filter(([k]) => used.has(k));
+}
 
 export const LENGTHS: Record<string, [string, number, number]> = { short: ["Up to 4 days", 1, 4], week: ["5 to 7 days", 5, 7], long: ["8 to 14 days", 8, 14], month: ["15 days or more", 15, 60] };
 export const LEVELS: Record<string, string> = { beginner: "Beginners", intermediate: "Intermediate", advanced: "Advanced" };
