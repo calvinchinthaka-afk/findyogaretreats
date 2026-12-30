@@ -5,8 +5,13 @@ export type VerificationRow = { host_id: string; type: string; status: string; n
 
 const date = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null);
 
-/** Turn a teacher's certificates and their host's checks into plain-English lines for the Verified badge. */
-export function teacherChecks(certs: Cert[], rows: VerificationRow[]) {
+/**
+ * Turn a teacher's certificates and their host's checks into plain-English lines for the Verified badge.
+ * `added` is a teacher whose page was made by a host. The host's certificate, ID and insurance say nothing
+ * about that teacher, so only certificates our team has checked for them by name count.
+ */
+export function teacherChecks(certs: Cert[], allRows: VerificationRow[], added = false) {
+  const rows = added ? [] : allRows;
   const passed = (type: string) => rows.filter((r) => r.type === type && r.status === "passed").sort((a, b) => (b.checked_at ?? "").localeCompare(a.checked_at ?? ""))[0];
   const checks: Check[] = [];
   const seen = passed("certificate"); // our team has checked a certificate; with several listed we can't say which one

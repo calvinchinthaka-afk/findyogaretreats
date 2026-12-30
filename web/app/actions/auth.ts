@@ -5,6 +5,7 @@ import { createClient, admin } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { safePath } from "@/lib/safe-next.ts";
 import { landing } from "@/lib/landing";
+import { mergeSaved } from "@/lib/saves";
 
 /** Only allow redirects to pages on this site. */
 const safeNext = (v: FormDataEntryValue | null) => safePath(v);
@@ -26,6 +27,7 @@ export async function signIn(formData: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email: String(formData.get("email")), password: String(formData.get("password")) });
   if (error) redirect(back("in", next, error.message === "Email not confirmed" ? "Please confirm your email first. Check your inbox." : "Wrong email or password.", formData.get("from")));
+  await mergeSaved(data.user!.id);
   redirect(raw ? next : await landing(data.user!.id, formData.get("from") === "for-hosts"));
 }
 
@@ -49,6 +51,7 @@ export async function signUp(formData: FormData) {
   });
   if (error) redirect(back("up", next, error.message, formData.get("from")));
   if (!data.session) redirect(formData.get("from") === "for-hosts" ? "/for-hosts?mode=up&check=1#sign-in" : `/signin?mode=check&next=${encodeURIComponent(next)}`);
+  await mergeSaved(data.session.user.id);
   redirect(next);
 }
 
@@ -96,7 +99,8 @@ export async function demoSignIn(formData: FormData) {
   const { data, error } = await admin().auth.admin.generateLink({ type: "magiclink", email: emails[role] });
   if (error || !data.properties?.hashed_token) redirect(back("in", "/account", "Demo accounts aren’t set up yet."));
   const supabase = await createClient();
-  const { error: e2 } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.properties.hashed_token });
+  const { data: demo, error: e2 } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.properties.hashed_token });
   if (e2) redirect(back("in", "/account", "Demo sign-in failed. Please try again."));
+  if (demo.user) await mergeSaved(demo.user.id);
   redirect(home[role]);
 }

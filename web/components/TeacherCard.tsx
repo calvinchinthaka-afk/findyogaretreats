@@ -1,5 +1,6 @@
 import { photo, CARD } from "@/lib/photo.ts";
 import { VerifiedBadge, BadgeIcon, NameWithBadge } from "./VerifiedBadge";
+import { SaveButton } from "./SaveButton";
 import { TeacherRow } from "./TeacherRow";
 import { langName, type TeacherCardData } from "@/lib/teachers";
 
@@ -11,6 +12,7 @@ export function TeacherCard({ t }: { t: TeacherCardData }) {
       <a className="tc-photo" href={href} tabIndex={-1} aria-label={t.display_name}>
         {t.photo_url && <img {...photo(t.photo_url, CARD)} alt={`${t.display_name}, yoga teacher${place ? ` in ${place}` : ""}`} loading="lazy" />}
       </a>
+      <SaveButton kind="teacher" id={t.id} name={t.display_name} round />
       <div className="tc-body">
         <h3><NameWithBadge href={href} name={t.display_name} badge={<VerifiedBadge name={t.display_name} checks={t.checks} checkedOn={t.checkedOn} />} /></h3>
         <div className="tc-meta">

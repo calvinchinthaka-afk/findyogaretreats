@@ -32,7 +32,11 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
   const r = await getRetreatById(id);
   if (!r) redirect("/moderate");
   const db = admin();
-  const { data: versions } = await db.from("retreat_versions").select("*").eq("retreat_id", id).order("created_at", { ascending: false });
+  const [{ data: versions }, { data: linked }] = await Promise.all([
+    db.from("retreat_versions").select("*").eq("retreat_id", id).order("created_at", { ascending: false }),
+    db.from("retreat_teachers").select("status, teacher:teachers(slug, display_name, user_id)").eq("retreat_id", id),
+  ]);
+  const teachers = (linked ?? []) as unknown as { status: string; teacher: { slug: string; display_name: string; user_id: string | null } }[];
   const list = (versions ?? []) as RetreatVersion[];
   const ver = list.find((x) => x.id === sp.version) ?? list.find((x) => x.status === "in_review") ?? list[0];
   const detailsNow = Object.fromEntries(detailsRows(r.details ?? {})), detailsNew = Object.fromEntries(detailsRows(ver?.content.details ?? {}));
@@ -74,6 +78,7 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
             </table></div>
             {ver.content.images.length > 0 && <div className="photo-grid mt-1">{ver.content.images.map((u) => <figure key={u}><img src={u} alt="" /></figure>)}</div>}
             {extraPhotos.length > 0 && <><h3 className="mt-2">Team, food and programme photos</h3><div className="photo-grid mt-1 plain">{extraPhotos.map(([u, what]) => <figure key={u}><img src={u} alt={what} /></figure>)}</div></>}
+            {teachers.length > 0 && <><h3 className="mt-2">Teachers linked to this retreat</h3><ul className="link-list">{teachers.map((x) => <li key={x.teacher.slug}><a href={`/teachers/${x.teacher.slug}`} target="_blank">{x.teacher.display_name}</a> <span className="small muted">{x.status === "invited" ? "asked, no answer yet" : x.teacher.user_id ? "their own page" : "page added by the host"}</span></li>)}</ul></>}
             <p className="small muted mt-1">Check photos: real venue, no stock, logos, watermarks, text, QR codes or contact details.</p>
           </div>
           {ver.status === "in_review" && r.status !== "archived" ? (

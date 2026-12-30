@@ -5,10 +5,9 @@ import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
 import { Icon } from "@/components/Icon";
 import { searchRetreats, searchTypes, LENGTHS, LEVELS } from "@/lib/retreats";
-import { getViewer } from "@/lib/auth";
 import { resolveMonth } from "@/lib/places.ts";
+import { countryByName, theCountry } from "@/lib/destinations.ts";
 import { bestFits, parseFit } from "@/lib/match.ts";
-import { admin } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Find a Yoga Retreat: Search by Place, Date and Budget", description: "Search yoga retreats by country, type, month, level and budget. Every listing shows the full price per person, the deposit and what you get back if you cancel.", alternates: { canonical: "/search" } };
 
@@ -17,11 +16,10 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 export default async function Search({ searchParams }: { searchParams: SP }) {
   const sp = single(await searchParams);
   const month = resolveMonth(sp.month), fit = parseFit(sp.fit);
-  const [found, v, types] = await Promise.all([fit ? searchRetreats({}, 300) : searchRetreats({ q: sp.q, type: sp.type, month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, level: sp.level, length: sp.length }), getViewer(), searchTypes(sp.type)]);
+  const [found, types] = await Promise.all([fit ? searchRetreats({}, 300) : searchRetreats({ q: sp.q, type: sp.type, month, sort: sp.sort, maxPrice: sp.max ? Number(sp.max) : undefined, level: sp.level, length: sp.length }), searchTypes(sp.type)]);
   const fits = fit ? bestFits(found, fit) : [];
   const list = fit ? fits.map((x) => x.r) : found;
-  const saved = new Set<string>();
-  if (v) ((await admin().from("wishlist_items").select("retreat_id").eq("user_id", v.id)).data ?? []).forEach((x) => saved.add(x.retreat_id));
+  const country = countryByName(sp.q);
   const months = Array.from({ length: 12 }, (_, i) => {
     const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i + 1);
     return { v: d.toISOString().slice(0, 7), label: d.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) };
@@ -50,6 +48,7 @@ export default async function Search({ searchParams }: { searchParams: SP }) {
             <select id="sort" name="sort" defaultValue={sp.sort ?? ""}><option value="">Recommended</option><option value="soonest">Soonest start</option><option value="price">Lowest price</option></select></div>
           <button className="btn btn-primary" type="submit"><Icon name="search" /> Search</button>
         </form>
+        {country && <p style={{ margin: "-8px 0 20px" }}><a className="link-arrow" href={`/destinations/${country.slug}`}>Our guide to yoga retreats in {theCountry(country.name)}</a></p>}
         {list.length ? (
           <>
             <form id="compareForm" action="/compare" method="get" className="row between" style={{ marginBottom: 16 }}>
@@ -57,7 +56,7 @@ export default async function Search({ searchParams }: { searchParams: SP }) {
               <button className="btn btn-outline btn-sm" type="submit"><Icon name="compare" /> Compare ticked (up to 3)</button>
             </form>
             <h2 className="visually-hidden">Retreats</h2>
-            <div className="cards">{list.map((r) => <RetreatCard key={r.id} r={r} saved={saved.has(r.id)} compare fits={fits.find((x) => x.r.id === r.id)?.reasons} />)}</div>
+            <div className="cards">{list.map((r) => <RetreatCard key={r.id} r={r} compare fits={fits.find((x) => x.r.id === r.id)?.reasons} />)}</div>
           </>
         ) : (
           <div className="empty">

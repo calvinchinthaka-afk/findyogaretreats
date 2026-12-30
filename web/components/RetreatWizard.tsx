@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { saveBookingRules, saveDates, saveOpenCalendar, saveRetreat, saveRoomOptions, type SaveResult } from "@/app/actions/host";
 import { DatesEditor, OpenCalendarEditor, PhotoContext, RoomOptionsEditor, RulesEditor, type OptRow } from "./EditorParts";
 import { PageSteps } from "./PageSteps";
+import { TeacherLinks } from "./TeacherLinks";
+import type { TeamTeacher } from "@/lib/team-teachers";
 import { ListingScore } from "./ListingScore";
 import { contentFromForm, isPublished, scanContent, submitProblems } from "@/lib/retreat-form";
 import type { TeamMember } from "@/lib/retreat-details";
@@ -46,7 +48,7 @@ function done(key: string, c: RetreatContent, r: RetreatWithParts): boolean {
 
 export type WizardProps = {
   r: RetreatWithParts; content: RetreatContent; versionStatus: string | null; userId: string; venues: Venue[]; booked: Record<string, number>;
-  typeLabels: Record<string, string>; minDep: number; gallery: string[]; savedTeam: TeamMember[]; savedRooms: OptRow[];
+  typeLabels: Record<string, string>; minDep: number; gallery: string[]; savedTeam: TeamMember[]; savedRooms: OptRow[]; teachers: TeamTeacher[];
 };
 
 export function RetreatWizard(p: WizardProps) {
@@ -159,6 +161,7 @@ export function RetreatWizard(p: WizardProps) {
         </nav>
 
         <div className="wiz-main panel">
+          <div hidden={step !== "team"}><TeacherLinks retreatId={r.id} initial={p.teachers} /></div>
           <form ref={pageForm} noValidate onSubmit={(e) => { e.preventDefault(); void save("save"); }}>
             <input type="hidden" name="id" value={r.id} />
             {reviewing && isPage && <p className="notice warn">Our team is checking this version. If you change something, press “Save changes”. That takes it back to a draft, so remember to send it again.</p>}

@@ -7,7 +7,11 @@ import { BookBox } from "@/components/BookBox";
 import { RefundTable } from "@/components/RefundTable";
 import { VerifiedTick } from "@/components/VerifiedTick";
 import { AsSeenIn } from "@/components/AsSeenIn";
-import { FALLBACK_IMG } from "@/components/RetreatCard";
+import { FALLBACK_IMG, RetreatCard } from "@/components/RetreatCard";
+import { SaveButton } from "@/components/SaveButton";
+import { ShareButton } from "@/components/ShareButton";
+import { onlyPublic } from "@/lib/teachers";
+import { countryHref, theCountry } from "@/lib/destinations.ts";
 import { getRetreatBySlug, roomsLeft, searchRetreats, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
 import { Character, SectionNav, Accommodation, Included, Extras, Programme, Food, Team, Location, Travel, Faqs, WhyBook, MoreFromHost } from "@/components/RetreatSections";
 import { ageText, groupText, levelText, videoEmbed, GUESTS, type RetreatDetails } from "@/lib/retreat-details";
@@ -22,6 +26,7 @@ import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
 import { describe, withBrand } from "@/lib/seo.ts";
 import { COUNTRIES } from "@/lib/countries";
 
+type LinkedTeacher = { id: string; slug: string; display_name: string; photo_url: string | null; styles: string[]; years_teaching: number | null; host_id: string | null; is_sample: boolean };
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -56,18 +61,21 @@ export default async function RetreatPage({ params, searchParams }: Props) {
 
   const db = admin();
   const d = ((r as unknown as { details?: RetreatDetails }).details ?? {}) as RetreatDetails;
-  const [sameHost, rooms, { data: wish }, { data: checks }, { data: reviews }, { data: ratings }, { data: questions }, { data: teachers }] = await Promise.all([
+  const [sameHost, rooms, { data: checks }, { data: reviews }, { data: ratings }, { data: questions }, teachers, nearby, alike] = await Promise.all([
     searchRetreats({ hostId: r.host_id }, 6),
     r.room_options.some((o) => o.quantity) ? roomsLeft(r.id) : {},
-    viewer ? db.from("wishlist_items").select("retreat_id").eq("user_id", viewer.id).eq("retreat_id", r.id).maybeSingle() : { data: null },
     db.from("verifications").select("type, checked_at").eq("host_id", r.host_id).eq("status", "passed").neq("type", "other_insurance"),
     db.from("reviews").select("rating, text, guest_level, travelled_solo, host_reply, created_at, booking:bookings!inner(retreat_id, guest:profiles(first_name, country_of_residence))").eq("booking.retreat_id", r.id).eq("published", true).order("created_at", { ascending: false }).limit(20),
     db.from("reviews").select("rating, booking:bookings!inner(retreat_id)").eq("booking.retreat_id", r.id).eq("published", true),
-    db.from("community_posts").select("id, title, created_at, answers:community_answers!community_answers_post_id_fkey(count)").eq("retreat_id", r.id).eq("status", "live").order("created_at", { ascending: false }).limit(10),
-    db.from("retreat_teachers").select("teacher:teachers(slug, display_name, photo_url, styles, years_teaching)").eq("retreat_id", r.id),
+    db.from("community_posts").select("id, title, created_at, answers:community_answers!community_answers_post_id_fkey(count)").eq("retreat_id", r.id).eq("status", "live").eq("answers.status", "live").order("created_at", { ascending: false }).limit(10),
+    db.from("retreat_teachers").select("teacher:teachers(id, slug, display_name, photo_url, styles, years_teaching, host_id, is_sample)").eq("retreat_id", r.id).eq("status", "accepted")
+      .then(({ data }) => onlyPublic((data ?? []).map((x) => x.teacher as unknown as LinkedTeacher))),
+    r.country ? searchRetreats({ country: r.country }, 8) : [],
+    r.types[0] ? searchRetreats({ type: r.types[0] }, 8) : [],
   ]);
   const others = sameHost.filter((x) => x.id !== r.id);
-  const saved = !!wish;
+  // Same country first, then the same kind of retreat. The host’s own have their own section.
+  const similar = [...new Map([...nearby, ...alike].filter((x) => x.host_id !== r.host_id).map((x) => [x.id, x])).values()].slice(0, 4);
   const revs = (reviews ?? []) as unknown as { rating: number; text: string | null; guest_level: string | null; travelled_solo: boolean | null; host_reply: string | null; created_at: string; booking: { guest: { first_name: string | null; country_of_residence: string | null } } }[];
   // While the site is a preview, bookings and reviews are examples: say so, and never tell Google they are real ratings.
   const isExample = env.previewMode || r.is_sample || r.host.is_sample;
@@ -92,7 +100,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
   return (
     <Shell bodyClass="has-mbar">
       <JsonLd data={[
-        breadcrumb(`/retreats/${r.slug}`, [["Yoga retreats", "/search"], ...(r.country ? [[r.country, `/search?q=${encodeURIComponent(r.country)}`] as [string, string]] : []), [r.title, `/retreats/${r.slug}`]]),
+        breadcrumb(`/retreats/${r.slug}`, [["Yoga retreats", "/search"], ...(r.country ? [[r.country, countryHref(r.country)] as [string, string]] : []), [r.title, `/retreats/${r.slug}`]]),
         webPage(`/retreats/${r.slug}`, { name: r.title, description: about(r, fromPrice(r)), image: imgs[0], ...(jsonLd ? { mainEntity: `${SITE}/retreats/${r.slug}#event` } : {}) }),
         ...(jsonLd ? [jsonLd] : []),
       ]} />
@@ -101,7 +109,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
         {sp.cancelled && <div className="wrap" style={{ paddingTop: 20 }}><p className="notice warn">Payment cancelled. Nothing was charged and you can try again.</p></div>}
         <div className="r-top">
           <div className="wrap">
-            <nav className="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/search">Yoga retreats</a>{r.country && <><span aria-hidden="true">›</span><a href={`/search?q=${encodeURIComponent(r.country)}`}>{r.country}</a></>}</nav>
+            <nav className="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/search">Yoga retreats</a>{r.country && <><span aria-hidden="true">›</span><a href={countryHref(r.country)}>{r.country}</a></>}</nav>
             <div className="r-title-row">
               <div>
                 <h1>{r.title}</h1>
@@ -113,8 +121,8 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                 </div>
               </div>
               <div className="r-actions">
-                <form action="/api/wishlist" method="post"><input type="hidden" name="retreat_id" value={r.id} /><input type="hidden" name="back" value={`/retreats/${r.slug}`} />
-                  <button type="submit" aria-pressed={saved}><Icon name="heart" /><span>{saved ? "Saved" : "Save"}</span></button></form>
+                <SaveButton id={r.id} name={r.title} />
+                {isPublic(r) && <ShareButton url={`/retreats/${r.slug}`} title={r.title} image={r.images[0]} className="" icon />}
                 <a href={`/compare?ids=${r.id}`} className="r-action-link"><Icon name="compare" /><span>Compare</span></a>
               </div>
             </div>
@@ -150,13 +158,14 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               </div>
             </section>
 
-            {(teachers ?? []).length > 0 && (
-              <section id="teachers"><h2>Teachers</h2>
-                <div className="grid-3">{(teachers ?? []).map((row) => { const t = row.teacher as unknown as { slug: string; display_name: string; photo_url: string | null; styles: string[]; years_teaching: number | null }; return (
+            {teachers.length > 0 && (
+              <section id="teachers"><h2>{teachers.length === 1 ? "Your teacher" : "Your teachers"}</h2>
+                <div className="grid-3">{teachers.map((t) => (
                   <a key={t.slug} href={`/teachers/${t.slug}`} className="panel teacher-mini">
                     {t.photo_url && <img {...photo(t.photo_url, THUMB)} alt={`${t.display_name}, yoga teacher`} loading="lazy" />}
                     <b>{t.display_name}</b><small className="muted">{t.styles.join(", ")}{t.years_teaching ? ` · ${t.years_teaching} years teaching` : ""}</small>
-                  </a>); })}</div>
+                    <span className="small teacher-more">Read {t.display_name.split(" ")[0]}’s story</span>
+                  </a>))}</div>
               </section>
             )}
 
@@ -218,6 +227,12 @@ export default async function RetreatPage({ params, searchParams }: Props) {
             <Faqs d={d} />
             <WhyBook />
             <MoreFromHost r={r} others={others} />
+            {similar.length > 0 && (
+              <section id="similar"><h2>Similar retreats</h2>
+                <div className="cards cols-2">{similar.map((x) => <RetreatCard key={x.id} r={x} />)}</div>
+                {r.country && <p className="mt-1"><a className="link-arrow" href={countryHref(r.country)}>Everything in {theCountry(r.country)}</a></p>}
+              </section>
+            )}
 
             <section id="ask">
               <h2>Questions</h2>

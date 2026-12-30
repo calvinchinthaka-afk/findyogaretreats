@@ -8,7 +8,7 @@ import { isConfigured } from "@/lib/env";
 import { getViewer, isModerator } from "@/lib/auth";
 import { answer, vote, accept, report } from "@/app/actions/community";
 import { TOPICS } from "@/lib/community";
-import { env } from "@/lib/env";
+import { ShareButton } from "@/components/ShareButton";
 import { describe, withBrand } from "@/lib/seo.ts";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -37,13 +37,13 @@ export default async function PostPage({ params, searchParams }: Props) {
   const { data: answers } = await db.from("community_answers").select("id, body, created_at, author_id, status, author:profiles!community_answers_author_id_fkey(first_name), votes(value, user_id)").eq("post_id", id).order("created_at");
   const authorIds = [p.author_id, ...(answers ?? []).map((a) => a.author_id as string)];
   const [{ data: hosts }, { data: verified }, { data: asker }] = await Promise.all([
-    db.from("hosts").select("user_id, name, slug").in("user_id", authorIds),
+    db.from("hosts").select("user_id, name, slug, verification_status").in("user_id", authorIds),
     db.from("bookings").select("guest_id").in("guest_id", authorIds).eq("status", "completed"),
     db.from("profiles").select("first_name").eq("id", p.author_id).single(),
   ]);
   const hostOf = new Map((hosts ?? []).map((h) => [h.user_id as string, h]));
   const verifiedGuests = new Set((verified ?? []).map((b) => b.guest_id as string));
-  const badge = (uid: string) => hostOf.has(uid) ? <span className="badge dark">Host · {hostOf.get(uid)!.name}</span> : verifiedGuests.has(uid) ? <span className="badge green">Verified guest</span> : null;
+  const badge = (uid: string) => hostOf.has(uid) ? (hostOf.get(uid)!.verification_status === "verified" ? <a className="badge dark" href={`/hosts/${hostOf.get(uid)!.slug}`}>Host · {hostOf.get(uid)!.name}</a> : <span className="badge dark">Host</span>) : verifiedGuests.has(uid) ? <span className="badge green">Verified guest</span> : null;
   const list = ((answers ?? []) as unknown as { id: string; body: string; created_at: string; author_id: string; status: string; author: { first_name: string | null } | null; votes: { value: number; user_id: string }[] }[])
     .filter((a) => a.status === "live" || a.author_id === v?.id || isModerator(v))
     .map((a) => ({ ...a, score: a.votes.reduce((s, x) => s + x.value, 0), mine: a.votes.some((x) => x.user_id === v?.id) }))
@@ -61,10 +61,12 @@ export default async function PostPage({ params, searchParams }: Props) {
       <main className="wrap app-page" style={{ maxWidth: 820 }}>
         <a className="link-arrow" href={`/community?topic=${p.topic}`}>← All {TOPICS[p.topic].toLowerCase()} questions</a>
         {sp.held && <p className="notice warn mt-1">Your post looks like it contains contact details, so a moderator will check it before it’s public.</p>}
+        {sp.thanks && <p className="notice mt-1" role="status">Thank you. Your answer is live{v && p.author_id !== v.id ? ", and we’ve told the person who asked" : ""}.</p>}
         {sp.reported && <p className="notice mt-1">Thanks, our team will take a look.</p>}
         <h1 className="mt-1">{p.title}</h1>
         <div className="status-line">Asked by {asker?.first_name ?? "a guest"} {badge(p.author_id)} · {new Date(p.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}{p.retreat && <> · about <a href={`/retreats/${p.retreat.slug}`}>{p.retreat.title}</a></>}</div>
         {p.body && <p style={{ whiteSpace: "pre-line" }} className="mt-1">{p.body}</p>}
+        {p.status === "live" && <div className="mt-1"><ShareButton url={`/community/${p.id}`} title={p.title} label="Share this question" icon /></div>}
         <h2 className="mt-3" id="answers">{list.length} answer{list.length === 1 ? "" : "s"}</h2>
         {list.map((a) => (
           <div key={a.id} id={`a-${a.id}`} className={`panel answer${a.id === p.accepted_answer_id ? " accepted" : ""}`}>

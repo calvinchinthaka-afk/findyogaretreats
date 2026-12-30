@@ -109,7 +109,7 @@ export function PageSteps({ c, venueId, priceUrl, venues, typeLabels, savedTeam,
       <FoodPhotos initial={d.food_photos ?? []} meals={d.food_photo_meals} />
     </>)}
 
-    {S("team", "Team", "People book teachers as much as places. Add everyone guests will meet.", <div id="team-editor">
+    {S("team", "Team", "Everyone else guests will meet, such as the cook or the guide. Teachers with a page here only need the tick above.", <div id="team-editor">
       <Rows initial={(d.team ?? []).map(team)} add="Add a team member" blank={{ name: "", role: "", bio: "", photo: "" }} ideasLabel="From your other retreats:" ideas={savedTeam.map((t) => ({ label: t.name, row: team(t) }))} render={(r, set) => (
         <div className="room-edit"><input type="hidden" name="team_photo" value={r.photo} />
           <div className="form-grid">

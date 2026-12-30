@@ -1,5 +1,6 @@
 import { asset } from "@/lib/asset";
 import { AskEmily } from "./AskEmily";
+import { ShareButton } from "./ShareButton";
 import { MagazineIssue, MagazineBar } from "./MagazineIssue";
 import { downloadIssue } from "@/app/actions/magazine";
 import type { Issue, MagPage } from "@/lib/magazine";
@@ -13,7 +14,7 @@ export function IssueView({ issue, pages, all, sp, single }: { issue: Issue; pag
           <p className="eyebrow">{single ? "Slow Miles magazine" : `Latest: Issue ${issue.number}, ${issue.title}`}</p>
           <h1>{single ? `Issue ${issue.number}: ${issue.title}` : "Slow Miles, the yoga retreat magazine"}</h1>
           {issue.description && <p className="lede">{issue.description}</p>}
-          <div className="row mt-2"><a className="btn btn-primary" href="#read">Read Issue {issue.number}</a><a className="btn btn-outline" href="#download">Download the PDF</a><a className="btn btn-ghost" href="/magazine/advertise">Advertise with us</a></div>
+          <div className="row mt-2"><a className="btn btn-primary" href="#read">Read Issue {issue.number}</a><a className="btn btn-outline" href="#download">Download the PDF</a><a className="btn btn-ghost" href="/magazine/advertise">Advertise with us</a><ShareButton url={`/magazine/${issue.slug}`} title={`Slow Miles, Issue ${issue.number}: ${issue.title}`} image={issue.cover_url} className="btn btn-ghost" icon /></div>
         </div>
       </section>
       <section className="mag-reader-wrap" id="read" aria-labelledby="readTitle">

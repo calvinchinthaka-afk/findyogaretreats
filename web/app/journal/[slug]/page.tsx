@@ -10,6 +10,9 @@ import { describe, withBrand } from "@/lib/seo.ts";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { getViewer, isModerator } from "@/lib/auth";
+import { SaveButton } from "@/components/SaveButton";
+import { ShareButton } from "@/components/ShareButton";
+import { COUNTRY_PAGES, mentions, theCountry } from "@/lib/destinations.ts";
 
 type Props = { params: Promise<{ slug: string }> };
 type A = { id: string; slug: string; title: string; excerpt: string | null; body: string; cover_url: string | null; kind: string; author_name: string | null; status: string; published_at: string | null;
@@ -46,6 +49,7 @@ export default async function ArticlePage({ params }: Props) {
   const at = `${SITE}/journal/${a.slug}`;
   const { data: more } = await admin().from("articles").select("slug, title, kind").eq("status", "published").neq("slug", a.slug).order("published_at", { ascending: false }).limit(12);
   const related = ((more ?? []) as { slug: string; title: string; kind: string }[]).filter((x) => !isExampleStory(x)).slice(0, 3);
+  const places = COUNTRY_PAGES.filter((c) => mentions(c, `${a.title} ${a.excerpt ?? ""}`)).slice(0, 2);
   const jsonLd = [
     { "@type": a.kind === "sponsored" ? "AdvertiserContentArticle" : "Article", "@id": `${at}#article`, mainEntityOfPage: { "@id": `${at}#webpage` }, inLanguage: "en-GB", headline: a.title, description: a.excerpt ?? undefined, image: a.cover_url ?? undefined,
       datePublished: a.published_at, dateModified: updated ?? a.published_at, author: team ? { "@id": `${SITE}/#organization` } : { "@type": "Person", name: a.author_name }, publisher: { "@id": `${SITE}/#organization` },
@@ -62,6 +66,7 @@ export default async function ArticlePage({ params }: Props) {
         <h1>{a.title}</h1>
         {a.excerpt && <p className="lede">{a.excerpt}</p>}
         <p className="article-dates"><span>By {a.author_name ?? "the FindYogaRetreats team"}</span>{a.published_at ? <span>Published <time dateTime={a.published_at.slice(0, 10)}>{day(a.published_at)}</time></span> : <span>Draft</span>}{updated && <span>Updated <time dateTime={updated}>{day(updated)}</time></span>}</p>
+        <div className="r-actions article-actions"><SaveButton kind="article" id={a.id} name={a.title} />{a.status === "published" && <ShareButton url={`/journal/${a.slug}`} title={a.title} image={a.cover_url} className="" icon />}</div>
         {example && <p className="example-note"><b>This is an example story.</b> It shows how the Journal will look. The people in it aren’t real.</p>}
         {a.cover_url && <img className="article-cover" {...photo(a.cover_url, "(max-width: 780px) 94vw, 740px")} alt={p.coverAlt ?? `Photo for “${a.title}”`} fetchPriority="high" />}
         <ShortAnswer a={p} />
@@ -69,7 +74,7 @@ export default async function ArticlePage({ params }: Props) {
         <ArticleFaqs a={p} />
         {(a.host || a.retreat) && <div className="panel mt-3 row between"><b>{a.retreat ? a.retreat.title : a.host!.name}</b>
           <a className="btn btn-dark btn-sm" href={a.retreat ? `/retreats/${a.retreat.slug}` : `/hosts/${a.host!.slug}`}>{a.retreat ? "See the retreat" : "Meet the host"}</a></div>}
-        {related.length > 0 && <nav className="mt-3" aria-label="More from the Journal"><h2 style={{ fontSize: 24 }}>Read next</h2><ul className="link-list">{related.map((x) => <li key={x.slug}><a href={`/journal/${x.slug}`}>{x.title}</a></li>)}<li><a href="/search">Find a yoga retreat</a></li></ul></nav>}
+        {related.length > 0 && <nav className="mt-3" aria-label="More from the Journal"><h2 style={{ fontSize: 24 }}>Read next</h2><ul className="link-list">{related.map((x) => <li key={x.slug}><a href={`/journal/${x.slug}`}>{x.title}</a></li>)}{places.map((c) => <li key={c.slug}><a href={`/destinations/${c.slug}`}>Yoga retreats in {theCountry(c.name)}</a></li>)}<li><a href="/search">Find a yoga retreat</a></li></ul></nav>}
       </main>
       <AskEmily band title="Ask Emily" lede="Have a question after reading? Emily can answer it, and find retreats that match."
           suggestions={["What should I pack for a retreat?", "Best time to go to Bali", "A first retreat for a beginner", "Silent retreats in Asia"]}

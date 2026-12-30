@@ -1,5 +1,6 @@
 import { photo, CARD } from "@/lib/photo.ts";
 import { AskEmily } from "@/components/AskEmily";
+import { SaveButton } from "@/components/SaveButton";
 import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { Shell } from "@/components/Shell";
@@ -10,13 +11,13 @@ import { isConfigured } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Yoga Retreat Guides and Advice | FindYogaRetreats Journal", alternates: { canonical: "/journal" }, description: "Clear guides to yoga retreats: what to expect on your first one, what to pack, the best time to visit each place, and answers to common questions." };
 
-type A = { slug: string; title: string; excerpt: string | null; cover_url: string | null; kind: string; author_name: string | null; published_at: string; featured: boolean; body: string };
+type A = { id: string; slug: string; title: string; excerpt: string | null; cover_url: string | null; kind: string; author_name: string | null; published_at: string; featured: boolean; body: string };
 
 export default async function Journal({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   let list: A[] = [];
   if (isConfigured.supabase()) {
-    let q = admin().from("articles").select("slug, title, excerpt, cover_url, kind, author_name, published_at, featured, body").eq("status", "published").order("published_at", { ascending: false }).limit(60);
+    let q = admin().from("articles").select("id, slug, title, excerpt, cover_url, kind, author_name, published_at, featured, body").eq("status", "published").order("published_at", { ascending: false }).limit(60);
     if (sp.kind && KIND_LABEL[sp.kind]) q = q.eq("kind", sp.kind);
     list = ((await q).data ?? []) as A[];
   }
@@ -48,7 +49,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
         {rest.length > 0 && <h2 className="mt-3" style={{ fontSize: 26 }}>More stories</h2>}
         <div className="cards mt-1">{rest.map((a) => (
           <article key={a.slug} className="card">
-            <div className="card-media">{a.cover_url && <img {...photo(a.cover_url, CARD)} alt={alt(a)} loading="lazy" />}<span className="card-badge">{label(a)}</span></div>
+            <div className="card-media">{a.cover_url && <img {...photo(a.cover_url, CARD)} alt={alt(a)} loading="lazy" />}<span className="card-badge">{label(a)}</span><SaveButton kind="article" id={a.id} name={a.title} round /></div>
             <div className="card-body"><h3><a href={`/journal/${a.slug}`}>{a.title}</a></h3><p className="small muted">{a.excerpt}</p></div>
           </article>
         ))}</div>

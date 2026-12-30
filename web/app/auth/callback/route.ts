@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safePath } from "@/lib/safe-next.ts";
 import { landing } from "@/lib/landing";
+import { mergeSaved } from "@/lib/saves";
 
 // Email confirmation, password-reset and Google sign-in links all land here.
 export async function GET(req: Request) {
@@ -11,6 +12,7 @@ export async function GET(req: Request) {
   if (code) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) await mergeSaved(data.user.id);
     if (!error) return NextResponse.redirect(new URL(asked ? safePath(asked) : await landing(data.user.id), url.origin));
   }
   return NextResponse.redirect(new URL("/signin?error=" + encodeURIComponent("That link has expired. Please try again."), url.origin));

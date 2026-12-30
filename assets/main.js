@@ -35,11 +35,49 @@
   // Wishlist hearts
   document.addEventListener('click', e => {
     const btn = e.target instanceof Element && e.target.closest('.heart');
-    if (!btn) return;
+    if (!btn || btn.closest('.save-form')) return;
     const on = btn.getAttribute('aria-pressed') !== 'true';
     btn.setAttribute('aria-pressed', String(on));
     btn.setAttribute('aria-label', on ? 'Remove from wishlist' : 'Save to wishlist');
     if (on) window.fyrTrack && fyrTrack('add_to_wishlist', { item_id: btn.closest('[data-id]')?.dataset.id || location.pathname });
+  });
+
+  // Saving on the live site: the heart changes straight away and the page stays where it is.
+  let toastTimer, saving = Promise.resolve();
+  const toast = (text, href, link) => {
+    let t = $('#toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+    t.textContent = text;
+    if (href) { const a = document.createElement('a'); a.href = href; a.textContent = link; t.append(' ', a); }
+    t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
+  };
+  const paintSaved = (key, on) => {
+    $$('.save-form').filter(f => f.dataset.save === key).forEach(f => {
+      $('button', f).setAttribute('aria-pressed', String(on));
+      f.elements.want.value = on ? '0' : '1';
+      const word = $('.save-word', f); if (word) word.textContent = on ? 'Saved' : 'Save';
+    });
+    $$('[data-saved-count]').forEach(c => { const n = Math.max(0, (Number(c.textContent) || 0) + (on ? 1 : -1)); c.textContent = n; c.hidden = !n; });
+  };
+  document.addEventListener('submit', e => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || !f.matches('.save-form')) return;
+    e.preventDefault();
+    if (f.dataset.busy) return;
+    const key = f.dataset.save, on = f.elements.want.value === '1', body = new URLSearchParams(new FormData(f));
+    const same = $$('.save-form').filter(x => x.dataset.save === key);
+    same.forEach(x => { x.dataset.busy = '1'; });
+    paintSaved(key, on);
+    // One at a time: before sign-in the list lives in one cookie, and two saves at once would lose one.
+    const send = () => fetch(f.getAttribute('action'), { method: 'POST', headers: { 'X-FYR': '1' }, body, keepalive: true });
+    saving = saving.then(send, send);
+    saving.then(r => (r.ok ? r.json() : Promise.reject())).then(r => {
+      if (!on) toast('Removed from your wishlist.');
+      else if (r.signedIn) toast('Saved.', '/wishlist', 'See your wishlist');
+      else toast('Saved on this device.', '/wishlist', 'See your wishlist');
+      if (on) window.fyrTrack && fyrTrack('add_to_wishlist', { item_id: key });
+    }).catch(() => { paintSaved(key, !on); toast('That didn’t save. Check your connection and try again.'); })
+      .finally(() => same.forEach(x => { delete x.dataset.busy; }));
   });
 
   // Analytics: search forms + newsletter

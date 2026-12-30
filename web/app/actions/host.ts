@@ -15,9 +15,9 @@ import { syncOpenDates } from "@/lib/open-calendar";
 import { applicationFromForm } from "@/lib/host-application.ts";
 import { INSURANCES, REGISTERS, type CheckDetails } from "@/lib/registers";
 import { recomputeHostStatus, syncStripeAccount } from "@/lib/verification";
-import { langCode } from "@/lib/languages.ts";
 import { timeZoneFor } from "@/lib/world-places.ts";
-import { mediaFromForm } from "@/lib/teacher-media.ts";
+import { readTeacherForm } from "@/lib/teacher-form";
+import { socialFromForm } from "@/lib/social.ts";
 import type { Retreat } from "@/lib/types";
 
 const str = (f: FormData, k: string, max = 500) => String(f.get(k) ?? "").trim().slice(0, max) || null;
@@ -78,7 +78,10 @@ export async function updateHostProfile(f: FormData) {
   const v = await requireHost("/host/profile");
   const photo = str(f, "photo_url");
   noContacts("/host/profile", { bio: str(f, "bio", 3000) });
+  const { social, error: badSocial } = socialFromForm(f);
+  if (badSocial) fail("/host/profile", badSocial);
   await admin().from("hosts").update({
+    social,
     name: str(f, "name", 120) ?? v.host.name, bio: str(f, "bio", 3000), location: str(f, "location", 120), website: str(f, "website", 200),
     photo_url: photo?.startsWith("https://") ? photo : null,
     country: v.host.stripe_account_id ? v.host.country : (str(f, "country", 2) ?? v.host.country).toUpperCase(),
@@ -89,26 +92,13 @@ export async function updateHostProfile(f: FormData) {
 export async function saveTeacherStory(f: FormData) {
   const v = await requireHost("/host/profile");
   const db = admin();
-  const keys = ["started", "why", "inspires", "style", "suits", "take_home", "fun_fact"];
-  const { media, error: badVideo } = mediaFromForm(f);
-  if (badVideo) fail("/host/profile", badVideo);
-  const story = Object.fromEntries(keys.map((k) => [k, str(f, `story_${k}`, 1500)]).filter(([, x]) => x));
-  const fields = {
-    display_name: str(f, "display_name", 120) ?? v.host.name, styles: csv(f, "styles"),
-    location: str(f, "teacher_location", 120), country: str(f, "teacher_country", 80), expertise: csv(f, "expertise"), tagline: str(f, "tagline", 160),
-    years_teaching: Number(f.get("years_teaching")) || null, languages: [...new Set(csv(f, "languages").map((x) => langCode(x.slice(0, 40))))],
-    certifications: (str(f, "certifications", 1000) ?? "").split("\n").map((x) => x.trim()).filter(Boolean).map((name) => ({ name })),
-    story, photo_url: str(f, "teacher_photo") ?? null, media,
-  };
   const { data: t } = await db.from("teachers").select("id, certifications").eq("user_id", v.id).maybeSingle<{ id: string; certifications: { name: string; body?: string; verified?: boolean }[] | null }>();
-  // Keep what our team has recorded about each certificate.
-  fields.certifications = fields.certifications.map((c) => t?.certifications?.find((o) => o.name === c.name) ?? c);
-  if (!fields.languages.length) fields.languages = ["en"];
-  noContacts("/host/profile", { story: Object.values(story).join("\n"), tagline: fields.tagline, location: fields.location, expertise: fields.expertise });
+  const read = readTeacherForm(f, v.host.name, t?.certifications);
+  if (!read.ok) return fail("/host/profile#teacher-page", read.error);
   const { error } = t
-    ? await db.from("teachers").update(fields).eq("id", t.id)
-    : await db.from("teachers").insert({ ...fields, user_id: v.id, host_id: v.host.id, slug: await uniqueSlug("teachers", fields.display_name) });
-  if (error) { console.error(error); fail("/host/profile", "Couldn’t save your teacher page. Please try again."); }
+    ? await db.from("teachers").update(read.fields).eq("id", t.id)
+    : await db.from("teachers").insert({ ...read.fields, user_id: v.id, host_id: v.host.id, slug: await uniqueSlug("teachers", read.fields.display_name) });
+  if (error) { console.error(error); fail("/host/profile#teacher-page", "Couldn’t save your teacher page. Please try again."); }
   if (!t) await addRole(v.id, "teacher");
   redirect("/host/profile?saved=teacher");
 }
@@ -262,6 +252,9 @@ export async function startRetreat(f: FormData) {
   const { data: r } = await admin().from("retreats").insert({ host_id: v.host.id, venue_id: venue?.id ?? null, slug: await uniqueSlug("retreats", title!), status: "draft",
     title, days, country: str(f, "country", 80), location: str(f, "location", 120), level: "all", cancellation_policy: "moderate", balance_rule: "30_days_before" }).select("id").single();
   if (!r) fail("/host/retreats/new", "Couldn’t save. Please try again.");
+  // A host who teaches usually teaches their own retreat. It's ticked on the Team step, where they can change it.
+  const { data: me } = await admin().from("teachers").select("id").eq("user_id", v.id).eq("host_id", v.host.id).maybeSingle();
+  if (me) await admin().from("retreat_teachers").insert({ retreat_id: r!.id, teacher_id: me.id });
   redirect(`/host/retreats/${r!.id}`);
 }
 

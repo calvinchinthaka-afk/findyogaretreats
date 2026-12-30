@@ -17,7 +17,7 @@ grant usage on schema auth to anon; grant usage on schema public to anon, authen
 alter default privileges in schema public grant all on tables to anon, authenticated;
 `;
 await db.exec(stub);
-for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "migrations/0010_private_columns_and_onboarding.sql", "migrations/0011_booking_options.sql", "migrations/0012_teacher_media.sql", "migrations/0013_safer_payments.sql", "migrations/0015_fuller_checks.sql", "seed.sql"]) {
+for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "migrations/0010_private_columns_and_onboarding.sql", "migrations/0011_booking_options.sql", "migrations/0012_teacher_media.sql", "migrations/0013_safer_payments.sql", "migrations/0015_fuller_checks.sql", "migrations/0016_saving_linking.sql", "seed.sql"]) {
   await db.exec(readFileSync(`${dir}/${f}`, "utf8"));
   console.log("ran", f);
 }

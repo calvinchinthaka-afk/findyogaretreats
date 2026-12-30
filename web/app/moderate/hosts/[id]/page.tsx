@@ -8,7 +8,8 @@ import { CHECKS } from "@/lib/verification";
 import { checkLine, REGISTERS } from "@/lib/registers";
 import { env } from "@/lib/env";
 import { applicationRows } from "@/lib/host-application.ts";
-import type { Host, Verification } from "@/lib/types";
+import { shownSocial } from "@/lib/social.ts";
+import type { Host, Teacher, Verification } from "@/lib/types";
 
 const OTHER = { type: "other_insurance" as const, title: "Other insurance (optional)", how: "Travel, contents or anything else. Not needed to go live, and not shown to guests.", byStripe: false };
 
@@ -22,10 +23,11 @@ export default async function HostReview({ params, searchParams }: { params: Pro
   const { data: h } = await db.from("hosts").select("*, profile:profiles!hosts_user_id_fkey(email, first_name, last_name)").eq("id", id).maybeSingle();
   if (!h) redirect("/moderate/hosts");
   const host = h as Host & { profile: { email: string; first_name: string | null; last_name: string | null } | null };
-  const [{ data: vers }, { data: retreats }, { count: cancels }] = await Promise.all([
+  const [{ data: vers }, { data: retreats }, { count: cancels }, { data: teachers }] = await Promise.all([
     db.from("verifications").select("*").eq("host_id", id).order("created_at", { ascending: false }),
     db.from("retreats").select("id, title, status").eq("host_id", id),
     db.from("bookings").select("id", { count: "exact", head: true }).eq("host_id", id).eq("cancelled_by", "host"),
+    db.from("teachers").select("id, slug, display_name, user_id, social").eq("host_id", id).order("created_at"),
   ]);
   const list = (vers ?? []) as Verification[];
   // Signed links to private documents, valid for 10 minutes.
@@ -46,6 +48,7 @@ export default async function HostReview({ params, searchParams }: { params: Pro
             <dt>Account</dt><dd>{host.profile ? <>{[host.profile.first_name, host.profile.last_name].filter(Boolean).join(" ")} · <a href={`mailto:${host.profile.email}`}>{host.profile.email}</a></> : "Sample host (no login)"}</dd>
             <dt>Where</dt><dd>{host.location} · payouts in {host.country}</dd>
             <dt>Website</dt><dd>{host.website ?? "—"}</dd>
+            <dt>Social pages</dt><dd>{shownSocial(host.social).length ? shownSocial(host.social).map((s) => <div key={s.key}><a href={s.url} target="_blank" rel="nofollow noopener noreferrer">{s.label}</a></div>) : "—"}</dd>
             <dt>Host cancellations</dt><dd>{cancels ?? 0}</dd>
             <dt>Risk score</dt><dd>{Number(host.risk_score).toFixed(0)}</dd>
           </dl>
@@ -53,6 +56,7 @@ export default async function HostReview({ params, searchParams }: { params: Pro
           {applicationRows(host.application ?? {}).length > 0 && <><h2>What they told us</h2><dl className="kv">{applicationRows(host.application ?? {}).map(([k, val]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{val}</dd></div>)}</dl></>}
           <h2>Retreats</h2>
           <ul className="timeline">{(retreats ?? []).map((r) => <li key={r.id}><a href={`/moderate/retreats/${r.id}`}>{r.title}</a><StatusBadge status={r.status} /></li>)}</ul>
+          {(teachers ?? []).length > 0 && <><h2>Teacher pages</h2><ul className="timeline">{((teachers ?? []) as Pick<Teacher, "id" | "slug" | "display_name" | "user_id" | "social">[]).map((t) => <li key={t.id}><a href={`/teachers/${t.slug}`}>{t.display_name}</a><span className="small muted">{t.user_id ? "Their own page" : "Added by the host"}{shownSocial(t.social).map((s) => <span key={s.key}> · <a href={s.url} target="_blank" rel="nofollow noopener noreferrer">{s.label}</a></span>)}</span></li>)}</ul></>}
         </div>
         <form action={updateHost} className="panel mod-actions">
           <h2>Settings</h2>

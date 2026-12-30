@@ -29,8 +29,15 @@ export async function answer(f: FormData) {
   const body = clean(f, "body", 5000);
   if (body.length < 3) redirect(`/community/${postId}?error=1`);
   const flagged = scanText(body).length > 0;
-  await admin().from("community_answers").insert({ post_id: postId, author_id: v.id, body, status: flagged ? "flagged" : "live" });
-  redirect(`/community/${postId}${flagged ? "?held=1" : ""}#answers`);
+  const db = admin();
+  const { data: post } = /^[0-9a-f-]{36}$/.test(postId) ? await db.from("community_posts").select("id, title, author_id, status, author:profiles!community_posts_author_id_fkey(email)").eq("id", postId).maybeSingle() : { data: null };
+  if (!post || post.status !== "live") redirect("/community");
+  const { error } = await db.from("community_answers").insert({ post_id: postId, author_id: v.id, body, status: flagged ? "flagged" : "live" });
+  if (error) redirect(`/community/${postId}?error=1`);
+  // Answers held for review are announced when a moderator publishes them.
+  if (flagged) await notify.moderators(await moderatorEmails(), "Community answer held for review", "/moderate/community", "An answer contained possible contact details and is waiting for review.");
+  else if (post.author_id !== v.id) await notify.newAnswer((post.author as unknown as { email: string }).email, post.title as string, postId);
+  redirect(`/community/${postId}?${flagged ? "held" : "thanks"}=1#answers`);
 }
 
 export async function vote(f: FormData) {

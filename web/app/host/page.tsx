@@ -5,6 +5,7 @@ import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { money, today, longDate, dateRange } from "@/lib/format";
 import { env } from "@/lib/env";
+import { invitationsFor } from "@/lib/team-teachers";
 
 export const metadata = { title: "Host dashboard | FindYogaRetreats", robots: { index: false } };
 
@@ -12,12 +13,13 @@ export default async function HostHome() {
   const v = await requireHost("/host");
   const db = admin();
   const h = v.host;
-  const [{ data: retreats }, { data: bookings }, { data: payouts }, { data: dates }, { count: unread }] = await Promise.all([
+  const [{ data: retreats }, { data: bookings }, { data: payouts }, { data: dates }, { count: unread }, invites] = await Promise.all([
     db.from("retreats").select("id, title, status").eq("host_id", h.id).neq("status", "archived"),
     db.from("bookings").select("id, status, total_pence, guests_count, booked_at").eq("host_id", h.id).in("status", ["confirmed", "completed"]),
     db.from("payouts").select("amount_pence, reversed_pence, status, release_date").eq("host_id", h.id).in("status", ["scheduled", "released"]),
     db.from("retreat_dates").select("id, start_date, end_date, capacity, spots_left, retreat:retreats!inner(title, host_id)").eq("retreat.host_id", h.id).gte("end_date", today()).order("start_date").limit(6),
     db.from("messages").select("id, thread:threads!inner(host_id)", { count: "exact", head: true }).eq("thread.host_id", h.id).is("read_at", null).eq("blocked_content", false).neq("sender_id", v.id),
+    invitationsFor(v.id),
   ]);
   const bs = bookings ?? [];
   const month = today().slice(0, 7);
@@ -33,6 +35,7 @@ export default async function HostHome() {
   if (!h.payouts_enabled) todo.push({ icon: "tag", title: "Set up payouts", sub: "Guests can’t book until your Stripe account is ready.", href: "/host/payouts" });
   if (!rs.length) todo.push({ icon: "plus", title: "Add your first retreat", sub: "Save as a draft any time.", href: "/host/retreats/new" });
   for (const r of rs.filter((x) => x.status === "changes_needed")) todo.push({ icon: "edit", title: `Changes needed: ${r.title}`, sub: "See the moderator’s note.", href: `/host/retreats/${r.id}` });
+  if (invites.length) todo.push({ icon: "users", title: invites.length === 1 ? `Teach on ${invites[0].retreat.title}?` : `${invites.length} invitations to teach`, sub: "Another host has asked to show you on their retreat.", href: "/host/teachers" });
   if (unread) todo.push({ icon: "chat", title: `${unread} unread message${unread > 1 ? "s" : ""}`, sub: "Fast replies help your ranking.", href: "/messages" });
   if (h.insurance_expiry_date && h.insurance_expiry_date < new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10)) todo.push({ icon: "info", title: "Insurance renewal due", sub: `Expires ${longDate(h.insurance_expiry_date)}. Upload the new certificate.`, href: "/host/verification" });
 

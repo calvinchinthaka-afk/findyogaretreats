@@ -7,6 +7,7 @@ import { searchRetreats } from "@/lib/retreats";
 import { listTeachers } from "@/lib/teachers";
 import { TeacherTiles } from "@/components/TeacherCard";
 import { Emily } from "@/components/Emily";
+import { linkCountries } from "@/lib/destinations.ts";
 
 export const dynamic = "force-dynamic";
 const home = readContent("index")!;
@@ -18,6 +19,7 @@ export default async function Home() {
   const c = readContent("index")!;
   // The static preview's example cards: this site shows real retreats in "Just listed" instead.
   c.html = c.html.replace(/<!--sample-picks-->[\s\S]*?<!--\/sample-picks-->/, "");
+  c.html = linkCountries(c.html);
   const [live, teachers] = await Promise.all([searchRetreats({}, 6), listTeachers({}, 16)]);
   // Order: hero, Emily, destinations and quiz, teachers, promise, real retreats, then the rest.
   const cut = c.html.indexOf("</section>") + "</section>".length;

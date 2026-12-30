@@ -1,12 +1,13 @@
 import { photo, CARD } from "@/lib/photo.ts";
 import { Icon } from "./Icon";
+import { SaveButton } from "./SaveButton";
 import { fromPrice, TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
 import { money, POLICY_LABEL } from "@/lib/format";
 import { policySummary } from "@/lib/policy.ts";
 
 export const FALLBACK_IMG = "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=800&q=70";
 
-export function RetreatCard({ r, saved, compare, fits }: { r: RetreatWithParts; saved?: boolean; compare?: boolean; fits?: string[] }) {
+export function RetreatCard({ r, compare, fits }: { r: RetreatWithParts; compare?: boolean; fits?: string[] }) {
   const price = fromPrice(r);
   const cheapest = r.dates.find((d) => d.price_pp_pence === price);
   const next = r.dates[0];
@@ -15,10 +16,7 @@ export function RetreatCard({ r, saved, compare, fits }: { r: RetreatWithParts; 
       <div className="card-media">
         <img loading="lazy" {...photo(r.images[0] || FALLBACK_IMG, CARD)} alt={r.title} />
         {r.host.trust_status === "new" && !r.is_sample ? <span className="card-badge">New host</span> : r.types[0] ? <span className="card-badge">{TYPE_LABEL[r.types[0]]}</span> : null}
-        <form action="/api/wishlist" method="post" className="heart-form">
-          <input type="hidden" name="retreat_id" value={r.id} />
-          <button className="heart" aria-pressed={!!saved} aria-label={saved ? "Remove from wishlist" : "Save to wishlist"}><Icon name="heart" /></button>
-        </form>
+        <SaveButton id={r.id} name={r.title} round />
       </div>
       <div className="card-body">
         <div className="card-meta">

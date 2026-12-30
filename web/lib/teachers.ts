@@ -15,7 +15,7 @@ export type TeacherFilters = { country?: string; style?: string; expertise?: str
 
 export const langName = (code: string) => LANGUAGES[code] ?? (code.length <= 3 ? code.toUpperCase() : code);
 
-const COLS = "id, slug, display_name, photo_url, styles, expertise, years_teaching, languages, location, country, tagline, featured, host_id, certifications, is_sample";
+const COLS = "id, slug, display_name, photo_url, styles, expertise, years_teaching, languages, location, country, tagline, featured, host_id, certifications, is_sample, user_id";
 
 /** Teachers for Find a teacher, featured first. */
 export async function listTeachers(f: TeacherFilters = {}, limit = 60): Promise<TeacherCardData[]> {
@@ -27,7 +27,7 @@ export async function listTeachers(f: TeacherFilters = {}, limit = 60): Promise<
   if (f.lang) q = q.contains("languages", [f.lang]);
   if (f.years) q = q.gte("years_teaching", f.years);
   const { data } = await q.order("featured", { ascending: false }).order("years_teaching", { ascending: false, nullsFirst: false }).limit(limit);
-  const all = (data ?? []) as (Omit<TeacherCardData, "checks" | "checkedOn"> & { is_sample: boolean })[];
+  const all = (data ?? []) as (Omit<TeacherCardData, "checks" | "checkedOn"> & { is_sample: boolean; user_id: string | null })[];
   const [shown, checked] = await Promise.all([onlyPublic(all), withChecks(all)]);
   const ok = new Set(shown.map((t) => t.id));
   return checked.filter((t) => ok.has(t.id));
@@ -61,11 +61,11 @@ export async function teacherOptions() {
 }
 
 /** Add the Verified badge details (certificates plus the host's passed checks). */
-export async function withChecks<T extends { host_id: string | null; certifications: Cert[] }>(list: T[]): Promise<(T & { checks: Check[]; checkedOn: string | null })[]> {
+export async function withChecks<T extends { host_id: string | null; certifications: Cert[]; user_id?: string | null; is_sample?: boolean }>(list: T[]): Promise<(T & { checks: Check[]; checkedOn: string | null })[]> {
   const hostIds = [...new Set(list.map((t) => t.host_id).filter((x): x is string => !!x))];
   const { data } = hostIds.length
     ? await admin().from("verifications").select("host_id, type, status, note, checked_at, expires_at").in("host_id", hostIds)
     : { data: [] as VerificationRow[] };
   const rows = (data ?? []) as VerificationRow[];
-  return list.map((t) => ({ ...t, ...teacherChecks(t.certifications ?? [], rows.filter((r) => r.host_id === t.host_id)) }));
+  return list.map((t) => ({ ...t, ...teacherChecks(t.certifications ?? [], rows.filter((r) => r.host_id === t.host_id), !!t.host_id && t.user_id === null && !t.is_sample) }));
 }

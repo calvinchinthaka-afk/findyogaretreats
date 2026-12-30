@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
 import { displayName, isModerator, type Viewer } from "@/lib/auth";
+import { navCounts } from "@/lib/nav-counts";
 
 type Item = { href: string; icon: string; label: string };
 
@@ -9,6 +10,7 @@ const AREAS: Record<"account" | "host" | "moderate", Item[]> = {
     { href: "/account/profile", icon: "user", label: "My profile" },
     { href: "/messages", icon: "inbox", label: "Messages" },
     { href: "/wishlist", icon: "heart", label: "Wishlist" },
+    { href: "/account/questions", icon: "chat", label: "My questions" },
     { href: "/account/settings", icon: "settings", label: "Settings" },
   ],
   host: [
@@ -16,6 +18,7 @@ const AREAS: Record<"account" | "host" | "moderate", Item[]> = {
     { href: "/host/bookings", icon: "users", label: "Bookings & guests" },
     { href: "/messages", icon: "inbox", label: "Messages" },
     { href: "/host/retreats", icon: "home", label: "Retreats" },
+    { href: "/host/teachers", icon: "user", label: "Teachers" },
     { href: "/host/venues", icon: "pin", label: "Venues & rooms" },
     { href: "/host/payouts", icon: "tag", label: "Payouts" },
     { href: "/host/verification", icon: "shield", label: "Verification" },
@@ -37,7 +40,8 @@ const AREAS: Record<"account" | "host" | "moderate", Item[]> = {
   ],
 };
 
-export function SideNav({ viewer, current, area }: { viewer: Viewer; current: string; area: keyof typeof AREAS }) {
+export async function SideNav({ viewer, current, area }: { viewer: Viewer; current: string; area: keyof typeof AREAS }) {
+  const counts = await navCounts(viewer, area);
   const name = area === "host" && viewer.host ? viewer.host.name : displayName(viewer.profile, true);
   const sub = area === "host" ? `Host · ${viewer.host?.verification_status}` : area === "moderate" ? viewer.profile.roles.filter((r) => r === "admin" || r === "moderator").join(", ") : viewer.email;
   return (
@@ -49,7 +53,7 @@ export function SideNav({ viewer, current, area }: { viewer: Viewer; current: st
         <div><strong>{name}</strong><small>{sub}</small></div>
       </div>
       {AREAS[area].map((i) => (
-        <a key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} /> {i.label}</a>
+        <a key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} /> {i.label}{counts[i.href] ? <span className="count">{counts[i.href] > 99 ? "99+" : counts[i.href]}<span className="visually-hidden"> waiting</span></span> : null}</a>
       ))}
       <hr className="divider" style={{ margin: "8px 0" }} />
       {area !== "account" && <a href="/account"><Icon name="user" /> My trips</a>}

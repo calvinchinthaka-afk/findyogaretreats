@@ -45,7 +45,7 @@ export function fromPrice(r: RetreatWithParts): number | null {
   return prices.length ? Math.min(...prices) : null;
 }
 
-export interface SearchFilters { q?: string; type?: string; month?: string; maxPrice?: number; level?: string; length?: string; sort?: string; ids?: string[]; hostId?: string }
+export interface SearchFilters { q?: string; type?: string; month?: string; maxPrice?: number; level?: string; length?: string; sort?: string; ids?: string[]; hostId?: string; country?: string }
 
 export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise<RetreatWithParts[]> {
   if (!isConfigured.supabase()) return [];
@@ -53,6 +53,7 @@ export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise
   if (f.ids?.length) q = q.in("id", f.ids);
   if (f.hostId) q = q.eq("host_id", f.hostId);
   if (f.type) q = q.contains("types", [f.type]);
+  if (f.country) q = q.eq("country", f.country);
   let words: string[] | undefined;
   if (f.q) {
     const place = placeQuery(f.q);
@@ -72,6 +73,15 @@ export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise
   else list.sort((a, b) => Number(a.is_sample) - Number(b.is_sample) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));
   return list.slice(0, limit);
 }
+
+/** How many retreats guests can see in each country. Remembered for the request. */
+export const countryCounts = cache(async (): Promise<Map<string, number>> => {
+  const out = new Map<string, number>();
+  if (!isConfigured.supabase()) return out;
+  const { data } = await admin().from("retreats").select("status, country, host:hosts(verification_status, is_sample)").eq("status", "live").limit(2000);
+  for (const r of (data ?? []) as unknown as Parameters<typeof isPublic>[0][] & { country: string | null }[]) if (r.country && isPublic(r)) out.set(r.country, (out.get(r.country) ?? 0) + 1);
+  return out;
+});
 
 /** Asked for by both the page and its title, so it is remembered for the request. */
 export const getRetreatBySlug = cache(async (slug: string): Promise<RetreatWithParts | null> => {

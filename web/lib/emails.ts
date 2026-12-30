@@ -74,6 +74,8 @@ export const notify = {
     sendEmail(to, `Updated schedule: ${title}`, p(`Your host has updated the schedule for <b>${esc(title)}</b>.`) + button(site(`/booking/${ref}/schedule`), "See the schedule")),
   newMessage: (to: string, threadId: string, about: string) =>
     sendEmail(to, `New message about ${about}`, p(`You have a new message about <b>${esc(about)}</b>.`) + button(site(`/messages/${threadId}`), "Read and reply")),
+  newAnswer: (to: string, question: string, postId: string) =>
+    sendEmail(to, "Your question has a new answer", p(`Someone answered <b>${esc(question)}</b>.`) + button(site(`/community/${postId}#answers`), "Read the answer")),
   newDates: (to: string, hostName: string, title: string, slug: string) =>
     sendEmail(to, `New dates from ${hostName}`, p(`${esc(hostName)} added new dates for <b>${esc(title)}</b>.`) + button(site(`/retreats/${slug}`), "See dates")),
   moderators: (to: string[], subject: string, path: string, line: string) => sendEmail(to, subject, p(esc(line)) + button(site(path), "Open")),

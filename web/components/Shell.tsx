@@ -1,5 +1,6 @@
 import { getViewer, isModerator } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { savedCount } from "@/lib/saves";
 import { Icon } from "./Icon";
 import { EmilyLauncher } from "./EmilyLauncher";
 
@@ -10,7 +11,7 @@ type Nav = "search" | "destinations" | "teacher-training" | "journal" | string;
 export async function Shell({ children, nav, hero = false, footer = true, bodyClass }: {
   children: React.ReactNode; nav?: Nav; hero?: boolean; footer?: boolean; bodyClass?: string;
 }) {
-  const viewer = await getViewer();
+  const [viewer, saved] = await Promise.all([getViewer(), savedCount()]);
   const cur = (k: string) => (k === nav ? { "aria-current": "page" as const } : {});
   const mod = isModerator(viewer);
   const hostLink = viewer?.host ? { href: "/host", label: "Host dashboard" } : { href: "/for-hosts", label: "For hosts" };
@@ -36,7 +37,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
             <a href="/journal" {...cur("journal")}>Journal</a>
           </nav>
           <div className="nav-right">
-            <a className="nav-pill hide-sm" href="/wishlist" aria-label="Wishlist"><Icon name="heart" /></a>
+            <a className="nav-pill nav-heart" href="/wishlist"><Icon name="heart" /><span className="visually-hidden">Wishlist</span><span className="count" data-saved-count hidden={!saved}>{saved}</span></a>
             {mod && <a className="nav-pill hide-sm" href="/moderate"><Icon name="shield" /> Moderate</a>}
             <a className="nav-pill nav-host hide-sm" href={hostLink.href}>{hostLink.label}</a>
             {viewer

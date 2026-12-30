@@ -172,8 +172,16 @@ export async function moderateCommunity(f: FormData) {
   const table = s(f, "kind") === "answer" ? "community_answers" : "community_posts";
   const status = s(f, "status");
   if (!["live", "removed"].includes(status)) redirect("/moderate/community");
-  await admin().from(table).update({ status }).eq("id", s(f, "id"));
+  const db = admin();
+  const { data: was } = await db.from(table).select("status").eq("id", s(f, "id")).maybeSingle<{ status: string }>();
+  await db.from(table).update({ status }).eq("id", s(f, "id"));
   await log(table, s(f, "id"), v.id, status);
+  // The person who asked hears about an answer once it can be read.
+  if (table === "community_answers" && status === "live" && was?.status === "flagged") {
+    const { data: a } = await db.from("community_answers").select("author_id, post:community_posts!community_answers_post_id_fkey(id, title, author_id, author:profiles!community_posts_author_id_fkey(email))").eq("id", s(f, "id")).maybeSingle();
+    const post = a?.post as unknown as { id: string; title: string; author_id: string; author: { email: string } } | undefined;
+    if (post && post.author_id !== a!.author_id) await notify.newAnswer(post.author.email, post.title, post.id);
+  }
   redirect("/moderate/community?done=1");
 }
 

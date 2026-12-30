@@ -1,20 +1,22 @@
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/auth";
-import { admin } from "@/lib/supabase/server";
 import { safePath } from "@/lib/safe-next.ts";
+import { isId, isKind } from "@/lib/saved-cookie.ts";
+import { isSaved, setSaved } from "@/lib/saves";
 
-/** Heart button: adds or removes a retreat from the signed-in guest's wishlist, then goes back. */
+/**
+ * Heart button: saves or removes a retreat, teacher or guide. No account needed.
+ * main.js sends it in the background and gets an answer; without scripts it is a plain form that goes back to the page.
+ */
 export async function POST(req: Request) {
   const form = await req.formData();
-  const retreatId = String(form.get("retreat_id") ?? "");
+  const quiet = req.headers.get("x-fyr") === "1";
+  const kind = String(form.get("kind") ?? "retreat"), id = String(form.get("id") ?? form.get("retreat_id") ?? "");
+  const ok = isKind(kind) && isId(id);
+  const asked = form.get("want");
+  const on = ok && (asked === "1" || asked === "0" ? asked === "1" : !(await isSaved(kind, id)));
+  const done = ok && (await setSaved({ kind, id }, on));
+  if (quiet) return NextResponse.json({ ok: done, saved: on, signedIn: !!(await getViewer()) }, { status: done ? 200 : 400, headers: { "Cache-Control": "no-store" } });
   const from = new URL(req.headers.get("referer") ?? "/", req.url);
-  const backRaw = String(form.get("back") ?? "") || from.pathname + from.search;
-  const back = safePath(backRaw, "/wishlist");
-  const v = await getViewer();
-  if (!v) return NextResponse.redirect(new URL(`/signin?next=${encodeURIComponent(back)}`, req.url), 303);
-  const db = admin();
-  const { data } = await db.from("wishlist_items").select("retreat_id").eq("user_id", v.id).eq("retreat_id", retreatId).maybeSingle();
-  if (data) await db.from("wishlist_items").delete().eq("user_id", v.id).eq("retreat_id", retreatId);
-  else if (/^[0-9a-f-]{36}$/.test(retreatId)) await db.from("wishlist_items").insert({ user_id: v.id, retreat_id: retreatId });
-  return NextResponse.redirect(new URL(back, req.url), 303);
+  return NextResponse.redirect(new URL(safePath(String(form.get("back") ?? "") || from.pathname + from.search, "/wishlist"), req.url), 303);
 }

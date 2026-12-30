@@ -5,6 +5,7 @@ export type { Policy, CardRegion };
 export type Role = "guest" | "host" | "teacher" | "prospective_teacher" | "moderator" | "admin";
 
 export interface Profile {
+  answers_seen_at?: string;
   id: string; email: string; roles: Role[]; first_name: string | null; last_name: string | null; photo_url: string | null;
   bio: string | null; country_of_residence: string | null; preferred_language: string; currency: string; yoga_level: string | null;
   favourite_styles: string[]; why_yoga: string | null; retreat_goals: string | null; visibility: Record<string, boolean>;
@@ -18,12 +19,20 @@ export interface GuestPrivate {
 }
 
 export interface Host {
+  social?: import("./social.ts").Social | null;
   id: string; user_id: string | null; name: string; slug: string; bio: string | null; photo_url: string | null; location: string | null;
   country: string; website: string | null; stripe_account_id: string | null; payouts_enabled: boolean;
   verification_status: "unverified" | "pending" | "verified" | "rejected" | "suspended"; trust_status: "new" | "standard" | "trusted";
   risk_score: number; commission_rate: number | null; referral_commission_rate: number | null; founding_host: boolean;
   insurance_expiry_date: string | null; review_note: string | null; is_sample: boolean; created_at: string;
   application?: import("./host-application").HostApplication;
+}
+
+export interface Teacher {
+  id: string; slug: string; user_id: string | null; host_id: string | null; is_sample: boolean; display_name: string; photo_url: string | null; styles: string[];
+  certifications: { name: string; body?: string; verified?: boolean }[]; years_teaching: number | null; languages: string[]; story: Record<string, string>;
+  location: string | null; country: string | null; expertise: string[] | null; tagline: string | null; media?: import("./teacher-media.ts").TeacherMedia | null;
+  social?: import("./social.ts").Social | null; programmes?: import("./programmes.ts").Programme[] | null;
 }
 
 export type VerificationType = "id" | "bank" | "certificate" | "insurance" | "venue_call" | "other_insurance";

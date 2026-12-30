@@ -16,6 +16,9 @@ const config: NextConfig = {
       { source: "/host-dashboard", destination: "/host", permanent: true },
       { source: "/booking.html", destination: "/search", permanent: true },
       { source: "/article", destination: "/journal", permanent: true },
+      { source: "/become-a-host", destination: "/for-hosts", permanent: false },
+      { source: "/:page(saved|favourites|favorites)", destination: "/wishlist", permanent: false },
+      { source: "/destinations/bali", destination: "/destination", permanent: false },
       { source: "/advertise", destination: "/magazine/advertise", permanent: true },
       { source: "/:page((?!offline)[a-z0-9-]+).html", destination: "/:page", permanent: true },
     ];

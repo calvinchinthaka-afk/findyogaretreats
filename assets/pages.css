@@ -239,7 +239,7 @@
 .side-nav a:hover, .side-nav button:hover { background: var(--sand); color: var(--ink); }
 .side-nav [aria-current="page"], .side-nav .on { background: var(--sage-soft); color: var(--forest); font-weight: 500; }
 .side-nav .icon { width: 19px; height: 19px; }
-.side-nav .count { margin-left: auto; background: var(--terra); color: #fff; font-size: 12px; font-weight: 500; border-radius: 999px; padding: 1px 7px; }
+.side-nav .count { position: relative; margin-left: auto; background: var(--terra); color: #fff; font-size: 12px; font-weight: 500; border-radius: 999px; padding: 1px 7px; }
 .tab-pane { display: none; }
 .tab-pane.on { display: block; }
 .pane-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
@@ -497,7 +497,7 @@
   .journal-feature { grid-template-columns: 1fr; }
   .journal-feature img { min-height: 260px; }
   .journal-feature div { padding: 0 28px 32px; }
-  .legal-layout { grid-template-columns: 1fr; gap: 20px; }
+  .legal-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .legal-nav { position: static; display: flex; flex-wrap: wrap; }
   .gift-layout { grid-template-columns: 1fr; gap: 32px; }
   .thread-list { grid-template-columns: 1fr; }

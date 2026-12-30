@@ -6,18 +6,12 @@ import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { updateHostProfile, saveTeacherStory } from "@/app/actions/host";
 import { COUNTRIES } from "@/lib/countries";
-import { langName } from "@/lib/teachers";
-import { LANGUAGES } from "@/lib/languages";
-import { STYLE_IDEAS } from "@/lib/retreat-details";
-import { TagsField, TownCountry } from "@/components/Suggest";
-import { TeacherMediaEditor } from "@/components/TeacherMediaEditor";
+import { TownCountry } from "@/components/Suggest";
+import { TeacherFields } from "@/components/TeacherFields";
+import { SocialFields } from "@/components/SocialFields";
+import type { Teacher } from "@/lib/types";
 
 export const metadata = { title: "Host profile | FindYogaRetreats", robots: { index: false } };
-
-const STORY: [string, string][] = [
-  ["started", "How did you start yoga?"], ["why", "Why do you teach?"], ["inspires", "What inspires you?"], ["style", "Your style, and what’s different about it"],
-  ["suits", "Who are your retreats for?"], ["take_home", "What do guests take home?"], ["fun_fact", "A fun fact about you"],
-];
 
 export default async function HostProfile({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const v = await requireHost("/host/profile");
@@ -25,7 +19,7 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
   const h = v.host;
   const db = admin();
   const [{ data: t }, { data: retreats }] = await Promise.all([
-    db.from("teachers").select("*").eq("user_id", v.id).maybeSingle(),
+    db.from("teachers").select("*").eq("user_id", v.id).maybeSingle<Teacher>(),
     db.from("retreats").select("images").eq("host_id", h.id),
   ]);
   const gallery = [...new Set((retreats ?? []).flatMap((r) => (r.images ?? []) as string[]))];
@@ -48,24 +42,13 @@ export default async function HostProfile({ searchParams }: { searchParams: Prom
             <div className="fld"><PhotoPicker name="photo_url" userId={v.id} initial={h.photo_url} label="Profile photo or logo" /></div>
             <div className="fld"><label htmlFor="website">Website (for our checks only, never shown to guests)</label><input id="website" name="website" defaultValue={h.website ?? ""} /></div>
             <div className="fld"><label htmlFor="bio">About you</label><textarea id="bio" name="bio" defaultValue={h.bio ?? ""} /><WriteWithEmily target="bio" field="host_bio" /><span className="hint">No contact details, social handles or links.</span></div>
+            <SocialFields initial={h.social} prefix="h_social" />
             <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save</button>
           </form>
-          <form action={saveTeacherStory} className="panel stack mt-2" style={{ maxWidth: 720 }}>
+          <form action={saveTeacherStory} className="panel stack mt-2" id="teacher-page" style={{ maxWidth: 720 }}>
             <h2>Teacher page and story</h2>
-            <p className="muted" style={{ margin: 0 }}>Your teacher page works as a “link in bio”. Answer in your own words; we only fix spelling.</p>
-            <div className="form-grid">
-              <div className="fld"><label>Name on your teacher page</label><input name="display_name" defaultValue={t?.display_name ?? [v.profile.first_name, v.profile.last_name].filter(Boolean).join(" ")} /></div>
-              <div className="fld"><label>Years teaching</label><input name="years_teaching" type="number" min={0} max={70} defaultValue={t?.years_teaching ?? ""} /></div>
-              <div className="fld"><label htmlFor="expertise">Known for</label><input id="expertise" name="expertise" defaultValue={(t?.expertise ?? []).join(", ")} placeholder="Breathwork, back care" /></div>
-              <TownCountry town={t?.location} country={t?.country} townName="teacher_location" countryName="teacher_country" />
-            </div>
-            <div className="fld"><label htmlFor="tagline">One line about you</label><input id="tagline" name="tagline" maxLength={160} defaultValue={t?.tagline ?? ""} placeholder="Slow, breath-led Hatha for people who sit all day" /><span className="hint">Shown on your card in Find a teacher.</span></div>
-            <TagsField id="teacher_styles" name="styles" label="Styles" initial={(t?.styles ?? []) as string[]} ideas={STYLE_IDEAS} placeholder="Hatha, Yin…" hint="Choose from the list, or type your own and press Enter." />
-            <TagsField id="languages" name="languages" label="Languages you teach in" initial={((t?.languages ?? ["en"]) as string[]).map(langName)} ideas={Object.values(LANGUAGES)} placeholder="English…" hint="Choose from the list, or type any other language and press Enter." />
-            <div className="fld"><PhotoPicker name="teacher_photo" userId={v.id} initial={t?.photo_url} label="Teacher photo" /></div>
-            <TeacherMediaEditor userId={v.id} gallery={gallery} initial={t?.media} />
-            <div className="fld"><label>Certificates (one per line)</label><textarea name="certifications" defaultValue={((t?.certifications ?? []) as { name: string }[]).map((c) => c.name).join("\n")} placeholder="Yoga Alliance RYT-500" /></div>
-            {STORY.map(([k, q]) => <div key={k} className="fld"><label htmlFor={`story_${k}`}>{q}</label><textarea id={`story_${k}`} name={`story_${k}`} defaultValue={(t?.story as Record<string, string> | undefined)?.[k] ?? ""} /><WriteWithEmily target={`story_${k}`} field="teacher_story" hint={q} /></div>)}
+            <p className="muted" style={{ margin: 0 }}>Your teacher page works as a “link in bio”. Answer in your own words; we only fix spelling. Do other teachers work with you? <a href="/host/teachers" style={{ textDecoration: "underline" }}>Add their pages</a>.</p>
+            <TeacherFields t={t} userId={v.id} gallery={gallery} name={[v.profile.first_name, v.profile.last_name].filter(Boolean).join(" ")} own />
             <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Save teacher page</button>
           </form>
         </main>
