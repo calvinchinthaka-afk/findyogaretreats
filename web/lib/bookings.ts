@@ -255,7 +255,7 @@ export async function rebalancePayouts(bookingId: string): Promise<void> {
       commission_pence: part(r.amount, split.commission), card_fee_pence: part(r.amount, split.cardFee), release_date: r.releaseDate,
     }))));
   }
-  if (stuck.length) await notify.moderators(await moderatorEmails(), `Money to recover: ${b.ref}`, "/moderate/bookings", `The host was already paid and Stripe couldn’t take it back. ${stuck.join(" ")}`);
+  if (stuck.length) await notify.moderators(await moderatorEmails("bookings"), `Money to recover: ${b.ref}`, "/moderate/bookings", `The host was already paid and Stripe couldn’t take it back. ${stuck.join(" ")}`);
 }
 
 /** After move_booking(): new payout dates, new reminder emails, a fresh pre-arrival form, and tell both sides. */
@@ -355,7 +355,7 @@ export async function releaseDuePayouts(): Promise<{ released: number; problems:
   const ended = (past ?? []).filter((x) => addDays((x.date as unknown as { end_date: string }).end_date, x.extra_nights ?? 0) < today());
   if (ended.length) await db.from("bookings").update({ status: "completed" }).in("id", ended.map((r) => r.id));
   if (news) {
-    await notify.moderators(await moderatorEmails(), "Payouts need attention", "/moderate/bookings", `${problems.length} payout(s) couldn’t be released. Open the bookings page for details.`);
+    await notify.moderators(await moderatorEmails("bookings"), "Payouts need attention", "/moderate/bookings", `${problems.length} payout(s) couldn’t be released. Open the bookings page for details.`);
   }
   return { released, problems };
 }
@@ -379,7 +379,7 @@ export async function runEmailJobs(): Promise<number> {
         const due = new Date(b.balance_due_date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
         ok = await notify.balanceReminder(to, b.retreat.title, b.ref, owed, due, job.type === "balance_overdue");
         if (ok && job.type === "balance_overdue") {
-          await notify.moderators(await moderatorEmails(), `Balance overdue: ${b.ref}`, "/moderate/bookings?tab=overdue", "A guest's balance is 3 days overdue.");
+          await notify.moderators(await moderatorEmails("bookings"), `Balance overdue: ${b.ref}`, "/moderate/bookings?tab=overdue", "A guest's balance is 3 days overdue.");
         }
       }
       if (!ok) throw new Error("The email service refused it"); // stays in the queue for the next hour

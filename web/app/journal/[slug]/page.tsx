@@ -9,7 +9,7 @@ import { parseArticle, otherSlug, isExampleStory, plain } from "@/lib/article.ts
 import { describe, withBrand } from "@/lib/seo.ts";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, staffCan } from "@/lib/auth";
 import { SaveButton } from "@/components/SaveButton";
 import { ShareButton } from "@/components/ShareButton";
 import { COUNTRY_PAGES, mentions, theCountry } from "@/lib/destinations.ts";
@@ -40,7 +40,7 @@ export default async function ArticlePage({ params }: Props) {
   const { slug } = await params;
   const a = await load(slug);
   if (!a) notFound();
-  if (a.status !== "published" && !isModerator(await getViewer())) notFound();
+  if (a.status !== "published" && !staffCan(await getViewer(), "magazine")) notFound();
   if (a.slug !== slug) permanentRedirect(`/journal/${a.slug}`);
   const p = parseArticle(a.body);
   const updated = p.updated && a.published_at && p.updated > a.published_at.slice(0, 10) ? p.updated : null;

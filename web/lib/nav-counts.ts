@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { admin } from "./supabase/server";
-import { isModerator, type Viewer } from "./auth";
+import { staffCan, type Viewer } from "./auth";
+import type { Area } from "./staff.ts";
 
 /** Unread messages, by conversation. The filter names the join by its alias, "thread": by table name it would be ignored. */
 export const unreadThreads = cache(async (v: Viewer): Promise<Map<string, number>> => {
@@ -22,21 +23,21 @@ const newAnswers = async (v: Viewer) => {
 /** The numbers shown next to menu items: things waiting for this person. */
 export const navCounts = cache(async (v: Viewer, area: "account" | "host" | "moderate"): Promise<Record<string, number>> => {
   const db = admin();
-  const n = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
+  const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
   const head = { count: "exact", head: true } as const;
   if (area === "moderate") {
-    if (!isModerator(v)) return {};
+    const n = (area: Area, q: () => PromiseLike<{ count: number | null }>) => (staffCan(v, area) ? count(q()) : 0);
     const [versions, checks, posts, answers, merch, contact] = await Promise.all([
-      n(db.from("retreat_versions").select("id, retreat:retreats!retreat_versions_retreat_id_fkey!inner(status)", head).eq("status", "in_review").neq("retreat.status", "archived")),
-      n(db.from("verifications").select("id", head).in("status", ["pending", "requested"]).not("type", "in", "(id,bank)")),
-      n(db.from("community_posts").select("id", head).eq("status", "flagged")), n(db.from("community_answers").select("id", head).eq("status", "flagged")),
-      n(db.from("merch_designs").select("id", head).eq("status", "approved")), n(db.from("contact_messages").select("id", head).eq("status", "new")),
+      n("retreats", () => db.from("retreat_versions").select("id, retreat:retreats!retreat_versions_retreat_id_fkey!inner(status)", head).eq("status", "in_review").neq("retreat.status", "archived")),
+      n("hosts", () => db.from("verifications").select("id", head).in("status", ["pending", "requested"]).not("type", "in", "(id,bank)")),
+      n("community", () => db.from("community_posts").select("id", head).eq("status", "flagged")), n("community", () => db.from("community_answers").select("id", head).eq("status", "flagged")),
+      n("magazine", () => db.from("merch_designs").select("id", head).eq("status", "approved")), n("messages", () => db.from("contact_messages").select("id", head).eq("status", "new")),
     ]);
     return { "/moderate": versions, "/moderate/hosts": checks, "/moderate/community": posts + answers, "/moderate/merch": merch, "/moderate/contact": contact };
   }
   const messages = unreadThreads(v).then((m) => [...m.values()].reduce((a, b) => a + b, 0));
   if (area === "host") {
-    const [m, invites] = await Promise.all([messages, n(db.from("retreat_teachers").select("retreat_id, teacher:teachers!inner(user_id)", head).eq("teacher.user_id", v.id).eq("status", "invited"))]);
+    const [m, invites] = await Promise.all([messages, count(db.from("retreat_teachers").select("retreat_id, teacher:teachers!inner(user_id)", head).eq("teacher.user_id", v.id).eq("status", "invited"))]);
     return { "/messages": m, "/host/teachers": invites };
   }
   const [m, answers] = await Promise.all([messages, newAnswers(v)]);

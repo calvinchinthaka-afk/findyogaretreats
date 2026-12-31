@@ -6,6 +6,8 @@ export type Role = "guest" | "host" | "teacher" | "prospective_teacher" | "moder
 
 export interface Profile {
   answers_seen_at?: string;
+  /** What a moderator may use. Admins can use everything (see lib/staff.ts). */
+  staff_areas?: string[];
   id: string; email: string; roles: Role[]; first_name: string | null; last_name: string | null; photo_url: string | null;
   bio: string | null; country_of_residence: string | null; preferred_language: string; currency: string; yoga_level: string | null;
   favourite_styles: string[]; why_yoga: string | null; retreat_goals: string | null; visibility: Record<string, boolean>;

@@ -4,7 +4,7 @@ import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { StatusBadge } from "@/components/StatusBadge";
 import { RefundTable } from "@/components/RefundTable";
-import { requireViewer, isModerator } from "@/lib/auth";
+import { requireViewer, staffCan } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { loadBooking, onCheckoutCompleted } from "@/lib/bookings";
 import { stripe } from "@/lib/stripe";
@@ -26,7 +26,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   const v = await requireViewer(`/booking/${ref}`);
   let b = await loadBooking({ ref });
-  if (!b || (b.guest_id !== v.id && b.host.user_id !== v.id && !isModerator(v))) redirect("/account");
+  if (!b || (b.guest_id !== v.id && b.host.user_id !== v.id && !staffCan(v, "bookings"))) redirect("/account");
 
   // Back from Stripe before the webhook arrived: confirm the payment now (safe to repeat).
   if (sp.paid && isConfigured.stripe()) {

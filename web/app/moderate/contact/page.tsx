@@ -1,13 +1,13 @@
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { markContact } from "@/app/actions/moderate";
 
 export const metadata = { title: "Contact messages | FindYogaRetreats", robots: { index: false } };
 
 export default async function ContactInbox({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("messages");
   const sp = await searchParams;
   const status = sp.status === "handled" ? "handled" : "new";
   const { data } = await admin().from("contact_messages").select("*").eq("status", status).order("created_at", { ascending: false }).limit(200);

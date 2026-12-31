@@ -1,6 +1,6 @@
 import { ModShell } from "@/components/ModShell";
 import { MerchPreview } from "@/components/MerchPreview";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { reviewMerch } from "@/app/actions/moderate";
 import { PRODUCTS, type MerchDesign } from "@/lib/merch";
@@ -8,7 +8,7 @@ import { PRODUCTS, type MerchDesign } from "@/lib/merch";
 export const metadata = { title: "Merch | FindYogaRetreats", robots: { index: false } };
 
 export default async function ModMerch({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("magazine");
   const sp = await searchParams;
   const db = admin();
   const [{ data }, { data: orders }] = await Promise.all([

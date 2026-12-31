@@ -1,6 +1,6 @@
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { requireModerator, isAdmin } from "@/lib/auth";
+import { requireArea, isAdmin } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { ConfirmWord } from "@/components/ConfirmWord";
 import { holdBooking, moderatorCancel } from "@/app/actions/moderate";
@@ -19,7 +19,7 @@ const DONE: Record<string, string> = { held: "On hold: none of its payouts will 
 const TABS = { escrow: "In escrow", hold: "On hold", overdue: "Balance overdue", paid: "Paid out" } as const;
 
 export default async function ModBookings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("bookings");
   const sp = await searchParams;
   const tab = (sp.tab ?? "escrow") as keyof typeof TABS;
   let q = admin().from("bookings")

@@ -17,7 +17,7 @@ grant usage on schema auth to anon; grant usage on schema public to anon, authen
 alter default privileges in schema public grant all on tables to anon, authenticated;
 `;
 await db.exec(stub);
-for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "migrations/0010_private_columns_and_onboarding.sql", "migrations/0011_booking_options.sql", "migrations/0012_teacher_media.sql", "migrations/0013_safer_payments.sql", "migrations/0015_fuller_checks.sql", "migrations/0016_saving_linking.sql", "seed.sql"]) {
+for (const f of ["migrations/0001_core.sql", "migrations/0002_later_phases.sql", "migrations/0003_magazine_community_merch.sql", "migrations/0004_magazine_issues.sql", "migrations/0005_teacher_directory.sql", "migrations/0007_review_items.sql", "migrations/0008_retreat_details_rooms.sql", "migrations/0010_private_columns_and_onboarding.sql", "migrations/0011_booking_options.sql", "migrations/0012_teacher_media.sql", "migrations/0013_safer_payments.sql", "migrations/0015_fuller_checks.sql", "migrations/0016_saving_linking.sql", "migrations/0017_activity_access.sql", "seed.sql"]) {
   await db.exec(readFileSync(`${dir}/${f}`, "utf8"));
   console.log("ran", f);
 }
@@ -116,4 +116,38 @@ console.log("public sees draft retreats:", (await as(other, "select count(*) fro
     if (!/permission denied/.test(msg)) throw new Error(`anon must not run ${f}: ${msg}`);
   }
   console.log("booking options: rooms, open stays, early bird, last day and moves all hold");
+}
+
+// Staff access levels and the activity log.
+{
+  const staff = "44444444-4444-4444-4444-444444444444", boss = "55555555-5555-5555-5555-555555555555";
+  await db.query("insert into auth.users values ($1,'s@x.test','{}'), ($2,'b@x.test','{}')", [staff, boss]);
+  await db.query("update profiles set roles='{guest,moderator}', staff_areas='{magazine}' where id=$1", [staff]);
+  await db.query("update profiles set roles='{guest,admin}' where id=$1", [boss]);
+  await db.exec("grant execute on all functions in schema public to authenticated;");
+  await db.query("insert into verifications (host_id, type, status) values ($1,'certificate','pending')", [d.host_id]);
+  await db.query("insert into magazine_issues (number, slug, title) values (99, 'draft-99', 'Draft')");
+  const see = async (uid, what) => (await as(uid, `select count(*)::int n from ${what}`))[0].n;
+  const expect = async (areas, want) => {
+    await db.query("update profiles set staff_areas=$2 where id=$1", [staff, areas]);
+    for (const [what, yes] of Object.entries(want)) { const n = await see(staff, what); if (n > 0 !== yes) throw new Error(`staff with ${areas}: ${what} gave ${n}`); }
+  };
+  const drafts = "magazine_issues where status='draft'";
+  await expect("{magazine}", { bookings: false, guest_private_details: false, verifications: false, [drafts]: true });
+  await expect("{bookings}", { bookings: true, guest_private_details: true, verifications: false, [drafts]: false });
+  await expect("{hosts}", { bookings: false, guest_private_details: false, verifications: true, [drafts]: false });
+  await expect("{}", { bookings: false, guest_private_details: false, verifications: false, [drafts]: false });
+  for (const t of ["bookings", "verifications", drafts]) if (!(await see(boss, t))) throw new Error(`an admin should see ${t}`);
+  // Ticks without the moderator role open nothing.
+  await db.query("update profiles set roles='{guest}', staff_areas='{bookings,hosts}' where id=$1", [staff]);
+  if (await see(staff, "verifications")) throw new Error("areas without the role must open nothing");
+  try { await db.query("update profiles set staff_areas='{money}' where id=$1", [staff]); throw new Error("unknown area was accepted"); } catch (e) { if (!/staff_areas_check/.test(e.message)) throw e; }
+
+  await db.query("insert into moderation_log (entity, entity_id, moderator_id, actor_role, host_id, action) values ('host', $1, $2, 'admin', $1, 'update')", [d.host_id, boss]);
+  await db.query("insert into moderation_log (entity, moderator_id, actor_role, action) values ('article', $1, 'admin', 'save')", [boss]);
+  for (const uid of [boss, staff, hostUser]) if (await see(uid, "moderation_log")) throw new Error("nobody may read the activity log directly");
+  await db.query("delete from profiles where id=$1", [boss]);
+  const left = await one("select count(*)::int n, count(moderator_id)::int named from moderation_log where action in ('update','save')");
+  if (left[0].n !== 2 || left[0].named !== 0) throw new Error("closing an account must keep the record and drop the name: " + JSON.stringify(left));
+  console.log("staff levels and the activity log hold");
 }

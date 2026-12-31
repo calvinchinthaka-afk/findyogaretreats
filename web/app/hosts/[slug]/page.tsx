@@ -11,7 +11,7 @@ import { RetreatCard } from "@/components/RetreatCard";
 import { admin } from "@/lib/supabase/server";
 import { env, isConfigured } from "@/lib/env";
 import { describe, withBrand } from "@/lib/seo.ts";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, staffCan } from "@/lib/auth";
 import { searchRetreats } from "@/lib/retreats";
 import { allTeachers } from "@/lib/teachers";
 import { isExampleStory } from "@/lib/article.ts";
@@ -43,7 +43,7 @@ export default async function HostProfile({ params, searchParams }: Props & { se
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const [h, v] = await Promise.all([load(slug), getViewer()]);
   if (!h) notFound();
-  const visible = h.verification_status === "verified" || h.is_sample || v?.host?.id === h.id || isModerator(v);
+  const visible = h.verification_status === "verified" || h.is_sample || v?.host?.id === h.id || staffCan(v, "retreats", "hosts");
   if (!visible || h.verification_status === "suspended") notFound();
   const db = admin();
   const [retreats, { data: checks }, { count: followers }, { data: reviews }, { data: merch }, teachers, { data: stories }] = await Promise.all([

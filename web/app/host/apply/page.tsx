@@ -77,6 +77,7 @@ export default async function Apply({ searchParams }: { searchParams: Promise<Re
             <li>I’ll keep guest messages and payments on FindYogaRetreats.</li>
           </ul>
           <label className="check"><input type="checkbox" name="agree" required /> I agree to these standards</label>
+          <p className="small muted" style={{ margin: 0 }}>We keep a record of the changes you make to your profile, listings and bookings for 12 months. Our <a href="/legal#privacy" style={{ textDecoration: "underline" }}>privacy policy</a> says more.</p>
           <button className="btn btn-primary" type="submit">Create host account</button>
           </section>
         </form>

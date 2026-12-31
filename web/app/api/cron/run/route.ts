@@ -2,6 +2,7 @@ import { env, isConfigured } from "@/lib/env";
 import { admin } from "@/lib/supabase/server";
 import { extendOpenCalendars } from "@/lib/open-calendar";
 import { expireInsurance } from "@/lib/verification";
+import { forgetOldActivity } from "@/lib/record";
 import { expireStaleCheckouts, releaseDuePayouts, runEmailJobs } from "@/lib/bookings";
 
 // Called every hour by Supabase pg_cron (see supabase/migrations/0009_scheduled_jobs.sql)
@@ -33,7 +34,8 @@ async function run(req: Request) {
   const payouts = await job("payouts", releaseDuePayouts);
   const calendars = await job("calendars", extendOpenCalendars);
   const insurance = await job("insurance", expireInsurance);
-  return Response.json({ expired, emails, calendars, insurance, ...payouts, failed }, { status: failed.length ? 500 : 200 });
+  const forgotten = await job("activity log", forgetOldActivity);
+  return Response.json({ expired, emails, calendars, insurance, forgotten, ...payouts, failed }, { status: failed.length ? 500 : 200 });
 }
 
 export const POST = run;

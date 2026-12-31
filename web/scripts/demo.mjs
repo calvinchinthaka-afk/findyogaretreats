@@ -40,7 +40,7 @@ export async function runDemo(db, password) {
   // ---------------------------------------------------------------------------
   const PEOPLE = [
     { key: "admin", first: "Anna", last: "Clarke", country: "GB", roles: ["guest", "admin"] },
-    { key: "moderator", first: "Marcus", last: "Bell", country: "GB", roles: ["guest", "moderator"] },
+    { key: "moderator", first: "Marcus", last: "Bell", country: "GB", roles: ["guest", "moderator"], areas: ["retreats", "hosts", "bookings", "community", "magazine", "messages"] },
     { key: "host1", first: "Sari", last: "Dewi", country: "ID", roles: ["guest", "host", "teacher"], host: "bali-jungle" },
     { key: "host2", first: "Inês", last: "Costa", country: "PT", roles: ["guest", "host", "teacher"], host: "algarve-ocean" },
     { key: "host3", first: "Eleni", last: "Markou", country: "GR", roles: ["guest", "host", "teacher"], host: "corfu-women" },
@@ -63,7 +63,7 @@ export async function runDemo(db, password) {
     if (user) await must(db.auth.admin.updateUserById(user.id, { ...(password ? { password } : {}), user_metadata: meta }), `update ${email}`);
     else user = (await must(db.auth.admin.createUser({ email, ...(password ? { password } : {}), email_confirm: true, user_metadata: meta }), `create ${email}`)).user;
     await must(db.from("profiles").upsert({
-      id: user.id, email, first_name: p.first, last_name: p.last, country_of_residence: p.country, roles: p.roles ?? ["guest"],
+      id: user.id, email, first_name: p.first, last_name: p.last, country_of_residence: p.country, roles: p.roles ?? ["guest"], staff_areas: p.areas ?? [],
       yoga_level: p.level ?? null, bio: p.bio ?? null, why_yoga: p.why || null, retreat_goals: p.goals ?? null, favourite_styles: p.styles ?? [],
       photo_url: null, visibility: p.pub ? { profile: true, bio: true, yoga_level: true, favourite_styles: true, why_yoga: true, retreat_goals: true } : {},
     }), `profile ${email}`);

@@ -15,7 +15,7 @@ import { countryHref, theCountry } from "@/lib/destinations.ts";
 import { getRetreatBySlug, roomsLeft, searchRetreats, fromPrice, isPublic, isBookable, TYPE_LABEL } from "@/lib/retreats";
 import { Character, SectionNav, Accommodation, Included, Extras, Programme, Food, Team, Location, Travel, Faqs, WhyBook, MoreFromHost } from "@/components/RetreatSections";
 import { ageText, groupText, levelText, videoEmbed, GUESTS, type RetreatDetails } from "@/lib/retreat-details";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, staffCan } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { askHost } from "@/app/actions/messages";
 import { dateRange, longDate, money, POLICY_LABEL } from "@/lib/format";
@@ -57,7 +57,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
   const [r, viewer] = await Promise.all([getRetreatBySlug(slug), getViewer()]);
   if (!r) notFound();
   const isOwner = !!viewer?.host && viewer.host.id === r.host_id;
-  if (!isPublic(r) && !isOwner && !isModerator(viewer)) notFound();
+  if (!isPublic(r) && !isOwner && !staffCan(viewer, "retreats", "hosts")) notFound();
 
   const db = admin();
   const d = ((r as unknown as { details?: RetreatDetails }).details ?? {}) as RetreatDetails;

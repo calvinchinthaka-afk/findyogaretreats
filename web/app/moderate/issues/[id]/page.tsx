@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { MagUpload } from "@/components/MagUpload";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { saveIssue, setPdf, addPage, savePage, publishIssue } from "@/app/actions/issues";
 import { LAYOUTS, type Issue, type PageContent, type PageLayout } from "@/lib/magazine";
@@ -23,7 +23,7 @@ const LABEL: Record<string, string> = {
 const LONG = new Set(["body", "items", "coverlines", "quote"]);
 
 export default async function EditIssue({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("magazine");
   const { id } = await params;
   const sp = await searchParams;
   const db = admin();

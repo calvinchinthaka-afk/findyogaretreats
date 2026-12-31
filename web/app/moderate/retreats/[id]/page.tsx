@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
+import { ActivityList } from "@/components/ActivityList";
+import { findActivity } from "@/lib/activity-data";
 import { admin } from "@/lib/supabase/server";
 import { getRetreatById, TYPE_LABEL } from "@/lib/retreats";
 import { reviewVersion, manageListing } from "@/app/actions/moderate";
@@ -26,7 +28,7 @@ const show = (k: keyof RetreatContent, val: unknown) => {
 };
 
 export default async function ReviewRetreat({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("retreats");
   const { id } = await params;
   const sp = await searchParams;
   const r = await getRetreatById(id);
@@ -46,7 +48,7 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
   const extraPhotos = [...new Map([...(nd.team ?? []).map((t) => [t.photo, t.name]), ...(nd.food_photos ?? []).map((u) => [u, "Food"]), ...(nd.program ?? []).map((x) => [x.photo, x.title])].filter((x): x is [string, string] => !!x[0]))];
   const soon = r.dates.filter((d) => d.start_date > today());
   const live = isPublished(r) ? (r as unknown as RetreatContent) : null;
-  const { data: history } = await db.from("moderation_log").select("action, note, created_at").eq("entity", "retreat").eq("entity_id", id).order("created_at", { ascending: false }).limit(20);
+  const history = await findActivity(v, { item: id }, { size: 20 });
   return (
     <ModShell viewer={v} current="/moderate/retreats">
       <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}><a href={`/moderate/hosts/${r.host_id}`}>{r.host.name}</a> · host {r.host.verification_status}</p><h1>{ver?.content.title ?? r.title}</h1>
@@ -135,7 +137,7 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
         {(r.booking_options?.extras ?? []).length > 0 && <p className="small"><b>Sold with the booking:</b> {r.booking_options!.extras!.map((x) => `${x.name} (${money(x.price_pence)} per ${x.per})`).join(", ")}</p>}
       </div>
       {list.length > 1 && <div className="panel mt-2"><h2>Versions</h2><ul className="timeline">{list.map((x) => <li key={x.id}><a href={`?version=${x.id}`}>{new Date(x.created_at).toLocaleString("en-GB")}</a><StatusBadge status={x.status} /></li>)}</ul></div>}
-      {(history ?? []).length > 0 && <div className="panel mt-2"><h2>History</h2><ul className="timeline">{(history ?? []).map((h, i) => <li key={i}><span>{h.action}{h.note ? `: ${h.note}` : ""}</span><span className="muted">{new Date(h.created_at).toLocaleDateString("en-GB")}</span></li>)}</ul></div>}
+      {history.rows.length > 0 && <div className="panel mt-2"><h2>History</h2><ActivityList viewer={v} rows={history.rows} /></div>}
     </ModShell>
   );
 }

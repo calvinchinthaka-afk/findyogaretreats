@@ -1,5 +1,6 @@
 import { Icon } from "./Icon";
-import { displayName, isModerator, type Viewer } from "@/lib/auth";
+import { displayName, isAdmin, isModerator, staffAreas, type Viewer } from "@/lib/auth";
+import { opens } from "@/lib/staff.ts";
 import { navCounts } from "@/lib/nav-counts";
 
 type Item = { href: string; icon: string; label: string };
@@ -36,12 +37,16 @@ const AREAS: Record<"account" | "host" | "moderate", Item[]> = {
     { href: "/moderate/magazine", icon: "edit", label: "Journal" },
     { href: "/moderate/merch", icon: "gift", label: "Merch" },
     { href: "/moderate/contact", icon: "mail", label: "Contact messages" },
-    { href: "/moderate/team", icon: "user", label: "Team" },
+    { href: "/moderate/activity", icon: "clock", label: "Activity log" },
+    { href: "/moderate/team", icon: "user", label: "Team & access" },
   ],
 };
 
 export async function SideNav({ viewer, current, area }: { viewer: Viewer; current: string; area: keyof typeof AREAS }) {
   const counts = await navCounts(viewer, area);
+  // Staff only see the areas an admin has ticked for them.
+  const boss = isAdmin(viewer), areas = staffAreas(viewer);
+  const items = area === "moderate" ? AREAS.moderate.filter((i) => opens(i.href, areas, boss)).map((i) => (i.href === "/moderate/activity" && !boss ? { ...i, label: "My activity" } : i)) : AREAS[area];
   const name = area === "host" && viewer.host ? viewer.host.name : displayName(viewer.profile, true);
   const sub = area === "host" ? `Host · ${viewer.host?.verification_status}` : area === "moderate" ? viewer.profile.roles.filter((r) => r === "admin" || r === "moderator").join(", ") : viewer.email;
   return (
@@ -52,7 +57,7 @@ export async function SideNav({ viewer, current, area }: { viewer: Viewer; curre
         )}
         <div><strong>{name}</strong><small>{sub}</small></div>
       </div>
-      {AREAS[area].map((i) => (
+      {items.map((i) => (
         <a key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}><Icon name={i.icon} /> {i.label}{counts[i.href] ? <span className="count">{counts[i.href] > 99 ? "99+" : counts[i.href]}<span className="visually-hidden"> waiting</span></span> : null}</a>
       ))}
       <hr className="divider" style={{ margin: "8px 0" }} />

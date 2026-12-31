@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
-import { requireViewer, isModerator } from "@/lib/auth";
+import { requireViewer, staffCan } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { reply } from "@/app/actions/messages";
 import type { Host } from "@/lib/types";
@@ -17,7 +17,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
   if (!t) redirect("/messages");
   const host = t.host as Host;
   const isGuest = t.guest_id === v.id, isHost = host.user_id === v.id;
-  if (!isGuest && !isHost && !isModerator(v)) redirect("/messages");
+  if (!isGuest && !isHost && !staffCan(v, "messages")) redirect("/messages");
   const { data: msgs } = await db.from("messages").select("*").eq("thread_id", id).order("created_at");
   if (isGuest || isHost) await db.from("messages").update({ read_at: new Date().toISOString() }).eq("thread_id", id).neq("sender_id", v.id).is("read_at", null);
   const guest = t.guest as { first_name: string | null; email: string };
@@ -32,7 +32,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
           {sp.error && <p className="notice error">Please write a message.</p>}
           {sp.blocked && <p className="notice error"><b>Message not sent.</b> To keep everyone safe, phone numbers, emails, links and social handles can only be shared after a booking is confirmed. Please keep the conversation here.</p>}
           <div className="msgs-box">
-            {(msgs ?? []).filter((m) => !m.blocked_content || m.sender_id === v.id || isModerator(v)).map((m) => (
+            {(msgs ?? []).filter((m) => !m.blocked_content || m.sender_id === v.id || staffCan(v, "messages")).map((m) => (
               <div key={m.id} className={`msg ${m.sender_id === v.id ? "me" : "them"}${m.blocked_content ? " blocked" : ""}`}>
                 {m.body}{m.blocked_content && <em className="small"> · Not delivered: contains contact details</em>}<small>{new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>
               </div>

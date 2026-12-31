@@ -18,7 +18,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { SocialLinks } from "@/components/SocialLinks";
 import type { Teacher } from "@/lib/types";
 import { langName, onlyPublic, withChecks } from "@/lib/teachers";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, staffCan } from "@/lib/auth";
 import { VerifiedBadge, NameWithBadge } from "@/components/VerifiedBadge";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -59,7 +59,7 @@ export default async function TeacherPage({ params }: Props) {
     t.host_id ? db.from("hosts").select("name, slug, verification_status, is_sample, user_id").eq("id", t.host_id).maybeSingle<{ name: string; slug: string; verification_status: string; is_sample: boolean; user_id: string | null }>() : { data: null },
   ]);
   const isLive = shown.length > 0;
-  if (!isLive) { const viewer = await getViewer(); if (!viewer || (viewer.id !== t.user_id && viewer.id !== host?.user_id && !isModerator(viewer))) notFound(); }
+  if (!isLive) { const viewer = await getViewer(); if (!viewer || (viewer.id !== t.user_id && viewer.id !== host?.user_id && !staffCan(viewer, "retreats", "hosts"))) notFound(); }
   const { photos, videos } = shownMedia(t.media);
   const first = t.display_name.split(" ")[0];
   const showHost = host && (host.verification_status === "verified" || host.is_sample) ? host : null;

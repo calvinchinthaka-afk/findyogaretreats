@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { ScheduleView } from "@/components/ScheduleView";
 import { draftSchedule } from "@/lib/schedule.ts";
-import { requireViewer, isModerator } from "@/lib/auth";
+import { requireViewer, staffCan } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { loadSchedule } from "@/lib/schedule-data";
 import { dateRange } from "@/lib/format";
@@ -16,7 +16,7 @@ export default async function PrintSchedule({ params, searchParams }: { params: 
   const s = await loadSchedule(dateId);
   if (!s) redirect("/account");
   const guest = (await admin().from("bookings").select("id").eq("retreat_date_id", dateId).eq("guest_id", v.id).in("status", ["confirmed", "completed"]).limit(1).maybeSingle()).data;
-  if (v.host?.id !== s.hostId && !guest && !isModerator(v)) redirect("/account");
+  if (v.host?.id !== s.hostId && !guest && !staffCan(v, "bookings")) redirect("/account");
   if (guest && !s.schedule?.published_at && v.host?.id !== s.hostId) redirect("/account");
   const format = (["fold2", "fold3", "booklet"].includes(sp.format ?? "") ? sp.format : "fold2") as "fold2" | "fold3" | "booklet";
   const page = format === "booklet" ? "A5 portrait" : "A4 landscape";

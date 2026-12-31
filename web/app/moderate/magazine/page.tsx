@@ -1,7 +1,7 @@
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { KIND_LABEL } from "@/components/Article";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { saveArticle, setArticleStatus } from "@/app/actions/moderate";
 import { ShareButton } from "@/components/ShareButton";
@@ -10,7 +10,7 @@ export const metadata = { title: "Magazine | FindYogaRetreats", robots: { index:
 type A = { id: string; slug: string; title: string; excerpt: string | null; body: string; cover_url: string | null; kind: string; author_name: string | null; host_id: string | null; status: string; featured: boolean; published_at: string | null };
 
 export default async function ModMagazine({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("magazine");
   const sp = await searchParams;
   const db = admin();
   const [{ data }, { data: hosts }] = await Promise.all([db.from("articles").select("*").order("created_at", { ascending: false }), db.from("hosts").select("id, name").order("name")]);

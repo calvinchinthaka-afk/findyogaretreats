@@ -1,5 +1,5 @@
 import { ModShell } from "@/components/ModShell";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { moderateCommunity } from "@/app/actions/moderate";
 import { scanText } from "@/lib/scan.ts";
@@ -7,7 +7,7 @@ import { scanText } from "@/lib/scan.ts";
 export const metadata = { title: "Community moderation | FindYogaRetreats", robots: { index: false } };
 
 export default async function ModCommunity({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("community");
   const sp = await searchParams;
   const db = admin();
   const [{ data: posts }, { data: answers }, { data: reports }] = await Promise.all([

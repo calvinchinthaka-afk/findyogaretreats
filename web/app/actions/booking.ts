@@ -4,11 +4,13 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
 import { getViewer, isAdmin } from "@/lib/auth";
+import { hostDid, staffDid } from "@/lib/record";
+import { change } from "@/lib/activity.ts";
 import { env } from "@/lib/env";
 import { getRetreatBySlug, getRetreatById, isBookable } from "@/lib/retreats";
 import { chosenExtras, chosenNights, moveBlock } from "@/lib/booking-options.ts";
 import { moveOptions } from "@/lib/moves";
-import { addDays, today } from "@/lib/format";
+import { addDays, dateRange, today } from "@/lib/format";
 import { BALANCE_DAYS, quote } from "@/lib/pricing.ts";
 import { loadBooking, newRef, startCheckout, cancelBooking, afterMove, releaseOwnHold } from "@/lib/bookings";
 
@@ -79,15 +81,17 @@ export async function payBalance(formData: FormData) {
 }
 
 export async function guestCancel(formData: FormData) {
-  const { b } = await bookingFor(String(formData.get("ref")), "guest");
+  const { v, b } = await bookingFor(String(formData.get("ref")), "guest");
   if (formData.get("confirm") !== "yes") redirect(`/booking/${b.ref}?error=confirm`);
   try { await cancelBooking(b, "guest"); } catch (e) { redirect(`/booking/${b.ref}?error=${encodeURIComponent((e as Error).message)}`); }
+  // An admin can do this for a guest. What guests do themselves isn't part of the activity log.
+  if (b.guest_id !== v.id) await staffDid(v, { entity: "booking", id: b.id, action: "guest_cancel", label: b.ref, hostId: b.host_id });
   redirect(`/booking/${b.ref}?cancelled=1`);
 }
 
 /** Moves a booking to another date of the same retreat, once, at the same price. */
 export async function guestMove(formData: FormData) {
-  const { b } = await bookingFor(String(formData.get("ref")), "guest");
+  const { v, b } = await bookingFor(String(formData.get("ref")), "guest");
   const bad = (msg: string): never => redirect(`/booking/${b.ref}?error=${encodeURIComponent(msg)}#move`);
   const r = await getRetreatById(b.retreat_id);
   const stop = moveBlock(b, b.date.start_date, r?.booking_options, today());
@@ -99,15 +103,18 @@ export async function guestMove(formData: FormData) {
   const { error } = await admin().rpc("move_booking", { p_booking: b.id, p_date: to!.id, p_balance_due: due });
   if (error) bad(/not_enough/.test(error.message) ? "Those places were just taken. Please choose another date." : "We couldn’t move your booking. Please try again, or message your host.");
   await afterMove(b.id);
+  if (b.guest_id !== v.id) await staffDid(v, { entity: "booking", id: b.id, action: "guest_move", label: b.ref, hostId: b.host_id, changes: change("Dates", dateRange(b.date.start_date, b.date.end_date), dateRange(to!.start_date, to!.end_date)) });
   redirect(`/booking/${b.ref}?moved=1`);
 }
 
 export async function hostCancel(formData: FormData) {
-  const { b } = await bookingFor(String(formData.get("ref")), "host");
+  const { v, b } = await bookingFor(String(formData.get("ref")), "host");
   const reason = String(formData.get("reason") || "").trim();
   if (!reason) redirect(`/host/bookings?error=${encodeURIComponent("Please give the guest a reason.")}`);
   if (String(formData.get("confirm_word") ?? "").trim().toUpperCase() !== "CANCEL") redirect(`/host/bookings?error=${encodeURIComponent("Nothing was cancelled. Type CANCEL in the box to confirm.")}`);
   try { await cancelBooking(b, "host", reason); } catch (e) { redirect(`/host/bookings?error=${encodeURIComponent((e as Error).message)}`); }
+  const did = { entity: "booking", id: b.id, action: "host_cancel", label: b.ref, note: reason };
+  if (b.host.user_id === v.id) await hostDid({ ...v, host: b.host }, did); else await staffDid(v, { ...did, hostId: b.host_id });
   redirect("/host/bookings?done=cancel");
 }
 

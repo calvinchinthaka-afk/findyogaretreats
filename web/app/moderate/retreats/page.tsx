@@ -1,13 +1,13 @@
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 
 export const metadata = { title: "Retreats | FindYogaRetreats", robots: { index: false } };
 const STATUSES = ["all", "in_review", "live", "changes_needed", "draft", "archived"];
 
 export default async function AllRetreats({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("retreats");
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status ?? "") ? sp.status! : "all";
   let q = admin().from("retreats").select("id, slug, title, status, is_sample, updated_at, host:hosts(name)").order("updated_at", { ascending: false }).limit(300);

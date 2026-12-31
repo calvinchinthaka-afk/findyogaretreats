@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { requireModerator } from "@/lib/auth";
+import { isAdmin, requireArea } from "@/lib/auth";
+import { ActivityList } from "@/components/ActivityList";
+import { findActivity } from "@/lib/activity-data";
 import { admin } from "@/lib/supabase/server";
 import { checkVerification, recordVenueCall, updateHost } from "@/app/actions/moderate";
 import { CHECKS } from "@/lib/verification";
@@ -16,18 +18,19 @@ const OTHER = { type: "other_insurance" as const, title: "Other insurance (optio
 export const metadata = { title: "Host | FindYogaRetreats", robots: { index: false } };
 
 export default async function HostReview({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("hosts");
   const { id } = await params;
   const sp = await searchParams;
   const db = admin();
   const { data: h } = await db.from("hosts").select("*, profile:profiles!hosts_user_id_fkey(email, first_name, last_name)").eq("id", id).maybeSingle();
   if (!h) redirect("/moderate/hosts");
   const host = h as Host & { profile: { email: string; first_name: string | null; last_name: string | null } | null };
-  const [{ data: vers }, { data: retreats }, { count: cancels }, { data: teachers }] = await Promise.all([
+  const [{ data: vers }, { data: retreats }, { count: cancels }, { data: teachers }, activity] = await Promise.all([
     db.from("verifications").select("*").eq("host_id", id).order("created_at", { ascending: false }),
     db.from("retreats").select("id, title, status").eq("host_id", id),
     db.from("bookings").select("id", { count: "exact", head: true }).eq("host_id", id).eq("cancelled_by", "host"),
     db.from("teachers").select("id, slug, display_name, user_id, social").eq("host_id", id).order("created_at"),
+    findActivity(v, { host: id }, { size: 8 }),
   ]);
   const list = (vers ?? []) as Verification[];
   // Signed links to private documents, valid for 10 minutes.
@@ -61,8 +64,10 @@ export default async function HostReview({ params, searchParams }: { params: Pro
         <form action={updateHost} className="panel mod-actions">
           <h2>Settings</h2>
           <input type="hidden" name="id" value={host.id} />
+          {isAdmin(v) ? <>
           <div className="fld"><label>Commission % (blank = {Math.round(env.rates.commission * 100)}%)</label><input name="commission" type="number" step={0.5} min={0} max={50} defaultValue={pct(host.commission_rate)} /></div>
           <div className="fld"><label>Referral commission % (blank = {Math.round(env.referralCommissionRate * 100)}%)</label><input name="referral" type="number" step={0.5} min={0} max={50} defaultValue={pct(host.referral_commission_rate)} /></div>
+          </> : <p className="small muted" style={{ margin: 0 }}>Commission is {pct(host.commission_rate) || Math.round(env.rates.commission * 100)}%. Only admins can change it.</p>}
           <div className="fld"><label>Trust level</label><select name="trust_status" defaultValue={host.trust_status}><option value="new">New (shows “New” label)</option><option value="standard">Standard</option><option value="trusted">Trusted</option></select></div>
           <label className="check"><input type="checkbox" name="founding" defaultChecked={host.founding_host} /> Founding host</label>
           <div className="fld"><label>Note (needed to suspend; sent to the host)</label><textarea name="note" defaultValue={host.review_note ?? ""} /></div>
@@ -71,6 +76,11 @@ export default async function HostReview({ params, searchParams }: { params: Pro
             ? <button className="btn btn-outline" name="action" value="reinstate">Reinstate</button>
             : <button className="btn btn-outline" name="action" value="suspend" style={{ color: "#a3431f" }}>Suspend (hides all listings)</button>}
         </form>
+      </div>
+      <div className="panel mt-2">
+        <h2>Activity</h2>
+        <ActivityList viewer={v} rows={activity.rows} host />
+        {activity.total > activity.rows.length && <p className="mt-2"><a className="btn btn-outline btn-sm" href={`/moderate/activity?person=h:${host.id}&when=year`}>See all {activity.total} actions</a></p>}
       </div>
       <div className="panel mt-2">
         <h2>Verification checks</h2>

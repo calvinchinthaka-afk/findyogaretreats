@@ -4,7 +4,7 @@ import { Shell } from "@/components/Shell";
 import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
 import { IssueView } from "@/components/IssueView";
 import { describe, withBrand } from "@/lib/seo.ts";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, staffCan } from "@/lib/auth";
 import { loadIssue, publishedIssues } from "@/lib/magazine";
 
 type Props = { params: Promise<{ issue: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function IssuePage({ params, searchParams }: Props) {
   const { issue: slug } = await params;
   const sp = await searchParams;
-  const moderator = isModerator(await getViewer());
+  const moderator = staffCan(await getViewer(), "magazine");
   const loaded = await loadIssue(slug, moderator);   // moderators can preview drafts
   if (!loaded) notFound();
   const { issue, pages } = loaded;

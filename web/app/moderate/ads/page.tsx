@@ -1,6 +1,6 @@
 import { ModShell } from "@/components/ModShell";
 import { MagUpload } from "@/components/MagUpload";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { saveAd } from "@/app/actions/issues";
 import { money } from "@/lib/format";
@@ -10,7 +10,7 @@ const STATUS = ["enquiry", "booked", "ready", "live", "declined"];
 const SIZE: Record<string, string> = { full: "Full page", half: "Half page", inside_cover: "Inside cover", back_cover: "Back cover" };
 
 export default async function AdsDesk({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const v = await requireModerator();
+  const v = await requireArea("magazine");
   const sp = await searchParams;
   const db = admin();
   const [{ data: ads }, { data: issues }] = await Promise.all([

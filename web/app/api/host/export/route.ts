@@ -1,4 +1,6 @@
 import { getViewer } from "@/lib/auth";
+import { hostDid } from "@/lib/record";
+import { dateRange } from "@/lib/format";
 import { loadBoard, type BoardGuest } from "@/lib/board";
 
 /** Guest sheet as CSV (opens in Excel / Google Sheets). */
@@ -8,6 +10,7 @@ export async function GET(req: Request) {
   const b = await loadBoard(v.host.id, new URL(req.url).searchParams.get("date") ?? "");
   if (!b) return new Response("Not found", { status: 404 });
   const board = b;
+  await hostDid({ ...v, host: v.host }, { entity: "schedule", id: b.dateId, action: "download", label: `${b.retreatTitle}, ${dateRange(b.start, b.end)}`, note: `${b.guests.length} booking${b.guests.length === 1 ? "" : "s"}` });
   const room = (id: string | null) => board.rooms.find((r) => r.id === id)?.name ?? "";
   const cols: [string, (g: BoardGuest) => unknown][] = [
     ["Name", (g) => g.name], ["Country", (g) => g.country], ["Guests", (g) => g.guests], ["Room choice", (g) => g.roomChoice], ["Added", (g) => g.extras.join(", ")], ["Room", (g) => room(g.roomId)],

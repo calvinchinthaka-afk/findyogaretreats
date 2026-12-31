@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { admin } from "@/lib/supabase/server";
 import { getViewer, requireHost, moderatorEmails } from "@/lib/auth";
 import { notify } from "@/lib/emails";
+import { hostDid } from "@/lib/record";
+import { change } from "@/lib/activity.ts";
 import { designsFor, PRODUCTS } from "@/lib/merch";
 import { scanText } from "@/lib/scan.ts";
 
@@ -17,6 +19,7 @@ export async function optInMerch() {
   const { data: kept } = await db.from("merch_designs").select("product").eq("host_id", v.host.id);
   const fresh = Object.entries(designs).filter(([product]) => !kept?.some((k) => k.product === product));
   if (fresh.length) await db.from("merch_designs").insert(fresh.map(([product, design]) => ({ host_id: v.host.id, template: "auto-1", product, design, price_pence: PRODUCTS[product].price })));
+  if (fresh.length) await hostDid(v, { entity: "merch", action: "create", label: v.host.name });
   redirect("/host/merch?created=1");
 }
 
@@ -30,7 +33,10 @@ export async function updateDesign(f: FormData) {
   if (m?.host_id !== v.host.id) redirect("/host/merch");
   const approve = f.get("intent") === "approve";
   await db.from("merch_designs").update({ design: { ...(m!.design as object), line1, line2 }, host_approved: approve, status: approve ? "approved" : "draft" }).eq("id", id);
-  if (approve) await notify.moderators(await moderatorEmails(), `Merch design to check: ${v.host.name}`, "/moderate/merch", "A host approved a merch design. Please check it before it goes on sale.");
+  const was = m!.design as { line1?: string; line2?: string };
+  const changes = [...change("First line", was.line1, line1), ...change("Second line", was.line2, line2)];
+  if (approve || changes.length) await hostDid(v, { entity: "merch", id, action: approve ? "approve" : "edit", label: v.host.name, changes, merge: !approve });
+  if (approve) await notify.moderators(await moderatorEmails("magazine"), `Merch design to check: ${v.host.name}`, "/moderate/merch", "A host approved a merch design. Please check it before it goes on sale.");
   redirect("/host/merch?saved=1");
 }
 

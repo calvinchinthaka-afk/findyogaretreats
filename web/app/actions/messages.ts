@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { admin } from "@/lib/supabase/server";
-import { getViewer, isModerator, moderatorEmails } from "@/lib/auth";
+import { getViewer, staffCan, moderatorEmails } from "@/lib/auth";
+import { hostDid, staffDid } from "@/lib/record";
 import { notify } from "@/lib/emails";
 import { scanText } from "@/lib/scan.ts";
 import type { Host } from "@/lib/types";
@@ -28,7 +29,7 @@ async function post(threadId: string, senderId: string, text: string, host: Host
     await db.from("risk_signals").insert({ host_id: host.id, signal_type: "contact_details_in_message", weight: 10, detail: { flags } });
     await db.from("hosts").update({ risk_score: Number(host.risk_score) + 10 }).eq("id", host.id);
     const { count: repeats } = await db.from("risk_signals").select("id", { count: "exact", head: true }).eq("host_id", host.id).eq("signal_type", "contact_details_in_message");
-    if ((repeats ?? 0) >= 3) await notify.moderators(await moderatorEmails(), `Repeated contact details: ${host.name}`, `/moderate/hosts/${host.id}`, "A host has tried to share contact details before booking 3 or more times.");
+    if ((repeats ?? 0) >= 3) await notify.moderators(await moderatorEmails("hosts"), `Repeated contact details: ${host.name}`, `/moderate/hosts/${host.id}`, "A host has tried to share contact details before booking 3 or more times.");
   }
   if (!blocked) await db.from("threads").update({ last_message_at: new Date().toISOString() }).eq("id", threadId);
   return blocked;
@@ -65,8 +66,12 @@ export async function reply(formData: FormData) {
   if (!t) redirect("/messages");
   const host = t.host as Host;
   const isGuest = t.guest_id === v.id, isHost = host.user_id === v.id;
-  if (!isGuest && !isHost && !isModerator(v)) redirect("/messages");
+  if (!isGuest && !isHost && !staffCan(v, "messages")) redirect("/messages");
   const blocked = await post(t.id, v.id, text.data, host, t.guest_id);
+  // That someone replied is recorded. What was said stays in the conversation.
+  const did = { entity: "thread", id: t.id as string, action: "reply", merge: true };
+  if (isHost && !isGuest) await hostDid({ ...v, host }, { ...did, label: "a guest" });
+  else if (!isGuest) await staffDid(v, { ...did, action: "wrote", label: "a guest and their host", hostId: host.id });
   if (!blocked) await notify.newMessage(await emailOf(isGuest ? host.user_id : t.guest_id), t.id, t.subject);
   redirect(`/messages/${t.id}${blocked ? "?blocked=1" : ""}`);
 }

@@ -467,3 +467,45 @@ a.badge { color: inherit; text-decoration: underline; text-underline-offset: 3px
 @media (max-width: 900px) { .host-top { grid-template-columns: minmax(0, 1fr); } }
 .host-auth p { overflow-wrap: anywhere; }
 @media (max-width: 360px) { .host-auth { padding: 22px 18px; } .host-auth .seg button, .host-auth .seg a { padding-left: 8px; padding-right: 8px; } .prose code { overflow-wrap: anywhere; } }
+
+/* Activity log: who did what, when, and before and after */
+.activity section, .team-list > section { scroll-margin-top: 90px; }
+.activity section { padding: 0; }
+.activity h3 { margin: 30px 0 4px; font-size: 19px; }
+.activity section:first-child h3 { margin-top: 10px; }
+.activity ol { list-style: none; margin: 0; padding: 0; }
+.activity ol > li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; }
+.activity ol > li:last-child { border: 0; }
+.activity time { color: var(--ink-3); font-variant-numeric: tabular-nums; line-height: 1.6; }
+.activity p { margin: 0; line-height: 1.6; }
+.activity p > .badge { margin-left: 4px; }
+.activity p > a { text-decoration: underline; text-underline-offset: 3px; font-weight: 500; display: inline-block; padding: 4px 0; }
+.act-note { white-space: pre-line; border-left: 2px solid var(--line); padding-left: 12px; margin-top: 6px !important; color: var(--ink-2); }
+.activity details { margin-top: 2px; }
+.activity summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; font-size: 14.5px; }
+.act-changes { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 10px; font-size: 14.5px; }
+.act-changes li { display: grid; gap: 2px; padding: 10px 14px; background: var(--sand); border-radius: var(--radius-sm); min-width: 0; }
+.act-changes b { font-weight: 500; }
+.act-changes .was { color: var(--ink-3); text-decoration: line-through; text-decoration-color: #a9b1b3; }
+.act-changes .now { color: var(--ink); }
+.act-filter { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px 16px; align-items: end; padding: 20px; }
+.act-filter:not(:has(#who)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.act-filter .fld { margin: 0; min-width: 0; }
+.act-filter select, .act-filter input { height: 48px; padding-top: 0; padding-bottom: 0; }
+@media (max-width: 1080px) { .act-filter, .act-filter:not(:has(#who)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 560px) { .act-filter, .act-filter:not(:has(#who)) { grid-template-columns: minmax(0, 1fr); } .activity ol > li { grid-template-columns: 46px minmax(0, 1fr); gap: 4px 10px; } }
+
+/* Team and access */
+.team-list { display: grid; gap: 16px; }
+.team-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px 16px; margin-bottom: 14px; }
+.team-head > div { min-width: 0; overflow-wrap: anywhere; }
+.team-head h2 { margin: 0; } .team-head p { margin: 0; }
+.team-edit > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; margin-top: 6px; }
+.team-edit .fld { max-width: 460px; }
+.staff-areas { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
+.staff-areas legend { padding: 0; margin: 0 0 10px; font-weight: 500; font-size: 14.5px; }
+.staff-areas label { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; }
+.staff-areas label:has(:checked) { border-color: var(--forest); background: var(--sand); }
+.staff-areas input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--forest); }
+.staff-areas b { display: block; font-weight: 500; } .staff-areas small { color: var(--ink-3); font-size: 13.5px; }
+.team-edit:has(option[value="admin"]:checked) .staff-areas, .team-edit:has(option[value="guest"]:checked) .staff-areas { display: none; }

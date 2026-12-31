@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { MagazineIssue } from "@/components/MagazineIssue";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, staffCan } from "@/lib/auth";
 import { loadIssue } from "@/lib/magazine";
 
 export const metadata = { title: "Magazine PDF | FindYogaRetreats", robots: { index: false } };
@@ -8,7 +8,7 @@ export const metadata = { title: "Magazine PDF | FindYogaRetreats", robots: { in
 /** One magazine page per A4 sheet. Use the browser's Print → Save as PDF; moderators upload the result. */
 export default async function PrintIssue({ params }: { params: Promise<{ issue: string }> }) {
   const { issue: slug } = await params;
-  const loaded = await loadIssue(slug, isModerator(await getViewer()));
+  const loaded = await loadIssue(slug, staffCan(await getViewer(), "magazine"));
   if (!loaded) notFound();
   return (
     <>

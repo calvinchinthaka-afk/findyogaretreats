@@ -4,6 +4,7 @@ import { cache } from "react";
 import { createClient, admin } from "./supabase/server";
 import { env, isConfigured } from "./env";
 import { usableRoles } from "./demo.ts";
+import { areasOf, type Area } from "./staff.ts";
 import type { Host, Profile, Role } from "./types";
 
 export interface Viewer { id: string; email: string; profile: Profile; host: Host | null }
@@ -35,6 +36,10 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 export const hasRole = (v: Viewer | null, ...roles: Role[]) => !!v && v.profile.roles.some((r) => roles.includes(r));
 export const isModerator = (v: Viewer | null) => hasRole(v, "moderator", "admin");
 export const isAdmin = (v: Viewer | null) => hasRole(v, "admin");
+/** The staff areas this person may use. Admins have them all. */
+export const staffAreas = (v: Viewer | null): Area[] => (v ? areasOf(v.profile.roles, v.profile.staff_areas) : []);
+/** True if this person may use at least one of these staff areas. */
+export const staffCan = (v: Viewer | null, ...areas: Area[]) => staffAreas(v).some((a) => areas.includes(a));
 
 export function displayName(p: Pick<Profile, "first_name" | "last_name" | "email">, full = false): string {
   const name = [p.first_name, full ? p.last_name : p.last_name?.charAt(0) ? `${p.last_name.charAt(0)}.` : null].filter(Boolean).join(" ");
@@ -62,10 +67,24 @@ export async function requireModerator(next = "/moderate"): Promise<Viewer> {
   return v;
 }
 
-/** Everyone who should hear about things to moderate. */
-export async function moderatorEmails(): Promise<string[]> {
-  const { data } = await admin().from("profiles").select("email").overlaps("roles", ["moderator", "admin"]);
-  return Array.from(new Set([...(data ?? []).map((r) => r.email as string), ...env.moderatorEmails]));
+/** Staff who may use one of these areas. Everyone else goes back to their own staff pages. */
+export async function requireArea(...areas: Area[]): Promise<Viewer> {
+  const v = await requireModerator();
+  if (!staffCan(v, ...areas)) redirect("/moderate?error=area");
+  return v;
+}
+
+export async function requireAdmin(): Promise<Viewer> {
+  const v = await requireModerator();
+  if (!isAdmin(v)) redirect("/moderate?error=admin");
+  return v;
+}
+
+/** Everyone who looks after this area, so people only hear about work they can open. */
+export async function moderatorEmails(area: Area): Promise<string[]> {
+  const { data } = await admin().from("profiles").select("email, roles, staff_areas").overlaps("roles", ["moderator", "admin"]);
+  const staff = (data ?? []).filter((r) => areasOf(r.roles as string[], r.staff_areas as string[]).includes(area));
+  return Array.from(new Set([...staff.map((r) => r.email as string), ...env.moderatorEmails]));
 }
 
 export async function addRole(userId: string, role: Role) {

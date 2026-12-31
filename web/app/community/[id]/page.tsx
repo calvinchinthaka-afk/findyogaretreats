@@ -5,7 +5,7 @@ import { cache } from "react";
 import { Shell } from "@/components/Shell";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
-import { getViewer, isModerator } from "@/lib/auth";
+import { getViewer, staffCan } from "@/lib/auth";
 import { answer, vote, accept, report } from "@/app/actions/community";
 import { TOPICS } from "@/lib/community";
 import { ShareButton } from "@/components/ShareButton";
@@ -32,7 +32,7 @@ export default async function PostPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   const [p, v] = await Promise.all([load(id), getViewer()]);
   if (!p) notFound();
-  if (p.status !== "live" && p.author_id !== v?.id && !isModerator(v)) notFound();
+  if (p.status !== "live" && p.author_id !== v?.id && !staffCan(v, "community")) notFound();
   const db = admin();
   const { data: answers } = await db.from("community_answers").select("id, body, created_at, author_id, status, author:profiles!community_answers_author_id_fkey(first_name), votes(value, user_id)").eq("post_id", id).order("created_at");
   const authorIds = [p.author_id, ...(answers ?? []).map((a) => a.author_id as string)];
@@ -45,10 +45,10 @@ export default async function PostPage({ params, searchParams }: Props) {
   const verifiedGuests = new Set((verified ?? []).map((b) => b.guest_id as string));
   const badge = (uid: string) => hostOf.has(uid) ? (hostOf.get(uid)!.verification_status === "verified" ? <a className="badge dark" href={`/hosts/${hostOf.get(uid)!.slug}`}>Host · {hostOf.get(uid)!.name}</a> : <span className="badge dark">Host</span>) : verifiedGuests.has(uid) ? <span className="badge green">Verified guest</span> : null;
   const list = ((answers ?? []) as unknown as { id: string; body: string; created_at: string; author_id: string; status: string; author: { first_name: string | null } | null; votes: { value: number; user_id: string }[] }[])
-    .filter((a) => a.status === "live" || a.author_id === v?.id || isModerator(v))
+    .filter((a) => a.status === "live" || a.author_id === v?.id || staffCan(v, "community"))
     .map((a) => ({ ...a, score: a.votes.reduce((s, x) => s + x.value, 0), mine: a.votes.some((x) => x.user_id === v?.id) }))
     .sort((a, b) => Number(b.id === p.accepted_answer_id) - Number(a.id === p.accepted_answer_id) || b.score - a.score);
-  const canAccept = v && (v.id === p.author_id || isModerator(v));
+  const canAccept = v && (v.id === p.author_id || staffCan(v, "community"));
   const jsonLd = list.length ? {
     "@type": "QAPage", "@id": `${SITE}/community/${p.id}#webpage`, url: `${SITE}/community/${p.id}`, isPartOf: { "@id": `${SITE}/#website` }, breadcrumb: { "@id": `${SITE}/community/${p.id}#breadcrumb` }, mainEntity: { "@type": "Question", name: p.title, text: p.body || p.title, answerCount: list.length, dateCreated: p.created_at,
       ...(list.some((a) => a.id === p.accepted_answer_id) ? { acceptedAnswer: { "@type": "Answer", text: list.find((a) => a.id === p.accepted_answer_id)?.body, url: `${SITE}/community/${p.id}#a-${p.accepted_answer_id}` } } : {}),

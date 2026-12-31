@@ -1,13 +1,13 @@
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { requireModerator } from "@/lib/auth";
+import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { createIssue } from "@/app/actions/issues";
 
 export const metadata = { title: "Magazine issues | FindYogaRetreats", robots: { index: false } };
 
 export default async function Issues() {
-  const v = await requireModerator();
+  const v = await requireArea("magazine");
   const db = admin();
   const [{ data }, { count: subs }] = await Promise.all([
     db.from("magazine_issues").select("*").order("number", { ascending: false }),
