@@ -4,6 +4,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { env } from "@/lib/env";
 import { JsonLd, siteGraph } from "@/components/JsonLd";
+import { shared } from "@/lib/seo.ts";
+import { Figtree, Newsreader } from "next/font/google";
+
+// Fetched once when the site is built and served from our own address, so no page waits for Google.
+// The heading font is large (130 KB): it follows the styles instead of competing with them on slow phones.
+const serif = Newsreader({ subsets: ["latin"], axes: ["opsz"], preload: false, variable: "--font-serif" });
+// Italics are rare, so they load only on pages that use them.
+const italic = Newsreader({ subsets: ["latin"], axes: ["opsz"], style: "italic", preload: false, variable: "--font-serif-italic" });
+const sans = Figtree({ subsets: ["latin"], variable: "--font-sans" });
 
 // Every page shows who is signed in, so pages render per request.
 export const dynamic = "force-dynamic";
@@ -17,20 +26,14 @@ export const metadata: Metadata = {
   icons: { icon: "/assets/favicon.svg", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Yoga Retreats", statusBarStyle: "default" },
   robots: env.previewMode ? { index: false, follow: false } : undefined,
-  openGraph: {
-    siteName: "FindYogaRetreats", type: "website", locale: "en_GB",
-    images: [{ url: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1200&h=630&q=75", width: 1200, height: 630, alt: "Woman practising yoga at sunset" }],
-  },
+  openGraph: shared(),
   twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB">
+    <html lang="en-GB" className={`${serif.variable} ${italic.variable} ${sans.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href={asset("styles.css")} />
         <link rel="stylesheet" href={asset("pages.css")} />
         <link rel="stylesheet" href={asset("retreat.css")} />

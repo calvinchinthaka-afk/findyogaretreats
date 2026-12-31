@@ -14,7 +14,7 @@ export function RetreatCard({ r, compare, fits }: { r: RetreatWithParts; compare
   return (
     <article className="card" data-id={r.id}>
       <div className="card-media">
-        <img loading="lazy" {...photo(r.images[0] || FALLBACK_IMG, CARD)} alt={r.title} />
+        <img loading="lazy" {...photo(r.images[0] || FALLBACK_IMG, CARD, "4:3")} alt={r.title} />
         {r.host.trust_status === "new" && !r.is_sample ? <span className="card-badge">New host</span> : r.types[0] ? <span className="card-badge">{TYPE_LABEL[r.types[0]]}</span> : null}
         <SaveButton id={r.id} name={r.title} round />
       </div>

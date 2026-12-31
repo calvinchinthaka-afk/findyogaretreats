@@ -49,7 +49,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
         {rest.length > 0 && <h2 className="mt-3" style={{ fontSize: 26 }}>More stories</h2>}
         <div className="cards mt-1">{rest.map((a) => (
           <article key={a.slug} className="card">
-            <div className="card-media">{a.cover_url && <img {...photo(a.cover_url, CARD)} alt={alt(a)} loading="lazy" />}<span className="card-badge">{label(a)}</span><SaveButton kind="article" id={a.id} name={a.title} round /></div>
+            <div className="card-media">{a.cover_url && <img {...photo(a.cover_url, CARD, "4:3")} alt={alt(a)} loading="lazy" />}<span className="card-badge">{label(a)}</span><SaveButton kind="article" id={a.id} name={a.title} round /></div>
             <div className="card-body"><h3><a href={`/journal/${a.slug}`}>{a.title}</a></h3><p className="small muted">{a.excerpt}</p></div>
           </article>
         ))}</div>

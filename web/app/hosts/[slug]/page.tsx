@@ -10,7 +10,7 @@ import { AsSeenIn } from "@/components/AsSeenIn";
 import { RetreatCard } from "@/components/RetreatCard";
 import { admin } from "@/lib/supabase/server";
 import { env, isConfigured } from "@/lib/env";
-import { describe, withBrand } from "@/lib/seo.ts";
+import { describe, shared, withBrand } from "@/lib/seo.ts";
 import { getViewer, staffCan } from "@/lib/auth";
 import { searchRetreats } from "@/lib/retreats";
 import { allTeachers } from "@/lib/teachers";
@@ -35,7 +35,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!h) return {};
   const description = describe([`${h.name} hosts yoga retreats${h.location ? ` in ${h.location}` : ""}`, h.bio && h.bio.length < 110 ? h.bio : null, "See their retreats, dates, prices and refund terms, and follow them for new dates"]);
   return { title: withBrand(`${h.name}: Yoga Retreats`), description, alternates: { canonical: `/hosts/${h.slug}` },
-    openGraph: { type: "profile", title: `${h.name}: yoga retreats`, description, images: [h.photo_url || "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=1200&h=630&q=70"] } };
+    openGraph: shared({ type: "profile", title: `${h.name}: yoga retreats`, description, images: [h.photo_url] }),
+    ...(h.is_sample ? { robots: { index: false } } : {}) };
 }
 
 /** Instagram-style host profile: stats, highlights, photo grid, retreats, follow. */
@@ -92,7 +93,7 @@ export default async function HostProfile({ params, searchParams }: Props & { se
             <a key={r.id} href={`/retreats/${r.slug}`}><img {...photo(r.images[0], THUMB)} alt={r.title} loading="lazy" /><small>{r.location}</small></a>
           ))}</div>
         )}
-        {photos.length > 0 && <div className="ig-grid">{photos.map((p, i) => <img key={i} {...photo(p.src, "(max-width: 700px) 33vw, 320px")} alt={p.alt} loading="lazy" />)}</div>}
+        {photos.length > 0 && <div className="ig-grid">{photos.map((p, i) => <img key={i} {...photo(p.src, "(max-width: 700px) 33vw, 320px", "1:1")} alt={p.alt} loading="lazy" />)}</div>}
         <h2 className="mt-3">Retreats</h2>
         {retreats.length ? <div className="cards">{retreats.map((r) => <RetreatCard key={r.id} r={r} />)}</div> : <p className="muted">No dates open right now. Follow to hear first.</p>}
         {teachers.length > 0 && <><h2 className="mt-3">{teachers.length === 1 ? "Teacher" : "Teachers"}</h2><div className="teacher-grid">{teachers.map((t) => <TeacherCard key={t.id} t={t} />)}</div></>}

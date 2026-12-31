@@ -184,17 +184,33 @@ def structured_data(meta: dict, stem: str, body: str, site: dict) -> str:
 
 
 def sized_photos(body: str) -> str:
-    """Give every Unsplash photo several widths, so phones download small files and big screens stay sharp."""
+    """Give every Unsplash photo several widths, so phones download small files and big screens stay sharp.
+
+    data-crop="16:11" asks for the photo in the shape of its frame. data-crop="3:4 4:3" gives phones the first
+    shape and wider screens (761px up, or "3:2 4:5@901" for another width) the second. data-sizes says how wide it is shown, if not the usual."""
     def one(m: re.Match) -> str:
         tag = m[0]
-        w = int(re.search(r"[?&]w=(\d+)", tag)[1])
         if "srcset=" in tag:
             return tag
+        w = int(re.search(r"[?&]w=(\d+)", tag)[1])
         url = re.search(r'src="([^"]+)"', tag)[1]
+        crop = (re.search(r' data-crop="([^"]+)"', tag) or [None, ""])[1].split()
+        sizes = (re.search(r' data-sizes="([^"]+)"', tag) or [None, ""])[1]
+        tag = re.sub(r' data-(crop|sizes)="[^"]*"', "", tag)
         widths = [x for x in (160, 320, 480, 640, 800, 1200, 1600, 2000) if x <= max(w * 1.5, 480)]
-        srcset = ", ".join(re.sub(r"([?&])w=\d+", rf"\g<1>w={x}", url) + f" {x}w" for x in widths)
-        sizes = "100vw" if w >= 1400 else f"(max-width: 700px) {'94vw' if w >= 600 else '50vw'}, {'46vw' if w >= 1000 else '400px'}"
-        return tag.replace(f'src="{url}"', f'src="{url}" srcset="{srcset}" sizes="{sizes}"', 1)
+        sizes = sizes or ("100vw" if w >= 1400 else f"(max-width: 700px) {'94vw' if w >= 600 else '50vw'}, {'46vw' if w >= 1000 else '400px'}")
+
+        def at(x: int, shape: str) -> str:   # cs=tinysrgb leaves out a 3 KB colour profile
+            return re.sub(r"([?&])w=\d+", rf"\g<1>w={x}", url) + (f"&ar={shape}" if shape else "") + "&cs=tinysrgb"
+
+        def srcset(shape: str) -> str:
+            return ", ".join(f"{at(x, shape)} {x}w" for x in widths)
+        first = crop[0] if crop else ""
+        img = tag.replace(f'src="{url}"', f'src="{at(w, first)}" srcset="{srcset(first)}" sizes="{sizes}"', 1)
+        if len(crop) < 2:
+            return img
+        wide, _, start = crop[1].partition("@")
+        return f'<picture><source media="(min-width: {start or 761}px)" srcset="{srcset(wide)}" sizes="{sizes}">{img}</picture>'
     return re.sub(r'<img [^>]*src="https://images\.unsplash\.com/[^"]*[?&]w=\d+[^"]*"[^>]*>', one, body)
 
 

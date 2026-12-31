@@ -18,8 +18,8 @@
   --radius-sm: 4px;
   --shadow: 0 1px 2px rgba(51, 56, 60, .05);
   --shadow-lg: 0 16px 48px rgba(51, 56, 60, .1);
-  --serif: "Newsreader", "Times New Roman", serif;
-  --sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Newsreader", "Newsreader Fallback", "Times New Roman", serif;
+  --sans: "Figtree", "Figtree Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
   --wrap: 1240px;
 }
 

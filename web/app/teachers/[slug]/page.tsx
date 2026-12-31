@@ -9,7 +9,7 @@ import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { searchRetreats } from "@/lib/retreats";
 import { env } from "@/lib/env";
-import { describe, withBrand } from "@/lib/seo.ts";
+import { describe, shared, withBrand } from "@/lib/seo.ts";
 import { shownMedia } from "@/lib/teacher-media";
 import { PROGRAMME_KINDS } from "@/lib/programmes.ts";
 import { shownSocial } from "@/lib/social.ts";
@@ -40,7 +40,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const place = [t.location, t.country].filter(Boolean).join(", ");
   const description = describe([`${t.display_name} teaches ${t.styles.join(", ") || "yoga"}${place ? ` in ${place}` : ""}`, t.tagline, "See their story, languages, certificates and upcoming retreats"]);
   return { title: withBrand(`${t.display_name}, Yoga Teacher`), description, alternates: { canonical: `/teachers/${t.slug}` },
-    openGraph: { type: "profile", title: `${t.display_name}, yoga teacher`, description, images: t.photo_url ? [t.photo_url] : undefined } };
+    openGraph: shared({ type: "profile", title: `${t.display_name}, yoga teacher`, description, images: [t.photo_url] }),
+    // An example teacher is not a real person: never offer the page to Google.
+    ...(t.is_sample ? { robots: { index: false } } : {}) };
 }
 
 /** Teacher portfolio laid out like a knowledge panel. Usable as a "link in bio". */
@@ -83,7 +85,7 @@ export default async function TeacherPage({ params }: Props) {
             <div className="r-actions kp-actions"><SaveButton kind="teacher" id={t.id} name={t.display_name} /><ShareButton url={`/teachers/${t.slug}`} title={`${t.display_name}, yoga teacher`} image={t.photo_url} className="" icon />{retreats.length > 0 && <a className="r-action-link" href="#retreats">See {retreats.length === 1 ? "the retreat" : `${retreats.length} retreats`}</a>}</div>
           </div>
           <aside className="kp-box panel">
-            {t.photo_url && <img {...photo(t.photo_url, "(max-width: 700px) 92vw, 340px")} alt={`${t.display_name}, yoga teacher${t.location ? ` in ${t.location}` : ""}`} />}
+            {t.photo_url && <img {...photo(t.photo_url, "(max-width: 700px) 92vw, 340px", "1:1")} alt={`${t.display_name}, yoga teacher${t.location ? ` in ${t.location}` : ""}`} />}
             <dl className="kv">
               <dt>Styles</dt><dd>{t.styles.join(", ") || "—"}</dd>
               {t.expertise?.length ? <><dt>Expertise</dt><dd>{t.expertise.join(", ")}</dd></> : null}

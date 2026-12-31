@@ -23,7 +23,7 @@ import { policySummary } from "@/lib/policy.ts";
 import { quote } from "@/lib/pricing.ts";
 import { env } from "@/lib/env";
 import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
-import { describe, withBrand } from "@/lib/seo.ts";
+import { describe, shared, withBrand } from "@/lib/seo.ts";
 import { COUNTRIES } from "@/lib/countries";
 
 type LinkedTeacher = { id: string; slug: string; display_name: string; photo_url: string | null; styles: string[]; years_teaching: number | null; host_id: string | null; is_sample: boolean };
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: withBrand(r.title),
     description: about(r, price),
-    openGraph: { images: r.images[0] ? [r.images[0]] : [] },
+    openGraph: shared({ images: [r.images[0]] }),
     alternates: { canonical: `/retreats/${r.slug}` },
     ...(r.is_sample || r.host.is_sample ? { robots: { index: false } } : {}),
   };

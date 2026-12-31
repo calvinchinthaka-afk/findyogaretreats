@@ -18,7 +18,7 @@ import { isExampleStory } from "@/lib/article.ts";
 import { COUNTRY_PAGES, countryBySlug, countryWords, mentions, theCountry, travelAdvice, type Country } from "@/lib/destinations.ts";
 import { tileFor } from "@/lib/destination-tiles";
 import { longDate, money } from "@/lib/format";
-import { describe, withBrand } from "@/lib/seo.ts";
+import { describe, shared, withBrand } from "@/lib/seo.ts";
 
 type Props = { params: Promise<{ country: string }> };
 type Guide = { id: string; slug: string; title: string; excerpt: string | null; cover_url: string | null; kind: string };
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const real = retreats.some((r) => !r.is_sample && !r.host.is_sample) || guides.length > 0;
   const description = describe([`Yoga retreats in ${theCountry(c.name)}${prices.length ? ` from ${money(Math.min(...prices))} per person` : ""}`, "Compare full prices, dates and refund terms", "See local teachers, guides and answers from other guests"]);
   return { title: withBrand(`Yoga Retreats in ${theCountry(c.name)}`), description, alternates: { canonical: `/destinations/${c.slug}` },
-    openGraph: { title: `Yoga retreats in ${theCountry(c.name)}`, description, images: [retreats[0]?.images[0] ?? tileFor(c.name)?.src].filter((x): x is string => !!x) },
+    openGraph: shared({ title: `Yoga retreats in ${theCountry(c.name)}`, description, images: [retreats[0]?.images[0] ?? tileFor(c.name)?.src] }),
     // Google shouldn't be sent to a page with nothing on it yet.
     ...(real ? {} : { robots: { index: false } }) };
 }

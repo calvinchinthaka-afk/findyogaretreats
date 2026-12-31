@@ -6,7 +6,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { ArticleBody, ArticleFaqs, ShortAnswer, KIND_LABEL } from "@/components/Article";
 import { parseArticle, otherSlug, isExampleStory, plain } from "@/lib/article.ts";
-import { describe, withBrand } from "@/lib/seo.ts";
+import { describe, shared, withBrand } from "@/lib/seo.ts";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
 import { getViewer, staffCan } from "@/lib/auth";
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!a) return {};
   const p = parseArticle(a.body);
   const description = describe([a.excerpt, a.excerpt && a.excerpt.length > 90 ? null : p.answer ? plain(p.answer).split(/(?<=[.!?]) /)[0] : p.text.split(/(?<=[.!?]) /)[0]]);
-  return { title: withBrand(a.title), description, openGraph: { type: "article", title: a.title, description, images: a.cover_url ? [a.cover_url] : [], publishedTime: a.published_at ?? undefined, modifiedTime: p.updated ?? undefined }, alternates: { canonical: `/journal/${a.slug}` },
+  return { title: withBrand(a.title), description, openGraph: shared({ type: "article", title: a.title, description, images: [a.cover_url], publishedTime: a.published_at ?? undefined, modifiedTime: p.updated ?? undefined }), alternates: { canonical: `/journal/${a.slug}` },
     ...(isExampleStory(a) ? { robots: { index: false } } : {}) };
 }
 
@@ -68,7 +68,7 @@ export default async function ArticlePage({ params }: Props) {
         <p className="article-dates"><span>By {a.author_name ?? "the FindYogaRetreats team"}</span>{a.published_at ? <span>Published <time dateTime={a.published_at.slice(0, 10)}>{day(a.published_at)}</time></span> : <span>Draft</span>}{updated && <span>Updated <time dateTime={updated}>{day(updated)}</time></span>}</p>
         <div className="r-actions article-actions"><SaveButton kind="article" id={a.id} name={a.title} />{a.status === "published" && <ShareButton url={`/journal/${a.slug}`} title={a.title} image={a.cover_url} className="" icon />}</div>
         {example && <p className="example-note"><b>This is an example story.</b> It shows how the Journal will look. The people in it aren’t real.</p>}
-        {a.cover_url && <img className="article-cover" {...photo(a.cover_url, "(max-width: 780px) 94vw, 740px")} alt={p.coverAlt ?? `Photo for “${a.title}”`} fetchPriority="high" />}
+        {a.cover_url && <img className="article-cover" {...photo(a.cover_url, "(max-width: 780px) 94vw, 740px", "16:9")} alt={p.coverAlt ?? `Photo for “${a.title}”`} fetchPriority="high" />}
         <ShortAnswer a={p} />
         <ArticleBody a={p} />
         <ArticleFaqs a={p} />

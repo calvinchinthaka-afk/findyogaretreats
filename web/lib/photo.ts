@@ -2,12 +2,16 @@
 // Uploaded photos (Supabase storage) come in one size and are used as they are.
 const WIDTHS = [320, 480, 640, 800, 1200, 1600, 2000];
 
-/** Props for an <img>: `sizes` says how wide the photo is shown, e.g. "(max-width: 700px) 92vw, 360px". */
-export function photo(url: string | null | undefined, sizes: string): { src?: string; srcSet?: string; sizes?: string } {
+/** Props for an <img>: `sizes` says how wide the photo is shown, e.g. "(max-width: 700px) 92vw, 360px".
+ *  `shape` is the shape of its frame, e.g. "3:4": Unsplash crops to it, so nothing unseen is downloaded and tall frames stay sharp. */
+export function photo(url: string | null | undefined, sizes: string, shape?: string): { src?: string; srcSet?: string; sizes?: string } {
   if (!url) return {};
   if (!/^https:\/\/images\.unsplash\.com\/[^?]+\?.*\bw=\d+/.test(url)) return { src: url };
-  const at = (w: number) => url.replace(/([?&])w=\d+/, `$1w=${w}`);
-  return { sizes, srcSet: WIDTHS.map((w) => `${at(w)} ${w}w`).join(", "), src: at(800) };
+  // cs=tinysrgb leaves out the 3 KB colour profile, which can be half of a small photo.
+  const base = url.replace(/&(h|ar|cs)=[^&]*/g, "") + (shape ? `&ar=${shape}` : "") + "&cs=tinysrgb";
+  const at = (w: number) => base.replace(/([?&])w=\d+/, `$1w=${w}`);
+  return { sizes, srcSet: WIDTHS.filter((w) => !shape || w <= 1200).map((w) => `${at(w)} ${w}w`).join(", "), src: at(800) };
 }
 export const CARD = "(max-width: 700px) 92vw, (max-width: 1100px) 46vw, 380px";
 export const THUMB = "120px";
+export const TILE = "(max-width: 760px) 42vw, (max-width: 1240px) 23vw, 290px";

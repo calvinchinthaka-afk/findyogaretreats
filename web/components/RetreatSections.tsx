@@ -33,7 +33,7 @@ export function Accommodation({ r }: { r: R }) {
       <div className="rc-list">
         {rooms.map((o) => (
           <article key={o.id} className="rc-card">
-            {(o.photos?.[0] ?? r.images[1] ?? r.images[0]) && <img {...photo(o.photos?.[0] ?? r.images[1] ?? r.images[0], "(max-width: 700px) 92vw, 320px")} alt={o.name} loading="lazy" />}
+            {(o.photos?.[0] ?? r.images[1] ?? r.images[0]) && <img {...photo(o.photos?.[0] ?? r.images[1] ?? r.images[0], "(max-width: 700px) 92vw, 560px")} alt={o.name} loading="lazy" />}
             <div className="rc-body">
               <p className="eyebrow" style={{ margin: 0 }}>{ROOM_KINDS[o.kind] ?? "Room"}</p>
               <h3>{o.name}</h3>

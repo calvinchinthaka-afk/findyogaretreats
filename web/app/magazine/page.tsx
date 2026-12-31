@@ -1,3 +1,4 @@
+import { shared } from "@/lib/seo.ts";
 import { asset } from "@/lib/asset";
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
@@ -14,7 +15,7 @@ const sample = readContent("magazine")!;
 export async function generateMetadata(): Promise<Metadata> {
   const latest = (await publishedIssues())[0];
   return latest
-    ? { title: "Slow Miles: The Yoga Retreat Magazine | FindYogaRetreats", description: "Slow Miles is the FindYogaRetreats magazine: long reads about yoga, places and teachers. Read the latest issue online, or download it free as a PDF.", alternates: { canonical: "/magazine" }, openGraph: latest.cover_url ? { images: [latest.cover_url] } : undefined }
+    ? { title: "Slow Miles: The Yoga Retreat Magazine | FindYogaRetreats", description: "Slow Miles is the FindYogaRetreats magazine: long reads about yoga, places and teachers. Read the latest issue online, or download it free as a PDF.", alternates: { canonical: "/magazine" }, openGraph: shared({ images: [latest.cover_url] }) }
     : { title: sample.title, description: sample.description, alternates: { canonical: "/magazine" } };
 }
 
