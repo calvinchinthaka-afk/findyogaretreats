@@ -7,6 +7,7 @@ import { hostDid } from "@/lib/record";
 import { change } from "@/lib/activity.ts";
 import { designsFor, PRODUCTS } from "@/lib/merch";
 import { scanText } from "@/lib/scan.ts";
+import { say } from "@/lib/say.ts";
 
 /** "Yes, I want this": generate a design for every product from the host's own details. */
 export async function optInMerch() {
@@ -27,7 +28,7 @@ export async function updateDesign(f: FormData) {
   const v = await requireHost("/host/merch");
   const id = String(f.get("id"));
   const line1 = String(f.get("line1") ?? "").trim().slice(0, 26), line2 = String(f.get("line2") ?? "").trim().slice(0, 40);
-  if (scanText(`${line1} ${line2}`).length) redirect(`/host/merch?error=${encodeURIComponent("No contact details, links or social handles on merch.")}`);
+  if (scanText(`${line1} ${line2}`).length) redirect(`/host/merch?error=${say("No contact details, links or social handles on merch.")}`);
   const db = admin();
   const { data: m } = await db.from("merch_designs").select("design, host_id").eq("id", id).single();
   if (m?.host_id !== v.host.id) redirect("/host/merch");

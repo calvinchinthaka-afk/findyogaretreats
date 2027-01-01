@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { britishTime } from "@/lib/seo.ts";
 import { BEDS, ROOM_KINDS, ELECTRICITY, type RetreatDetails } from "@/lib/retreat-details";
 import type { RetreatWithParts } from "@/lib/retreats";
+import { roughly } from "@/lib/place-rough.ts";
 
 type R = RetreatWithParts;
 const Chips = ({ items }: { items: string[] }) => <div className="chip-list">{items.map((x) => <span key={x}>{x}</span>)}</div>;
@@ -149,7 +150,7 @@ export function Team({ d }: { d: RetreatDetails }) {
 
 export function Location({ r, d }: { r: R; d: RetreatDetails }) {
   const place = [r.location, r.country].filter(Boolean).join(", ");
-  const q = r.venue?.lat && r.venue?.lng ? `${r.venue.lat},${r.venue.lng}` : place;
+  const q = r.venue?.lat && r.venue?.lng ? roughly(r.venue.lat, r.venue.lng) : place;
   return (
     <section id="location">
       <h2>Location</h2>
@@ -161,7 +162,7 @@ export function Location({ r, d }: { r: R; d: RetreatDetails }) {
         </div>
         {q && <MapEmbed query={q} label={place || "the retreat"} />}
       </div>
-      <p className="small muted">The exact address is shared once you’ve booked.</p>
+      <p className="small muted">The map shows the area. The exact address is shared once you’ve booked.</p>
     </section>
   );
 }

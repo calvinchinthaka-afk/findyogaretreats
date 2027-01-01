@@ -22,6 +22,7 @@ export default async function AdsDesk({ searchParams }: { searchParams: Promise<
     <ModShell viewer={v} current="/moderate/ads">
       <div className="dash-top"><h1>Ads desk</h1><a className="btn btn-outline btn-sm" href="/magazine/advertise">Public advertise page</a></div>
       {sp.saved && <p className="notice">Saved.</p>}
+      {sp.error && <p className="notice error">That picture is on another site. Upload it here instead, so it’s small and safe to show.</p>}
       <div className="stats" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
         <div className="stat"><small>New enquiries</small><b>{(ads ?? []).filter((a) => a.status === "enquiry").length}</b></div>
         <div className="stat"><small>Booked or live</small><b>{(ads ?? []).filter((a) => ["booked", "ready", "live"].includes(a.status)).length}</b></div>
@@ -38,7 +39,7 @@ export default async function AdsDesk({ searchParams }: { searchParams: Promise<
             <div className="fld"><label>Headline</label><input name="headline" defaultValue={a.headline ?? ""} /></div>
             <div className="fld"><label>Link (https://…)</label><input name="link_url" defaultValue={a.link_url ?? ""} /></div>
             <div className="fld full"><label>Text</label><textarea name="body" defaultValue={a.body ?? ""} style={{ minHeight: 70 }} /></div>
-            <div className="fld"><label>Image link</label><input name="image_url" defaultValue={a.image_url ?? ""} /></div>
+            <div className="fld"><label>Picture on this site</label><input name="image_url" defaultValue={a.image_url ?? ""} /></div>
             <div className="fld"><label>Or upload the image</label><MagUpload name="image_upload" accept="image/*" folder="ads" /></div>
             <div className="fld"><label>Issue</label><select name="issue_id" defaultValue={a.issue_id ?? ""}><option value="">Not placed</option>{(issues ?? []).map((i) => <option key={i.id} value={i.id}>Issue {i.number}: {i.title}</option>)}</select></div>
             <div className="fld"><label>Price (£)</label><input name="price" type="number" min={0} step="1" defaultValue={a.price_pence != null ? a.price_pence / 100 : ""} /></div>

@@ -7,6 +7,7 @@ import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { getRetreatById } from "@/lib/retreats";
 import type { RetreatVersion, Venue } from "@/lib/types";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Edit retreat | FindYogaRetreats", robots: { index: false } };
 
@@ -29,7 +30,7 @@ export default async function EditRetreat({ params, searchParams }: { params: Pr
         <SideNav viewer={v} current="/host/retreats" area="host" />
         <main>
           <div className="pane-head"><div><h1>{open?.content.title ?? r.title}</h1><div className="status-line"><StatusBadge status={r.status} />{open && open.status !== r.status && <StatusBadge status={open.status} />}<a href={`/retreats/${r.slug}`} style={{ textDecoration: "underline" }}>{r.status === "live" ? "View live page" : "Preview"}</a></div></div></div>
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           {open?.status === "changes_needed" && <p className="notice warn"><b>Changes needed:</b> {open.note}</p>}
           {(() => {
             const todo = ((r as unknown as { review_items?: { field: string; label: string; note: string }[] }).review_items ?? []);
@@ -43,7 +44,7 @@ export default async function EditRetreat({ params, searchParams }: { params: Pr
               </div>
             );
           })()}
-          {open && open.scan_flags.length > 0 && <p className="notice warn"><b>Please check:</b> our scanner found possible contact details or links, which aren’t allowed: {open.scan_flags.map((f) => `“${f.match}” (${f.field})`).join(", ")}.</p>}
+          {open && open.scan_flags.length > 0 && <p className="notice warn"><b>Please check:</b> contact details, links and health claims aren’t allowed. We found: {open.scan_flags.map((f) => `“${f.match}” (${f.field})`).join(", ")}.</p>}
           {r.status === "live" && v.host.verification_status === "verified" && !v.host.payouts_enabled && <p className="notice warn">Guests can’t book until you <a href="/host/payouts">set up payouts</a>.</p>}
           {v.host.verification_status !== "verified" && <p className="notice warn">Your retreat can be approved once <a href="/host/verification">your verification</a> is complete.</p>}
           <RetreatEditor r={r} content={open?.content} versionStatus={open?.status ?? null} userId={v.id} venues={(venues ?? []) as Venue[]} booked={booked} />

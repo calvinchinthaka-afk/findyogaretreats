@@ -6,6 +6,7 @@ import { requireHost } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { saveVenue } from "@/app/actions/host";
 import type { Room, Venue } from "@/lib/types";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Venues & rooms | FindYogaRetreats", robots: { index: false } };
 
@@ -43,7 +44,7 @@ export default async function Venues({ searchParams }: { searchParams: Promise<R
         <main>
           <div className="dash-top"><h1>Venues & rooms</h1></div>
           {sp.saved && <p className="notice">Saved.</p>}
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           {list.map((x) => <VenueForm key={x.id} venue={x} rooms={x.rooms.sort((a, b) => a.sort - b.sort)} />)}
           <VenueForm rooms={[]} />
         </main>

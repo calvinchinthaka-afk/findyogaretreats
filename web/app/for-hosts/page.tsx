@@ -7,6 +7,8 @@ import { getViewer } from "@/lib/auth";
 import { signIn, signUp, signInWithGoogle } from "@/app/actions/auth";
 import { COUNTRIES } from "@/lib/countries";
 import { safePath } from "@/lib/safe-next.ts";
+import { heard } from "@/lib/say.ts";
+import { BotTrap } from "@/components/BotTrap";
 
 const c = readContent("for-hosts")!;
 
@@ -50,13 +52,14 @@ export default async function ForHosts({ searchParams }: Props) {
         <>
           <h2 id="hostSignInTitle">{up ? "Create a host account" : "Host sign in"}</h2>
           <div className="seg" role="tablist">{tab("in", "Host sign in")}{tab("up", "New host")}</div>
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           {sp.check && <p className="notice">Check your inbox: we’ve sent a link to confirm your email.</p>}
           <form action={signInWithGoogle}><input type="hidden" name="next" value={up ? "/host/apply" : next} /><button type="submit" className="btn btn-outline btn-lg" style={{ width: "100%" }}>Continue with Google</button></form>
           <div className="or">or with email</div>
           <form action={up ? signUp : signIn} className="stack">
             <input type="hidden" name="next" value={up ? "/host/apply" : safePath(sp.next, "")} />
             <input type="hidden" name="from" value="for-hosts" />
+            {up && <BotTrap />}
             {up && (
               <div className="form-grid">
                 <div className="fld"><label htmlFor="hFn">First name</label><input id="hFn" name="first_name" autoComplete="given-name" required /></div>

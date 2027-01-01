@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { savedCount } from "@/lib/saves";
 import { Icon } from "./Icon";
 import { EmilyLauncher } from "./EmilyLauncher";
+import { CurrencyPicker } from "./Currency";
 
 type Nav = "search" | "destinations" | "teacher-training" | "journal" | string;
 
@@ -13,7 +14,7 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
 }) {
   const [viewer, saved] = await Promise.all([getViewer(), savedCount()]);
   const cur = (k: string) => (k === nav ? { "aria-current": "page" as const } : {});
-  const mod = isModerator(viewer);
+  const mod = isModerator(viewer) || !!viewer?.needsCode;
   const hostLink = viewer?.host ? { href: "/host", label: "Host dashboard" } : { href: "/for-hosts", label: "For hosts" };
   const firstName = viewer?.profile.first_name || "Account";
 
@@ -82,14 +83,16 @@ export async function Shell({ children, nav, hero = false, footer = true, bodyCl
                 <p>The honest way to find and book yoga retreats. You see the real prices and real terms before you book.</p>
               </div>
               <div><h2>Explore</h2><ul><li><a href="/search">Find a retreat</a></li><li><a href="/teachers">Find a teacher</a></li><li><a href="/destinations">All destinations</a></li><li><a href="/match">Help me choose</a></li><li><a href="/teacher-training">Teacher training</a></li><li><a href="/group-retreats">Group &amp; private retreats</a></li></ul></div>
-              <div><h2>Guests</h2><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/cancellation-policies">Cancellation policies</a></li><li><a href="/gift-cards">Gift cards</a></li><li><a href="/help">Help centre</a></li><li><a href="/account">My account</a></li></ul></div>
+              <div><h2>Guests</h2><ul><li><a href="/how-it-works">How it works</a></li><li><a href="/trust-and-safety">Trust and safety</a></li><li><a href="/cancellation-policies">Cancellation policies</a></li><li><a href="/gift-cards">Gift cards</a></li><li><a href="/help">Help centre</a></li><li><a href="/account">My account</a></li></ul></div>
               <div><h2>Hosts</h2><ul><li><a href="/list-your-retreat">List your retreat</a></li><li><a href="/list-your-retreat#pricing">Pricing</a></li><li><a href="/help#hosts">Host help</a></li><li><a href="/for-hosts#sign-in">Host sign in</a></li><li><a href="/for-hosts#become">Become a host</a></li><li><a href="/for-hosts#need">What you’ll need</a></li></ul></div>
               <div><h2>Company</h2><ul><li><a href="/about">About us</a></li><li><a href="/mission">Our mission</a></li><li><a href="/environmental-responsibility">Environmental responsibility</a></li><li><a href="/partnerships">Partnerships</a></li><li><a href="/partnerships#collaborations">Collaborations</a></li><li><a href="/magazine">The Magazine</a></li><li><a href="/journal">The Journal</a></li><li><a href="/community">Community</a></li><li><a href="/contact">Contact</a></li></ul></div>
       <div><h2>Policies</h2><ul><li><a href="/legal#privacy">Privacy</a></li><li><a href="/legal#cookies">Cookies</a></li><li><a href="/legal#terms">Terms</a></li><li><a href="/accessibility">Accessibility</a></li><li><a href="/reviews-policy">Reviews</a></li><li><a href="/image-and-ai-use">Images and AI</a></li><li><a href="/policies#safeguarding">Safeguarding</a></li><li><a href="/policies#modern-slavery">Modern slavery</a></li><li><a href="/policies#complaints">Complaints</a></li><li><a href="/policies">All policies</a></li></ul></div>
             </div>
             <div className="foot-bottom">
               <div className="foot-links"><span>© {new Date().getFullYear()} FindYogaRetreats.com</span>
+                <a href="/report" rel="nofollow">Report a problem</a>
                 <button type="button" className="link" data-cookie-settings>Cookie settings</button></div>
+              <CurrencyPicker id="footCurrency" />
               <div className="pay"><span>VISA</span><span>MASTERCARD</span><span>AMEX</span><span>APPLE PAY</span><span>GOOGLE PAY</span></div>
             </div>
           </div>

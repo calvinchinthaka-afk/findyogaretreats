@@ -5,7 +5,7 @@ import type { LogRow } from "./activity.ts";
 
 export type ActivityRow = LogRow & {
   person: { first_name: string | null; last_name: string | null; email: string } | null;
-  host: { id: string; name: string } | null;
+  host: { id: string; name: string; trust_status?: string } | null;
 };
 export type ActivityFilter = {
   /** Everyone of one kind. */

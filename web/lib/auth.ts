@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient, admin } from "./supabase/server";
 import { env, isConfigured } from "./env";
-import { usableRoles } from "./demo.ts";
+import { allowedRoles } from "./two-step.ts";
+import { exampleShut } from "./demo.ts";
 import { areasOf, type Area } from "./staff.ts";
 import type { Host, Profile, Role } from "./types";
 
-export interface Viewer { id: string; email: string; profile: Profile; host: Host | null }
+/** needsCode: a member of staff who hasn't entered the code from their phone yet, so their staff powers are off. */
+export interface Viewer { id: string; email: string; profile: Profile; host: Host | null; needsCode: boolean; coded: boolean }
 
 /** Who is signed in (or null). Cached per request. */
 export const getViewer = cache(async (): Promise<Viewer | null> => {
@@ -30,7 +32,9 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     ({ data: profile } = await db.from("profiles").upsert({ id: user.id, email: user.email! }).select("*").single<Profile>());
   }
   const email = user.email!;
-  return { id: user.id, email, profile: { ...profile!, roles: usableRoles(email, profile!.roles, env.demoStaff) }, host: host ?? null };
+  if (exampleShut(email, env.demoLogins)) return null;
+  const level = claims.claims.aal, { roles, needsCode } = allowedRoles(email, profile!.roles, level, env.demoStaff);
+  return { id: user.id, email, profile: { ...profile!, roles }, host: host ?? null, needsCode, coded: level === "aal2" };
 });
 
 export const hasRole = (v: Viewer | null, ...roles: Role[]) => !!v && v.profile.roles.some((r) => roles.includes(r));
@@ -63,6 +67,7 @@ export async function requireHost(next = "/host"): Promise<Viewer & { host: Host
 
 export async function requireModerator(next = "/moderate"): Promise<Viewer> {
   const v = await requireViewer(next);
+  if (v.needsCode) redirect(`/signin/code?next=${encodeURIComponent(next)}`);
   if (!isModerator(v)) redirect("/account?error=not-moderator");
   return v;
 }

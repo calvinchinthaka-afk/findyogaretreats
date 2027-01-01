@@ -5,7 +5,8 @@ import seed from "@/supabase/seed-data.json";
 import { runDemo } from "@/scripts/demo.mjs";
 
 // DEMO DEPLOYMENTS ONLY (DEMO_LOGINS=true). Loads the 18 sample retreats and the demo accounts and
-// activity. The first run is allowed while no admin exists yet; after that only an admin can re-run it.
+// activity. The first run is allowed on an empty database; after that only an admin can re-run it, because it
+// makes example accounts with staff access.
 export const maxDuration = 300;
 
 const ORDER = ["hosts", "venues", "rooms", "retreats", "retreat_room_options", "retreat_dates"] as const;
@@ -13,8 +14,8 @@ const ORDER = ["hosts", "venues", "rooms", "retreats", "retreat_room_options", "
 export async function POST() {
   if (!env.demoLogins || !isConfigured.supabase()) return new Response("Not found", { status: 404 });
   const db = admin();
-  const { count } = await db.from("profiles").select("id", { count: "exact", head: true }).overlaps("roles", ["admin"]);
-  if ((count ?? 0) > 0 && !isAdmin(await getViewer())) return new Response("Sign in as an admin to reload the demo", { status: 403 });
+  const { count } = await db.from("profiles").select("id", { count: "exact", head: true });
+  if (count !== 0 && !isAdmin(await getViewer())) return new Response("Sign in as an admin to reload the demo", { status: 403 });
 
   const data = seed as unknown as Record<(typeof ORDER)[number], Record<string, unknown>[]>;
   for (const table of ORDER) {

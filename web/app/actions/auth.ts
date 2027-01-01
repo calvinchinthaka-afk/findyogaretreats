@@ -6,7 +6,13 @@ import { env } from "@/lib/env";
 import { safePath } from "@/lib/safe-next.ts";
 import { landing } from "@/lib/landing";
 import { mergeSaved } from "@/lib/saves";
-import { DEMO_DOMAIN, demoRoles } from "@/lib/demo.ts";
+import { DEMO_DOMAIN, demoRoles, isDemoEmail } from "@/lib/demo.ts";
+import { getViewer, isModerator } from "@/lib/auth";
+import { staffDid } from "@/lib/record";
+import { notify } from "@/lib/emails";
+import { p } from "@/lib/email";
+import { looksLikeBot } from "@/lib/limits.ts";
+import { say } from "@/lib/say.ts";
 
 /** Only allow redirects to pages on this site. */
 const safeNext = (v: FormDataEntryValue | null) => safePath(v);
@@ -19,8 +25,8 @@ async function origin() {
 
 const back = (mode: string, next: string, error: string, from?: FormDataEntryValue | null) =>
   from === "for-hosts"
-    ? `/for-hosts?mode=${mode}&error=${encodeURIComponent(error)}#sign-in`
-    : `/signin?mode=${mode}&next=${encodeURIComponent(next)}&error=${encodeURIComponent(error)}`;
+    ? `/for-hosts?mode=${mode}&error=${say(error)}#sign-in`
+    : `/signin?mode=${mode}&next=${encodeURIComponent(next)}&error=${say(error)}`;
 
 export async function signIn(formData: FormData) {
   const raw = String(formData.get("next") ?? "");
@@ -34,6 +40,8 @@ export async function signIn(formData: FormData) {
 
 export async function signUp(formData: FormData) {
   const next = safeNext(formData.get("next"));
+  // A robot is told the same as everyone else, and no account is made.
+  if (looksLikeBot(formData)) redirect(`/signin?mode=check&next=${encodeURIComponent(next)}`);
   const password = String(formData.get("password"));
   if (password.length < 10) redirect(back("up", next, "Use at least 10 characters for your password.", formData.get("from")));
   const supabase = await createClient();
@@ -80,9 +88,13 @@ export async function sendReset(formData: FormData) {
 export async function updatePassword(formData: FormData) {
   const password = String(formData.get("password"));
   if (password.length < 10) redirect("/reset-password?error=short");
+  const v = await getViewer();
+  if (v && isDemoEmail(v.email)) redirect(`/reset-password?error=${say("Example accounts are shared, so they don’t have a password.")}`);
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) redirect(`/reset-password?error=${encodeURIComponent(error.message)}`);
+  // Staff with two-step login prove it is them with a code first.
+  if (error?.code === "insufficient_aal") redirect("/signin/code?next=/reset-password");
+  if (error) redirect(`/reset-password?error=${say(error.message)}`);
   redirect("/account?updated=password");
 }
 
@@ -103,4 +115,12 @@ export async function demoSignIn(formData: FormData) {
   if (e2) redirect(back("in", "/account", "Demo sign-in failed. Please try again."));
   if (demo.user) await mergeSaved(demo.user.id);
   redirect(home[role]);
+}
+
+/** Called once a phone has been added to or removed from two-step login: it goes in the activity log, and the person gets an email in case it wasn't them. */
+export async function twoStepChanged(added: boolean): Promise<void> {
+  const v = await getViewer();
+  if (!v || !v.coded || !isModerator(v)) return;
+  await staffDid(v, { entity: "profile", id: v.id, action: added ? "two_step_add" : "two_step_remove", label: [v.profile.first_name, v.profile.last_name].filter(Boolean).join(" ") || v.email });
+  await notify.host(v.email, added ? "A phone was added to your two-step login" : "A phone was removed from your two-step login", p("This was for your staff account on FindYogaRetreats. If it wasn’t you, change your password now and tell an admin."), "/reset-password", "Change my password");
 }

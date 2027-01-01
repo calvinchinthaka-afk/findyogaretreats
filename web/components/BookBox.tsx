@@ -4,6 +4,7 @@ import { quote } from "@/lib/pricing.ts";
 import { chosenExtras, extraLimit, extrasParam, unitsNeeded, type BookingOptions } from "@/lib/booking-options.ts";
 import { refundLine, bookedWithin14Days, type Policy } from "@/lib/policy.ts";
 import { money, shortDate, longDate } from "@/lib/format";
+import { about, type Guide } from "@/lib/currency.ts";
 
 interface Props {
   slug: string; balanceRule: "30_days_before" | "on_arrival"; policy: Policy; bookable: boolean; sample: boolean;
@@ -13,6 +14,8 @@ interface Props {
   extras?: BookingOptions["extras"]; night?: BookingOptions["night"];
   /** Rooms or beds left by date, for room types the host has set a number for. */
   rooms?: Record<string, Record<string, number>>;
+  /** For the rough price in the guest's own currency. */
+  guide?: Guide | null;
 }
 
 export function BookBox(p: Props) {
@@ -53,7 +56,7 @@ export function BookBox(p: Props) {
 
   return (
     <div className="book-card">
-      {p.dates.length > 0 && <div className="book-price"><div><span>from</span> <strong>{money(from)}</strong> <span>/ person</span></div></div>}
+      {p.dates.length > 0 && <div className="book-price"><div><span>from</span> <strong>{money(from)}</strong> <span>/ person</span>{about(from, p.guide) && <span className="about-price">{about(from, p.guide)}</span>}</div></div>}
       {!p.dates.length ? <p className="muted">No dates are open right now. Follow the host to hear about new dates.</p> : (
         <>
           <span className="book-label">Choose a start date</span>
@@ -110,6 +113,7 @@ export function BookBox(p: Props) {
               {picked.map((x) => <div key={x.id}><span>{x.qty > 1 ? `${x.qty} × ` : ""}{x.name}</span><span>{money(x.qty * x.unit_pence)}</span></div>)}
               <div><span>Booking and card fees</span><span>{money(0)}</span></div>
               <div className="total"><span>Total</span><span>{money(q.total)}</span></div>
+              {about(q.total, p.guide) && <div><span className="small">In your currency</span><span className="small">{about(q.total, p.guide)}</span></div>}
               <div className="today"><span>{q.payInFull ? "Pay today (in full)" : "Pay today (deposit)"}</span><span>{money(q.payNow)}</span></div>
               {q.balanceDueDate && <div><span>Balance due {longDate(q.balanceDueDate)}</span><span>{money(q.balance)}</span></div>}
               {q.balanceOnArrival && <div><span>Paid to the host on arrival</span><span>{money(q.balance)}</span></div>}

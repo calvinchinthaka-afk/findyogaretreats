@@ -151,3 +151,70 @@ console.log("public sees draft retreats:", (await as(other, "select count(*) fro
   if (left[0].n !== 2 || left[0].named !== 0) throw new Error("closing an account must keep the record and drop the name: " + JSON.stringify(left));
   console.log("staff levels and the activity log hold");
 }
+
+// The closed database (0018). First prove the holes were real, then that they're shut, and that uploads still follow the rules.
+{
+  const staff = "66666666-6666-6666-6666-666666666666", demo = "77777777-7777-7777-7777-777777777777";
+  await db.exec("create or replace function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('test.jwt', true), ''), '{}')::jsonb $$; grant usage on schema storage, auth to anon, authenticated; grant all on storage.objects to authenticated; alter table storage.buckets add column if not exists file_size_limit bigint, add column if not exists allowed_mime_types text[];");
+  await db.query("insert into auth.users values ($1,'admin2@x.test','{}'), ($2,'admin@demo.findyogaretreats.com','{}')", [staff, demo]);
+  await db.query("update profiles set roles='{guest,admin}' where id in ($1,$2)", [staff, demo]);
+  await db.exec("insert into storage.buckets (id, name, public) values ('magazine','magazine',true) on conflict (id) do nothing;");
+  const [th] = await one("insert into threads (host_id, guest_id, retreat_id, subject) values ($1,$2,$3,'x') returning id", [d.host_id, guest, d.rid]);
+  await db.query("insert into messages (thread_id, sender_id, body, blocked_content) values ($1,$2,'ring me on 07','true')", [th.id, guest]);
+  const read = async (r, uid, sql, aal = "") => { await db.exec(`set role ${r}; select set_config('test.uid', '${uid}', false), set_config('test.jwt', '${JSON.stringify({ aal })}', false);`); try { return (await db.query(sql)).rows.length; } catch (e) { return e.message; } finally { await db.exec("reset role;"); } };
+  const upload = (uid, bucket, name, aal) => read("authenticated", uid, `insert into storage.objects (bucket_id, name) values ('${bucket}', '${name}') returning 1`, aal).then((x) => x === 1 || !/row-level security|permission/.test(String(x)) ? x : "refused");
+  const holes = { "a host reads a stopped message": [hostUser, "select body from messages where blocked_content"], "an example admin reads everyone's details": [demo, "select email from profiles"], "staff read bookings with only a password": [staff, "select id from bookings"] };
+  for (const [what, [uid, sql]] of Object.entries(holes)) if (!((await read("authenticated", uid, sql, "aal1")) > 0)) throw new Error(`this check proves nothing: ${what} was already closed`);
+
+  await db.exec(readFileSync(`${dir}/migrations/0018_closed_database.sql`, "utf8"));
+  await db.exec(readFileSync(`${dir}/migrations/0018_closed_database.sql`, "utf8"));   // safe to run twice
+  const tables = (await one("select c.relname n from pg_class c where c.relnamespace='public'::regnamespace and c.relkind in ('r','v','m','p')")).map((x) => x.n);
+  for (const r of ["anon", "authenticated"]) for (const t of tables) for (const sql of [`select * from ${t} limit 1`, `select 1 from ${t} limit 1`, `delete from ${t}`]) { const m = await read(r, staff, sql, "aal2"); if (!/permission denied|cannot delete from view/.test(String(m))) throw new Error(`${r} can still use ${t}: ${m}`); }
+  for (const [what, [uid, sql]] of Object.entries(holes)) if (!/permission denied/.test(String(await read("authenticated", uid, sql, "aal2")))) throw new Error(`still open: ${what}`);
+  for (const [t, c] of [["hosts", "name"], ["retreats", "title"], ["teachers", "display_name"], ["venues", "name"], ["schedules", "days"]]) if (!/permission denied/.test(String(await read("anon", guest, `select ${c} from ${t}`)))) throw new Error(`column ${t}.${c} still open`);
+  await db.exec("create table public.later (id int);"); if (!/permission denied/.test(String(await read("anon", guest, "select * from later")))) throw new Error("a table added later must start closed");
+  const eq = (a, b, what) => { if (a !== b) throw new Error(`${what}: expected ${b}, got ${a}`); };
+  eq(await upload(staff, "magazine", "a.jpg", "aal1"), "refused", "staff upload with only a password");
+  eq(await upload(staff, "magazine", "a.jpg", "aal2"), 1, "staff upload with the code");
+  eq(await upload(demo, "magazine", "b.jpg", "aal2"), "refused", "an example admin's upload");
+  eq(await upload(guest, "retreat-photos", `${guest}/a.jpg`, "aal1"), 1, "a host's own photo folder");
+  eq(await upload(guest, "retreat-photos", `${hostUser}/a.jpg`, "aal1"), "refused", "someone else's photo folder");
+  eq((await one("select count(*)::int n from profiles where email like '%@demo.findyogaretreats.com' and roles && array['moderator','admin']"))[0].n, 1, "the example admin keeps its role, and the checks above show it opens nothing");
+  eq((await one("select allowed_mime_types::text m from storage.buckets where id='retreat-photos'"))[0].m, "{image/jpeg}", "photo types");
+  console.log("the closed database holds");
+}
+
+// Saved searches (0019).
+{
+  const who = "88888888-8888-8888-8888-888888888888";
+  await db.exec(readFileSync(`${dir}/migrations/0019_saved_searches.sql`, "utf8"));
+  await db.exec(readFileSync(`${dir}/migrations/0019_saved_searches.sql`, "utf8"));
+  await db.query("insert into auth.users values ($1,'watch@x.test','{}')", [who]);
+  const add = (q) => db.query("insert into saved_searches (user_id, query) values ($1,$2)", [who, q]);
+  await add({ q: "Bali", food: "Vegan" });
+  for (const [q, why] of [[{ food: "Vegan", q: "Bali" }, /unique|duplicate/], [[1], /check/], [{ q: "x".repeat(2000) }, /check/]]) { try { await add(q); throw new Error("was accepted: " + JSON.stringify(q).slice(0, 40)); } catch (e) { if (!why.test(e.message)) throw e; } }
+  for (const r of ["anon", "authenticated"]) { await db.exec(`set role ${r}`); try { await db.query("select * from saved_searches"); throw new Error(r + " can read saved searches"); } catch (e) { if (!/permission denied/.test(e.message)) throw e; } finally { await db.exec("reset role"); } }
+  await db.query("delete from profiles where id=$1", [who]);
+  if ((await one("select count(*)::int n from saved_searches"))[0].n) throw new Error("closing an account must remove its searches");
+  console.log("saved searches hold");
+}
+
+// Gift vouchers (0020): money on a voucher can never be spent twice, lost or made up.
+{
+  for (let i = 0; i < 2; i++) await db.exec(readFileSync(`${dir}/migrations/0020_gift_vouchers.sql`, "utf8"));
+  const bk = (await one("select id from bookings limit 1"))[0]?.id; if (!bk) throw new Error("no booking to test vouchers with");
+  const v = (await one("insert into gift_vouchers (code, amount_pence, balance_pence, to_name, from_name, buyer_email) values ('ABCDEFGHJKMNPQRS', 10000, 10000, 'a', 'b', 'c@x.test') returning id"))[0].id;
+  const left = async () => (await one(`select balance_pence b, status s from gift_vouchers where id='${v}'`))[0], is = async (b, s, what) => { const x = await left(); if (x.b !== b || x.s !== s) throw new Error(`voucher: ${what}: ${JSON.stringify(x)}`); };
+  const hold = async (n) => (await one(`select hold_voucher('${v}','${bk}','deposit',${n}) p`))[0].p, no = async (f, re, what) => { try { await f(); } catch (e) { if (re.test(e.message)) return; throw e; } throw new Error("voucher: was accepted: " + what); };
+  const yes = async (q) => (await one(`select ${q} ok`))[0].ok;
+  const p1 = await hold(7000); await is(3000, "active", "money set aside"); await no(() => hold(3001), /voucher_changed/, "more than is left"); await no(() => hold(0), /voucher_amount/, "nothing"); await no(() => hold(-500), /voucher_amount/, "less than nothing");
+  if (!(await yes(`release_voucher('${p1}')`)) || (await yes(`release_voucher('${p1}')`))) throw new Error("voucher: released twice"); await is(10000, "active", "put back once");
+  const p2 = await hold(4000); await db.query("update payments set status='paid' where id=$1", [p2]); if (await yes(`release_voucher('${p2}')`)) throw new Error("voucher: a paid payment was released");
+  if (!(await yes(`return_to_voucher('${p2}', 1500, 0)`)) || (await yes(`return_to_voucher('${p2}', 1500, 0)`)) || (await yes(`return_to_voucher('${p2}', 2501, 1500)`)) || (await yes(`return_to_voucher('${p2}', -100, 1500)`))) throw new Error("voucher: refund repeated or too big"); await is(7500, "active", "part refund");
+  if ((await yes(`empty_voucher('${v}')`)) !== 7500 || (await yes(`empty_voucher('${v}')`)) !== 0) throw new Error("voucher: refunded twice"); await is(0, "refunded", "buyer refunded"); await no(() => hold(100), /voucher_changed/, "a refunded voucher");
+  if (!(await yes(`return_to_voucher('${p2}', 2500, 1500)`))) throw new Error("voucher: late refund"); await is(2500, "active", "works again when a booking is refunded later");
+  await db.query("update gift_vouchers set status='stopped' where id=$1", [v]); await no(() => hold(100), /voucher_changed/, "a stopped voucher");
+  for (const r of ["anon", "authenticated"]) for (const q of ["select code from gift_vouchers", `select release_voucher('${p1}')`, `select empty_voucher('${v}')`, `select hold_voucher('${v}','${bk}','deposit',100)`, `select return_to_voucher('${p2}',1,0)`]) { await db.exec(`set role ${r}`); try { await db.query(q); throw new Error(`${r} can run: ${q}`); } catch (e) { if (!/permission denied/.test(e.message)) throw e; } finally { await db.exec("reset role"); } }
+  await db.query("delete from payments where voucher_id=$1", [v]); await db.query("delete from gift_vouchers where id=$1", [v]);
+  console.log("gift vouchers hold");
+}

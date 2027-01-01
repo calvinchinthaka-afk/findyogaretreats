@@ -1,4 +1,5 @@
 "use server";
+import { withoutStock } from "@/lib/picture-check.ts";
 import { isPhotoUrl, ROOM_KINDS, BEDS, ROOM_FEATURES } from "@/lib/retreat-details";
 import { redirect } from "next/navigation";
 import { admin } from "@/lib/supabase/server";
@@ -22,12 +23,13 @@ import { timeZoneFor } from "@/lib/world-places.ts";
 import { readTeacherForm } from "@/lib/teacher-form";
 import { socialFromForm } from "@/lib/social.ts";
 import type { Retreat, RetreatContent } from "@/lib/types";
+import { say } from "@/lib/say.ts";
 
 const str = (f: FormData, k: string, max = 500) => String(f.get(k) ?? "").trim().slice(0, max) || null;
 /** Back to the form with a message. The message goes before any #section, or the page never receives it. */
 const fail = (path: string, msg: string): never => {
   const [page, hash] = path.split("#");
-  redirect(`${page}${page.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
+  redirect(`${page}${page.includes("?") ? "&" : "?"}error=${say(msg)}${hash ? `#${hash}` : ""}`);
 };
 const csv = (f: FormData, k: string, max = 300) => (str(f, k, max) ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 12);
 const webLink = (v: string | null) => { if (!v) return null; try { const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href : null; } catch { return null; } };
@@ -84,12 +86,12 @@ export async function updateHostProfile(f: FormData) {
   noContacts("/host/profile", { bio: str(f, "bio", 3000) });
   const { social, error: badSocial } = socialFromForm(f);
   if (badSocial) fail("/host/profile", badSocial);
-  const row = {
+  const row = withoutStock({
     social,
     name: str(f, "name", 120) ?? v.host.name, bio: str(f, "bio", 3000), location: str(f, "location", 120), website: str(f, "website", 200),
-    photo_url: photo?.startsWith("https://") ? photo : null,
+    photo_url: isPhotoUrl(photo) ? photo : null,
     country: v.host.stripe_account_id ? v.host.country : (str(f, "country", 2) ?? v.host.country).toUpperCase(),
-  };
+  }, v.host, v.host.is_sample);
   const { error } = await admin().from("hosts").update(row).eq("id", v.host.id);
   if (error) { console.error(error); fail("/host/profile", "Couldn’t save your profile. Please try again."); }
   const changes = compare(v.host, row, [["name", "Name"], ["bio", "About"], ["location", "Location"], ["website", "Website"], ["photo_url", "Photo"], ["country", "Payout country"], ["social", "Social pages"]], ["photo_url"]);
@@ -103,6 +105,7 @@ export async function saveTeacherStory(f: FormData) {
   const { data: t } = await db.from("teachers").select("*").eq("user_id", v.id).maybeSingle<{ id: string; slug: string; certifications: { name: string; body?: string; verified?: boolean }[] | null }>();
   const read = readTeacherForm(f, v.host.name, t?.certifications);
   if (!read.ok) return fail("/host/profile#teacher-page", read.error);
+  read.fields = withoutStock(read.fields, t, v.host.is_sample);
   const { data: saved, error } = await (t
     ? db.from("teachers").update(read.fields).eq("id", t.id)
     : db.from("teachers").insert({ ...read.fields, user_id: v.id, host_id: v.host.id, slug: await uniqueSlug("teachers", read.fields.display_name) })).select("id, slug").maybeSingle<{ id: string; slug: string }>();
@@ -169,6 +172,8 @@ export async function submitDocument(f: FormData) {
   const register = str(f, "register", 10), kind = str(f, "kind", 40);
   if (type === "other_insurance" && !INSURANCES.includes(kind ?? "")) fail(back, "Please choose which insurance this is.");
   if (type === "certificate" && !Object.hasOwn(REGISTERS, register ?? "")) fail(back, "Please choose the register you’re on, or “Not on a register”.");
+  const { count: today10 } = await admin().from("verifications").select("id", { count: "exact", head: true }).eq("host_id", v.host.id).gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
+  if ((today10 ?? 0) >= 10) fail(back, "You’ve sent 10 documents today. Our team will check those first, so please send more tomorrow.");
   const details: CheckDetails = Object.fromEntries(Object.entries(insurance
     ? { insurer: str(f, "insurer", 120), policy: str(f, "policy", 60), starts, ...(type === "other_insurance" ? { kind } : {}) }
     : { register, number: str(f, "number", 60) }).filter(([, x]) => x));
@@ -183,6 +188,9 @@ export async function submitDocument(f: FormData) {
 
 export async function requestVenueCall(f: FormData) {
   const v = await requireHost("/host/verification");
+  // One request at a time: pressing the button again doesn't email the team again.
+  const { data: asked } = await admin().from("verifications").select("id").eq("host_id", v.host.id).eq("type", "venue_call").in("status", ["requested", "pending"]).limit(1);
+  if (asked?.length) redirect("/host/verification?sent=venue_call");
   await admin().from("verifications").insert({ host_id: v.host.id, type: "venue_call", status: "requested", note: str(f, "note", 500) });
   await recomputeHostStatus(v.host.id);
   await hostDid(v, { entity: "host", id: v.host.id, action: "venue_call_sent", label: v.host.name });
@@ -296,7 +304,8 @@ export async function saveRetreat(f: FormData): Promise<SaveResult> {
   const db = admin();
   const intent = String(f.get("intent") ?? "save");
   const submitting = intent === "submit";
-  const content = contentFromForm(f);
+  const { data: open } = await db.from("retreat_versions").select("id, status, content").eq("retreat_id", r.id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const content = withoutStock(contentFromForm(f), [open?.content, r], v.host.is_sample);
   if (content.title.length < 5) return no("Add a title of at least 5 characters, then we can save.");
   const problems = submitting ? submitProblems(content) : [];
   if (problems.length) return no(`Not sent yet. ${problems.map((x) => x.text).join(". ")}.`);
@@ -308,7 +317,6 @@ export async function saveRetreat(f: FormData): Promise<SaveResult> {
   const flags = scanContent(content);
   const now = new Date().toISOString();
 
-  const { data: open } = await db.from("retreat_versions").select("id, status, content").eq("retreat_id", r.id).in("status", ["draft", "changes_needed", "in_review"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
   // Never change a version under our team's eyes without the host saying so.
   if (intent === "auto" && open?.status === "in_review") return no("Our team is checking this version. Press “Save changes” to take it back to a draft.");
 
@@ -382,10 +390,13 @@ export async function saveDates(f: FormData): Promise<SaveResult> {
       early_price_pp_pence: early, early_until: until, book_by: by, status: ["open", "closed", "cancelled"].includes(sts[i]) ? sts[i] : "open" } });
   }
   const { data: old } = await db.from("retreat_dates").select("id, start_date, end_date, status, capacity, price_pp_pence, deposit_pp_pence, early_price_pp_pence, early_until, book_by").eq("retreat_id", r.id).eq("source", "host").order("start_date");
-  // Guests booked these days, and their refunds and payouts are worked out from them.
+  // Only the dates on this form: open-calendar dates are kept by the calendar, and may have bookings of their own.
+  const known = new Set((old ?? []).map((d) => d.id as string));
+  if (rows.some((x) => x.id && !known.has(x.id))) return no("One of these dates can’t be changed here. Refresh the page and try again.");
+  // Guests booked these days, and their refunds, payouts and how long a host sees their details are worked out from them.
   const moved = rows.filter((x) => { const o = (old ?? []).find((d) => d.id === x.id); return o && (o.start_date !== x.row.start_date || o.end_date !== x.row.end_date || (x.row.status === "cancelled" && o.status !== "cancelled")); });
   if (moved.length) {
-    const { data: booked, error } = await db.from("bookings").select("retreat_date_id").in("retreat_date_id", moved.map((x) => x.id)).in("status", ["confirmed", "pending_payment"]).limit(1);
+    const { data: booked, error } = await db.from("bookings").select("retreat_date_id").in("retreat_date_id", moved.map((x) => x.id)).in("status", ["confirmed", "pending_payment", "completed"]).limit(1);
     if (error) return no("Couldn’t check your bookings. Please try again.");
     const o = booked?.length ? (old ?? []).find((d) => d.id === booked[0].retreat_date_id) : null;
     if (o) return no(`${longDate(o.start_date)} has bookings, so its days can’t change and it can’t be set to Cancelled. Set it to Closed to stop new bookings, or cancel those bookings first in Bookings & guests, so guests get their refund.`);
@@ -397,7 +408,7 @@ export async function saveDates(f: FormData): Promise<SaveResult> {
     if (count) return no("A date with bookings can’t be removed. Set it to Closed instead, or cancel the bookings first. Refresh the page to bring the date back.");
   }
   for (const x of rows) {
-    const { error } = x.id ? await db.from("retreat_dates").update(x.row).eq("id", x.id).eq("retreat_id", r.id) : await db.from("retreat_dates").insert({ ...x.row, retreat_id: r.id });
+    const { error } = x.id ? await db.from("retreat_dates").update(x.row).eq("id", x.id).eq("retreat_id", r.id).eq("source", "host") : await db.from("retreat_dates").insert({ ...x.row, retreat_id: r.id });
     if (error) return no("Couldn’t save every date. Please check them and try again.");
   }
   if (gone.length) await db.from("retreat_dates").delete().in("id", gone);
@@ -467,7 +478,7 @@ export async function saveRoomOptions(f: FormData): Promise<SaveResult> {
       kind: Object.keys(ROOM_KINDS).includes(kinds[i]) ? kinds[i] : "shared", bed: Object.keys(BEDS).includes(beds[i]) ? beds[i] : null,
       sleeps: Math.max(1, Math.min(20, Math.round(Number(sleeps[i])) || 1)), size_m2: Number(sizes[i]) > 0 ? Math.min(2000, Math.round(Number(sizes[i]))) : null,
       quantity: Number(qty[i]) >= 1 ? Math.min(200, Math.round(Number(qty[i]))) : null,
-      features: (feats[i] ?? "").split("|").filter((x) => ROOM_FEATURES.includes(x)), photos: (photos[i] ?? "").split("|").filter(isPhotoUrl).slice(0, 8) };
+      features: (feats[i] ?? "").split("|").filter((x) => ROOM_FEATURES.includes(x)), photos: withoutStock((photos[i] ?? "").split("|").filter(isPhotoUrl), old, own.v.host.is_sample).slice(0, 8) };
     if (ids[i]) keep.add(ids[i]);
     const { error } = ids[i] ? await db.from("retreat_room_options").update(row).eq("id", ids[i]).eq("retreat_id", retreatId) : await db.from("retreat_room_options").insert({ ...row, retreat_id: retreatId });
     if (error) return no(`Couldn’t save “${row.name}”. Please try again.`);

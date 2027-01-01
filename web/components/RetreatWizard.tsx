@@ -205,7 +205,7 @@ export function RetreatWizard(p: WizardProps) {
             <h2 id="h-send" tabIndex={-1}>Check and send</h2>
             <p className="muted" style={{ margin: 0 }}>Our team reads every listing, usually within 24 hours. {live ? "Guests keep seeing the current version until the new one is approved." : "Nobody can see your retreat until it’s approved."}</p>
             {problems.length > 0 && <div className="notice warn"><b>Before you can send it:</b><ul className="wiz-todo">{problems.map((x) => <li key={x.text}><a href={`#${x.field}`}>{x.text}</a></li>)}</ul></div>}
-            {found.length > 0 && <div className="notice warn"><b>Please check:</b> this may be a contact detail or link, which isn’t allowed: {found.slice(0, 6).map((x) => `“${x.match}”`).join(", ")}.</div>}
+            {found.length > 0 && <div className="notice warn"><b>Please check:</b> contact details, links and health claims aren’t allowed. This may be one: {found.slice(0, 6).map((x) => `“${x.match}”`).join(", ")}.</div>}
             {(!r.dates.some((d) => d.status === "open") || !r.room_options.some((o) => o.active)) && <p className="notice">You can send it now, but guests can’t book until you add {[!r.dates.some((d) => d.status === "open") && "a date", !r.room_options.some((o) => o.active) && "a room choice"].filter(Boolean).join(" and ")}.</p>}
             {Object.values(dirty).some(Boolean) && <p className="notice warn">Not saved yet: {[...new Set((Object.keys(dirty) as LiveKey[]).filter((k) => dirty[k]).map((k) => label(stepOf(k))))].join(", ")}.</p>}
             <ListingScore r={r} content={content} />

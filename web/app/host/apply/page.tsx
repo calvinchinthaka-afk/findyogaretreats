@@ -7,6 +7,7 @@ import { TagsField, TownCountry } from "@/components/Suggest";
 import { STYLE_IDEAS } from "@/lib/retreat-details";
 import { COUNTRIES } from "@/lib/countries";
 import { HOST_TYPES, PER_YEAR, GROUP_SIZE, PRICE_BAND, HELP_WANTED } from "@/lib/host-application.ts";
+import { heard } from "@/lib/say.ts";
 
 const Pick = ({ id, label, options, hint }: { id: string; label: string; options: Record<string, string>; hint?: string }) => (
   <div className="fld"><label htmlFor={id}>{label}</label><select id={id} name={id} defaultValue=""><option value="">Choose one</option>{Object.entries(options).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>{hint && <span className="hint">{hint}</span>}</div>
@@ -26,7 +27,7 @@ export default async function Apply({ searchParams }: { searchParams: Promise<Re
         <p className="eyebrow">List your retreat</p>
         <h1>Tell us about you</h1>
         <p className="muted">Listing is free. We charge {Math.round(env.rates.commission * 100)}% commission for UK cards, plus {Math.round(env.rates.intlCardFee * 100)}% for international cards to cover the higher processing cost. Nothing else. Before your retreats go live we check your identity and bank (through Stripe), your teaching certificate, your insurance, and have a short video call to see the venue.</p>
-        {sp.error && <p className="notice error">{sp.error}</p>}
+        {sp.error && <p className="notice error">{heard(sp.error)}</p>}
         <ol className="apply-steps" aria-label="How it works">
           <li><b>1. Tell us about you</b><span>This page. About two minutes.</span></li>
           <li><b>2. Pass our checks</b><span>ID, certificate, insurance and a video call.</span></li>

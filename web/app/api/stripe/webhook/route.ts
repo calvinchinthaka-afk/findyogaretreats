@@ -6,6 +6,7 @@ import { onCheckoutCompleted, onCheckoutExpired } from "@/lib/bookings";
 import { syncStripeAccount } from "@/lib/verification";
 import { moderatorEmails } from "@/lib/auth";
 import { sendEmail, p, button } from "@/lib/email";
+import { onVoucherBought, onVoucherDisputed } from "@/lib/vouchers";
 
 // Stripe → Developers → Webhooks → add endpoint https://findyogaretreats.com/api/stripe/webhook
 // 1. "Your account": checkout.session.completed, checkout.session.expired, charge.dispute.created → STRIPE_WEBHOOK_SECRET
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   try {
     switch (event.type) {
       case "checkout.session.completed":
-        await onCheckoutCompleted(event.data.object);
+        if (event.data.object.metadata?.gift) await onVoucherBought(event.data.object); else await onCheckoutCompleted(event.data.object);
         break;
       case "checkout.session.expired":
         await onCheckoutExpired(event.data.object);
@@ -38,7 +39,9 @@ export async function POST(req: Request) {
         const pi = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;
         const db = admin();
         const { data: pay } = await db.from("payments").select("booking_id").eq("stripe_payment_intent", pi ?? "").maybeSingle();
-        if (pay) {
+        if (pi && (await onVoucherDisputed(pi, `card dispute ${dispute.id}, ${dispute.reason}`))) {
+          await sendEmail(await moderatorEmails("bookings"), "A gift voucher payment was disputed", p(`Dispute ${dispute.id} (${dispute.reason}). The voucher is stopped, and any booking it paid towards is on hold.`) + button(`${env.siteUrl}/moderate/bookings`, "Open bookings"));
+        } else if (pay) {
           await db.from("bookings").update({ on_hold: true, hold_reason: `Card dispute ${dispute.id}: ${dispute.reason}` }).eq("id", pay.booking_id);
           await sendEmail(await moderatorEmails("bookings"), "A guest disputed a payment", p(`Dispute ${dispute.id} (${dispute.reason}). The booking is on hold, so the host won’t be paid until you release it.`) + button(`${env.siteUrl}/moderate/bookings`, "Open bookings"));
         }

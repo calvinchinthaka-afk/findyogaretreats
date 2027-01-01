@@ -69,7 +69,7 @@ test("quiz: women-only first when asked, trainings only when wanted", () => {
 
 test("teacher pages show only ticked pictures and videos, six and two at most", () => {
   const f = new FormData();
-  const pic = (n: number) => `https://example.supabase.co/p${n}.jpg`;
+  const pic = (n: number) => `https://images.unsplash.com/p${n}.jpg`;
   for (let n = 1; n <= 14; n++) { f.append("media_photo", pic(n)); if (n !== 2) f.append("media_photo_show", pic(n)); }
   f.append("media_photo", "javascript:alert(1)");
   f.set("media_video_0", "https://youtu.be/dQw4w9WgXcQ"); f.set("media_video_1", "https://vimeo.com/12345"); f.set("media_video_show_1", "on");

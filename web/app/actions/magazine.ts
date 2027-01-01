@@ -5,6 +5,7 @@ import { admin } from "@/lib/supabase/server";
 import { moderatorEmails } from "@/lib/auth";
 import { notify } from "@/lib/emails";
 import { sendEmail, p } from "@/lib/email";
+import { tooMany } from "@/lib/flood";
 
 /** Download the PDF edition: the reader leaves an email and agrees to receive future issues. */
 export async function downloadIssue(f: FormData) {
@@ -23,7 +24,7 @@ export async function downloadIssue(f: FormData) {
 
 const Enquiry = z.object({
   advertiser: z.string().trim().min(2).max(120), contact_name: z.string().trim().max(120).optional(),
-  contact_email: z.string().trim().email(), website: z.string().trim().max(200).optional(),
+  contact_email: z.string().trim().toLowerCase().max(200).email(), website: z.string().trim().max(200).optional(),
   size: z.enum(["full", "half", "inside_cover", "back_cover"]), wanted_issue: z.string().max(60).optional(),
   message: z.string().trim().max(3000).optional(), website_hp: z.string().max(0).optional(),
 });
@@ -34,6 +35,7 @@ export async function sendAdEnquiry(f: FormData) {
   const parsed = Enquiry.safeParse(raw);
   if (!parsed.success) redirect("/magazine/advertise?error=1#enquire");
   const d = parsed.data;
+  if (await tooMany("advert", d.contact_email)) redirect("/magazine/advertise?error=busy#enquire");
   await admin().from("magazine_ads").insert({
     advertiser: d.advertiser, contact_name: d.contact_name || null, contact_email: d.contact_email, website: d.website || null,
     size: d.size, wanted_issue: d.wanted_issue || null, message: d.message || null,

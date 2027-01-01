@@ -3,7 +3,8 @@ import { admin } from "@/lib/supabase/server";
 import { extendOpenCalendars } from "@/lib/open-calendar";
 import { expireInsurance } from "@/lib/verification";
 import { forgetOldActivity } from "@/lib/record";
-import { expireStaleCheckouts, releaseDuePayouts, runEmailJobs } from "@/lib/bookings";
+import { expireStaleCheckouts, freeVouchers, releaseDuePayouts, runEmailJobs } from "@/lib/bookings";
+import { sendSearchAlerts } from "@/lib/search-alerts";
 
 // Called every hour by Supabase pg_cron (see supabase/migrations/0009_scheduled_jobs.sql)
 // with "Authorization: Bearer $CRON_SECRET".
@@ -30,12 +31,14 @@ async function run(req: Request) {
   const failed: string[] = [];
   const job = <T,>(name: string, go: () => Promise<T>) => go().catch((e) => { console.error("[cron]", name, e); failed.push(name); return null; });
   const expired = await job("checkouts", expireStaleCheckouts);
+  const vouchers = await job("vouchers", freeVouchers);
   const emails = await job("emails", runEmailJobs);
   const payouts = await job("payouts", releaseDuePayouts);
   const calendars = await job("calendars", extendOpenCalendars);
   const insurance = await job("insurance", expireInsurance);
   const forgotten = await job("activity log", forgetOldActivity);
-  return Response.json({ expired, emails, calendars, insurance, forgotten, ...payouts, failed }, { status: failed.length ? 500 : 200 });
+  const alerts = await job("search alerts", sendSearchAlerts);
+  return Response.json({ expired, vouchers, emails, calendars, insurance, forgotten, alerts, ...payouts, failed }, { status: failed.length ? 500 : 200 });
 }
 
 export const POST = run;

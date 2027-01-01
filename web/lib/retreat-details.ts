@@ -44,8 +44,15 @@ export const ATMOSPHERE = ["Quiet and restful", "Warm and social", "Active and a
 export const SURROUNDINGS = ["Beach", "Forest", "Mountains", "Lake or river", "Countryside", "Close to nature", "Island", "Jungle", "Desert", "Village", "City"];
 export const LEVEL_NAMES: Record<string, string> = { beginner: "Beginners", intermediate: "Intermediate", advanced: "Advanced" };
 export const GUESTS: Record<string, string> = { everyone: "Everyone", women: "Women only", men: "Men only" };
-/** Photos are always on https. A local copy of the site may also use its own storage. */
-export const isPhotoUrl = (u?: string | null): boolean => !!u && (u.startsWith("https://") || (process.env.NODE_ENV === "development" && u.startsWith("http://127.0.0.1:")));
+/** Addresses a picture can have: our own store, where it was made small and clean, or one of our example photos. Nothing that only looks like them. */
+const EXAMPLE_PHOTO = /^https:\/\/images\.unsplash\.com\/[\w-][\w.-]*(?:\?[\w=&.%,:-]*)?$/;
+export function keepsPhoto(u: string | null | undefined, store: string, buckets = ["retreat-photos", "profile-photos"]): boolean {
+  if (!u) return false;
+  if (EXAMPLE_PHOTO.test(u)) return true;
+  const at = `${store}/storage/v1/object/public/`;
+  return !!store && u.startsWith(at) && /^[\w-]+(?:\/[\w-][\w.-]*)+$/.test(u.slice(at.length)) && buckets.includes(u.slice(at.length).split("/")[0]);
+}
+export const isPhotoUrl = (u?: string | null): boolean => keepsPhoto(u, process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
 /** Tap-to-add ideas. Hosts can edit every line afterwards. */
 export const INCLUDED_IDEAS = ["All yoga classes", "Accommodation", "Breakfast", "All meals", "Tea, water and fruit", "Meditation sessions", "Breathwork", "Yoga mats and props", "Bed linen and towels", "Airport pickup", "Airport drop-off", "One massage", "Welcome gift", "Guided walk", "Sound bath", "Wi-fi", "Certificate"];
 export const NOT_INCLUDED_IDEAS = ["Flights", "Travel insurance", "Visa fees", "Airport transfers", "Massages and treatments", "Trips not in the programme", "Lunch", "Dinner", "Alcoholic drinks", "Tips"];

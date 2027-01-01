@@ -1,4 +1,5 @@
 "use server";
+import { withoutStock } from "@/lib/picture-check.ts";
 import { redirect } from "next/navigation";
 import { admin } from "@/lib/supabase/server";
 import { moderatorEmails, requireHost, requireViewer } from "@/lib/auth";
@@ -10,6 +11,7 @@ import { isId } from "@/lib/saved-cookie.ts";
 import { onlyPublic } from "@/lib/teachers";
 import { searchTeachers, type TeamTeacher } from "@/lib/team-teachers";
 import { newTeacherSlug, readTeacherForm } from "@/lib/teacher-form";
+import { say } from "@/lib/say.ts";
 
 type Done = { ok: true; status: TeamTeacher["status"] } | { ok: false; error: string };
 const no = (error: string): Done => ({ ok: false, error });
@@ -33,6 +35,8 @@ export async function setRetreatTeacher(retreatId: string, teacherId: string, on
     return { ok: true, status: null };
   }
   const mine = t.host_id === v.host.id;
+  // An invitation sends an email with the host's name and the retreat's title in it, so only hosts we have checked can send one.
+  if (!mine && v.host.verification_status !== "verified") return no("You can invite other teachers once our team has checked your host account.");
   if (!mine && (!t.user_id || !(await onlyPublic([t])).length)) return no("That teacher can’t be invited. They need their own account and a public page.");
   const { data: added, error } = await db.from("retreat_teachers").upsert({ retreat_id: r.id, teacher_id: t.id, status: mine ? "accepted" : "invited" }, { onConflict: "retreat_id,teacher_id", ignoreDuplicates: true }).select("status");
   if (error) return no("Couldn’t save. Please try again.");
@@ -89,12 +93,13 @@ export async function saveTeamTeacher(f: FormData) {
   const { data: old } = isId(id) ? await db.from("teachers").select("*").eq("id", id).eq("host_id", v.host.id).is("user_id", null).maybeSingle<{ id: string; certifications: { name: string }[] | null }>() : { data: null };
   if (isId(id) && !old) redirect("/host/teachers");
   const read = readTeacherForm(f, "", old?.certifications);
-  if (!read.ok) redirect(`${back}&error=${encodeURIComponent(read.error)}`);
-  if (f.get("permission") !== "on") redirect(`${back}&error=${encodeURIComponent("Please tick the box to say the teacher has agreed to this page.")}`);
+  if (!read.ok) redirect(`${back}&error=${say(read.error)}`);
+  read.fields = withoutStock(read.fields, old, v.host.is_sample);
+  if (f.get("permission") !== "on") redirect(`${back}&error=${say("Please tick the box to say the teacher has agreed to this page.")}`);
   const { data: saved, error } = old
     ? await db.from("teachers").update(read.fields).eq("id", old.id).select("id, slug").single()
     : await db.from("teachers").insert({ ...read.fields, user_id: null, host_id: v.host.id, slug: await newTeacherSlug(read.fields.display_name) }).select("id, slug").single();
-  if (error || !saved) { console.error(error); redirect(`${back}&error=${encodeURIComponent("Couldn’t save the page. Please try again.")}`); }
+  if (error || !saved) { console.error(error); redirect(`${back}&error=${say("Couldn’t save the page. Please try again.")}`); }
   const changes = old ? teacherChanges(old, read.fields) : [];
   if (!old || changes.length) await hostDid(v, { entity: "teacher", id: saved!.id, action: old ? "edit" : "create", label: read.fields.display_name, link: `/teachers/${saved!.slug}`, changes, merge: true });
   if (!old) await notify.moderators(await moderatorEmails("hosts"), `New teacher page: ${read.fields.display_name}`, `/moderate/hosts/${v.host.id}`, `${v.host.name} added a page for a teacher who works with them.`);

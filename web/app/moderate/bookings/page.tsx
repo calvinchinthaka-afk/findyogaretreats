@@ -6,6 +6,7 @@ import { ConfirmWord } from "@/components/ConfirmWord";
 import { holdBooking, moderatorCancel } from "@/app/actions/moderate";
 import { dateRange, money, today, addDays } from "@/lib/format";
 import { env } from "@/lib/env";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Bookings & escrow | FindYogaRetreats", robots: { index: false } };
 
@@ -40,7 +41,7 @@ export default async function ModBookings({ searchParams }: { searchParams: Prom
       <div className="dash-top"><h1>Bookings & escrow</h1><form className="row" method="get"><input className="input" name="q" defaultValue={sp.q} placeholder="Booking reference" /><button className="btn btn-dark btn-sm">Find</button></form></div>
       <div className="chips" style={{ marginBottom: 16 }}>{Object.entries(TABS).map(([k, l]) => <a key={k} className={`chip${!sp.q && k === tab ? " on" : ""}`} href={`/moderate/bookings?tab=${k}`}>{l}</a>)}</div>
       {sp.done && <p className="notice">{DONE[sp.done]}</p>}
-      {sp.error && <p className="notice error">{sp.error === "reason" ? "Please give a reason." : sp.error === "word" ? "Nothing was cancelled. Type CANCEL in the box to confirm." : sp.error === "admin" ? "Only an admin can release held money or cancel with a refund. Moderators can put a booking on hold." : sp.error}</p>}
+      {sp.error && <p className="notice error">{sp.error === "reason" ? "Please give a reason." : sp.error === "word" ? "Nothing was cancelled. Type CANCEL in the box to confirm." : sp.error === "admin" ? "Only an admin can release held money or cancel with a refund. Moderators can put a booking on hold." : heard(sp.error)}</p>}
       <div className="stats"><div className="stat"><small>Scheduled to hosts</small><b>{money(totals.held)}</b></div><div className="stat"><small>Released</small><b>{money(totals.released)}</b></div><div className="stat"><small>Our commission</small><b>{money(totals.commission)}</b></div><div className="stat"><small>Hold-back</small><b>{Math.round(env.rates.holdbackPct * 100)}%</b><span className="flat">until 48h after the end</span></div></div>
       <div className="panel"><div className="table-wrap"><table className="data-table">
         <thead><tr><th>Booking</th><th>Retreat / host</th><th>Dates</th><th>Money</th><th>Status</th><th>Actions</th></tr></thead>

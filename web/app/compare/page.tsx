@@ -4,6 +4,7 @@ import { Shell } from "@/components/Shell";
 import { searchRetreats, fromPrice, TYPE_LABEL } from "@/lib/retreats";
 import { money, POLICY_LABEL, dateRange } from "@/lib/format";
 import { policySummary } from "@/lib/policy.ts";
+import { About } from "@/components/Currency";
 
 export const metadata = { title: "Compare retreats | FindYogaRetreats", robots: { index: false } };
 
@@ -14,7 +15,7 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
   const rows: [string, (r: (typeof list)[number]) => React.ReactNode][] = [
     ["Where", (r) => [r.location, r.country].filter(Boolean).join(", ")],
     ["Length", (r) => `${r.days} days`],
-    ["From", (r) => { const p = fromPrice(r); return p ? `${money(p)} pp` : "—"; }],
+    ["From", (r) => { const p = fromPrice(r); return p ? <>{money(p)} pp <About pence={p} /></> : "—"; }],
     ["Deposit today", (r) => (r.dates[0] ? money(r.dates[0].deposit_pp_pence) : "—")],
     ["Balance", (r) => (r.balance_rule === "on_arrival" ? "On arrival" : "30 days before")],
     ["Next dates", (r) => r.dates.slice(0, 2).map((d) => dateRange(d.start_date, d.end_date)).join(" · ") || "—"],

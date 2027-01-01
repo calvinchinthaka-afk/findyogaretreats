@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./lib/security-headers.ts";
 
 const config: NextConfig = {
+  poweredByHeader: false,
   // Old prototype URLs (/about.html) keep working.
   async redirects() {
     return [
@@ -25,7 +27,10 @@ const config: NextConfig = {
   },
   // Styles and scripts named with their release (see lib/asset.ts) never change, so browsers needn't ask again on every page.
   async headers() {
-    return [{ source: "/assets/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+    return [
+      { source: "/:path*", headers: securityHeaders(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", process.env.NODE_ENV === "development") },
+      { source: "/assets/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
   },
   images: { unoptimized: true },
   // Content pages are read from content/*.json at request time; ship them with the server code.

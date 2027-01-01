@@ -5,7 +5,7 @@ export const AREAS = [
   { key: "bookings", label: "Bookings", about: "See bookings and guest details, and put money on hold" },
   { key: "community", label: "Community", about: "Check posts, answers and reports" },
   { key: "magazine", label: "Magazine and Journal", about: "Issues, articles, adverts and merch" },
-  { key: "messages", label: "Messages", about: "Contact messages, and conversations between guests and hosts" },
+  { key: "messages", label: "Messages", about: "Contact messages, reports, and conversations between guests and hosts" },
 ] as const;
 export type Area = (typeof AREAS)[number]["key"];
 
@@ -22,8 +22,8 @@ export function areasOf(roles: readonly string[] | null | undefined, ticked: rea
 
 /** Which staff pages need which area. "admin" pages are for admins only; pages not listed are for all staff. */
 const PAGES: [string, Area | "admin"][] = [
-  ["/moderate/retreats", "retreats"], ["/moderate/hosts", "hosts"], ["/moderate/bookings", "bookings"], ["/moderate/community", "community"], ["/moderate/contact", "messages"],
-  ["/moderate/issues", "magazine"], ["/moderate/ads", "magazine"], ["/moderate/magazine", "magazine"], ["/moderate/merch", "magazine"], ["/moderate/team", "admin"],
+  ["/moderate/retreats", "retreats"], ["/moderate/hosts", "hosts"], ["/moderate/pictures", "hosts"], ["/moderate/changes", "hosts"], ["/moderate/bookings", "bookings"], ["/moderate/community", "community"], ["/moderate/contact", "messages"], ["/moderate/reports", "messages"], ["/moderate/flagged", "messages"],
+  ["/moderate/issues", "magazine"], ["/moderate/ads", "magazine"], ["/moderate/magazine", "magazine"], ["/moderate/merch", "magazine"], ["/moderate/team", "admin"], ["/moderate/vouchers", "admin"],
   ["/messages/", "messages"], ["/schedule/", "bookings"], ["/booking/", "bookings"],
 ];
 /** Can someone with these areas open this page? Used for menus and links; every page also checks for itself. */
@@ -39,3 +39,7 @@ export function accessText(roles: readonly string[] | null | undefined, ticked: 
   const a = areasOf(roles, ticked);
   return `Moderator: ${a.length === KEYS.length ? "all areas" : a.length ? a.map(areaLabel).join(", ") : "no areas yet"}`;
 }
+
+/** A moderator who is also a host never decides on their own account: someone else on the team does. An admin may be the only one there is. */
+export const ownCase = (v: { id: string; profile: { roles: readonly string[] } }, hostUserId: string | null | undefined): boolean =>
+  !!hostUserId && hostUserId === v.id && !v.profile.roles.includes("admin");

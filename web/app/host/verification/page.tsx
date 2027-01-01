@@ -9,6 +9,7 @@ import { submitDocument, requestVenueCall } from "@/app/actions/host";
 import { longDate, today } from "@/lib/format";
 import { checkLine, INSURANCES, REGISTERS } from "@/lib/registers";
 import type { Verification } from "@/lib/types";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Verification | FindYogaRetreats", robots: { index: false } };
 
@@ -53,7 +54,7 @@ export default async function HostVerification({ searchParams }: { searchParams:
           <div className="dash-top"><h1>Verification</h1><StatusBadge status={v.host.verification_status} /></div>
           {sp.welcome && <p className="notice"><b>Welcome!</b> Before your retreats go live we check five things. It usually takes a few days.</p>}
           {sp.sent && <p className="notice">Thanks, sent to our team.</p>}
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           <div className="meter" style={{ marginBottom: 6 }}><i style={{ width: `${done * 20}%` }} /></div>
           <p className="small muted">{done} of 5 checks passed. Guests can tap your verified tick to see exactly what we checked.</p>
           <h2 className="visually-hidden">The five checks</h2>

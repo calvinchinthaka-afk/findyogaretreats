@@ -69,15 +69,27 @@ async function emailOf(userId: string | null): Promise<string> {
   return data?.email ?? "";
 }
 
-/** Starts a Stripe Checkout for the deposit, full payment or balance. Returns where to send the guest. */
-export async function startCheckout(b: FullBooking, kind: "deposit" | "full" | "balance"): Promise<string> {
-  const amount = kind === "balance" ? b.total_pence - b.amount_paid_pence : b.deposit_pence;
+/** Puts a gift voucher's money back, if the payment it was set aside for never finished. */
+const releaseVoucher = async (paymentId: string) => { must(await admin().rpc("release_voucher", { p_payment: paymentId })); };
+export const VOUCHER_CHANGED = "Your voucher’s balance has changed. Please check the amount and try again.";
+
+/** Starts a Stripe Checkout for the deposit, full payment or balance. Returns where to send the guest. A gift voucher pays its part first. */
+export async function startCheckout(b: FullBooking, kind: "deposit" | "full" | "balance", voucher?: { id: string; pence: number }): Promise<string> {
+  let amount = kind === "balance" ? b.total_pence - b.amount_paid_pence : b.deposit_pence;
   if (amount <= 0) throw new Error("Nothing to pay");
   await closeCheckouts(b); // one open checkout at a time, so a balance can't be paid twice
   const db = admin();
-  const { data: pay, error } = await db.from("payments").insert({ booking_id: b.id, kind, amount_pence: amount }).select("*").single<Payment>();
-  if (error) throw error;
   const back = `${env.siteUrl}/booking/${b.ref}`;
+  let fromVoucher: string | null = null;
+  if (voucher && voucher.pence > 0) {
+    const { data, error } = await db.rpc("hold_voucher", { p_voucher: voucher.id, p_booking: b.id, p_kind: kind, p_amount: voucher.pence });
+    if (error) throw new Error(/voucher_changed/.test(error.message) ? VOUCHER_CHANGED : error.message);
+    fromVoucher = data as string;
+    amount -= voucher.pence;
+    if (amount <= 0) { await markPaymentPaid(fromVoucher, { cardCountry: "GB" }); return `${back}?paid=1`; }
+  }
+  const { data: pay, error } = await db.from("payments").insert({ booking_id: b.id, kind, amount_pence: amount, ...(fromVoucher ? { voucher_payment_id: fromVoucher } : {}) }).select("*").single<Payment>();
+  if (error) throw error;
 
   if (simulatePayments()) {
     await markPaymentPaid(pay.id, { cardCountry: "GB" });
@@ -129,11 +141,18 @@ export async function markPaymentPaid(paymentId: string, o: { intentId?: string;
   const b = (await loadBooking({ id: pay.booking_id }))!;
   const now = new Date();
   // One database step settles the payment, the booking and the place. Safe to call twice.
-  const outcome = must(await db.rpc("record_payment", { p: {
-    payment_id: pay.id, intent_id: o.intentId ?? null, charge_id: o.chargeId ?? null, card_country: o.cardCountry, card_region: cardRegion(o.cardCountry),
+  const settle = async (x: Payment, how: typeof o) => must(await db.rpc("record_payment", { p: {
+    payment_id: x.id, intent_id: how.intentId ?? null, charge_id: how.chargeId ?? null, card_country: how.cardCountry, card_region: cardRegion(how.cardCountry),
     cooling_off_until: coolingOffUntil(now, b.date.start_date),
   } })) as "confirmed" | "added" | "already" | "refund";
-  if (outcome === "refund") return refundUnplaced(b, pay, o.intentId);
+  // A voucher payment keeps the charge the voucher was bought with, so the host can be paid from it.
+  const outcome = await settle(pay, pay.voucher_id ? { chargeId: pay.stripe_charge_id, cardCountry: "GB" } : o);
+  const beside = b.payments.find((x) => x.id === pay.voucher_payment_id && x.status === "pending"); // the voucher's part of the same payment
+  if (outcome === "refund") {
+    if (beside) await releaseVoucher(beside.id);
+    return pay.voucher_id ? releaseVoucher(pay.id) : refundUnplaced(b, pay, o.intentId);
+  }
+  if (beside && (await settle(beside, { chargeId: beside.stripe_charge_id, cardCountry: "GB" })) === "refund") await releaseVoucher(beside.id);
   // Called again after a failure part-way: finish what's missing, otherwise there's nothing to do.
   if (outcome === "already" && (b.payouts.some((x) => x.payment_id === pay.id) || !["confirmed", "completed"].includes(b.status))) return;
   await withMoneyLock(b.id, () => rebalancePayouts(b.id));
@@ -167,10 +186,12 @@ async function refundUnplaced(b: FullBooking, pay: Payment, intentId?: string) {
 /** Closes checkouts still open for this booking, so none can be paid later. False if one couldn't be closed (it may just have been paid). */
 async function closeCheckouts(b: FullBooking): Promise<boolean> {
   let all = true;
-  for (const pay of b.payments.filter((x) => x.status === "pending")) {
+  const open = b.payments.filter((x) => x.status === "pending");
+  for (const pay of open.filter((x) => !x.voucher_id)) {
     try { if (pay.stripe_session_id) await stripe().checkout.sessions.expire(pay.stripe_session_id); } catch { all = false; continue; }
     must(await admin().from("payments").update({ status: "cancelled" }).eq("id", pay.id).eq("status", "pending"));
   }
+  if (all) for (const pay of open.filter((x) => x.voucher_id)) await releaseVoucher(pay.id);
   return all;
 }
 
@@ -189,6 +210,7 @@ export async function onCheckoutExpired(session: Stripe.Checkout.Session): Promi
   if (!paymentId) return;
   const db = admin();
   const { data: pay } = await db.from("payments").update({ status: "cancelled" }).eq("id", paymentId).eq("status", "pending").select("*").maybeSingle<Payment>();
+  if (pay?.voucher_payment_id) await releaseVoucher(pay.voucher_payment_id);
   if (pay && pay.kind !== "balance") await db.from("bookings").update({ status: "expired" }).eq("id", pay.booking_id).eq("status", "pending_payment");
 }
 
@@ -215,11 +237,13 @@ export async function rebalancePayouts(bookingId: string): Promise<void> {
   const b = (await loadBooking({ id: bookingId }))!;
   const stuck: string[] = [];
   const active = b.status === "confirmed" || b.status === "completed";
-  for (const pay of b.payments.filter((x) => ["paid", "partially_refunded", "refunded"].includes(x.status))) {
+  const settled = b.payments.filter((x) => ["paid", "partially_refunded", "refunded"].includes(x.status));
+  const deposits = settled.filter((x) => x.kind === "deposit").reduce((s, x) => s + x.amount_pence, 0);
+  for (const pay of settled) {
     const split = splitPayment({
       amount: pay.amount_pence, refunded: pay.amount_refunded_pence, kind: pay.kind, bookingTotal: b.total_pence,
       balanceRule: b.balance_rule, bookingActive: active, commissionRate: Number(b.commission_rate), intlCardFee: env.rates.intlCardFee,
-      region: pay.card_region ?? "uk",
+      region: pay.card_region ?? "uk", share: pay.kind === "deposit" ? pay.amount_pence / deposits : 1,
     });
     const mine = b.payouts.filter((x) => x.payment_id === pay.id);
     const released = mine.filter((x) => x.status === "released").reduce((s, x) => s + x.amount_pence - x.reversed_pence, 0);
@@ -274,13 +298,13 @@ export async function afterMove(bookingId: string): Promise<void> {
 
 /** Cancel and refund. Returns the amount refunded. */
 export async function cancelBooking(given: FullBooking, by: "guest" | "host" | "moderator", reason?: string): Promise<number> {
-  const { b, refund } = await withMoneyLock(given.id, () => cancelAndRefund(given.id, by, reason));
-  await notify.guestCancelled(await emailOf(b.guest_id), b.retreat.title, b.ref, refund, by === "guest" ? undefined : reason);
+  const { b, refund, toVoucher } = await withMoneyLock(given.id, () => cancelAndRefund(given.id, by, reason));
+  await notify.guestCancelled(await emailOf(b.guest_id), b.retreat.title, b.ref, refund, by === "guest" ? undefined : reason, toVoucher);
   await notify.hostCancelled(await emailOf(b.host.user_id), b.retreat.title, b.ref);
   return refund;
 }
 
-async function cancelAndRefund(id: string, by: "guest" | "host" | "moderator", reason?: string): Promise<{ b: FullBooking; refund: number }> {
+async function cancelAndRefund(id: string, by: "guest" | "host" | "moderator", reason?: string): Promise<{ b: FullBooking; refund: number; toVoucher: number }> {
   const b = (await loadBooking({ id }))!;
   if (!["confirmed", "pending_payment"].includes(b.status)) throw new Error("This booking can’t be cancelled");
   if (by === "guest" && b.date.start_date <= today()) throw new Error("The retreat has started. Please contact us instead.");
@@ -289,11 +313,16 @@ async function cancelAndRefund(id: string, by: "guest" | "host" | "moderator", r
   const held = paidList.reduce((s, x) => s + x.amount_pence - x.amount_refunded_pence, 0);
   const { refund } = refundFor({ policy: b.cancellation_policy, startDate: b.date.start_date, paid: held, cancelledBy: by, coolingOffUntil: b.cooling_off_until });
 
-  let left = refund;
+  let left = refund, toVoucher = 0;
   for (const pay of [...paidList].reverse()) {
     if (left <= 0) break;
     const amt = Math.min(left, pay.amount_pence - pay.amount_refunded_pence);
     if (amt <= 0) continue;
+    if (pay.voucher_id) { // back on the voucher it came from
+      if (!must(await db.rpc("return_to_voucher", { p_payment: pay.id, p_amount: amt, p_already: pay.amount_refunded_pence }))) throw new Error("This booking has just changed. Please try again.");
+      left -= amt; toVoucher += amt;
+      continue;
+    }
     if (pay.stripe_payment_intent) {
       await stripe().refunds.create({ payment_intent: pay.stripe_payment_intent, amount: amt, metadata: { ref: b.ref } }, { idempotencyKey: `refund-${pay.id}-${pay.amount_refunded_pence + amt}` });
     }
@@ -309,7 +338,7 @@ async function cancelAndRefund(id: string, by: "guest" | "host" | "moderator", r
   }).eq("id", b.id));
   await db.from("email_jobs").update({ cancelled_at: new Date().toISOString() }).eq("booking_id", b.id).is("sent_at", null);
   await rebalancePayouts(b.id);
-  return { b, refund };
+  return { b, refund, toVoucher };
 }
 
 /** Hourly job: send the host their share for payouts that are due. */
@@ -393,6 +422,21 @@ export async function runEmailJobs(): Promise<number> {
 }
 
 /** Hourly job: release places from checkouts that were never paid. */
+/** Voucher money set aside for a payment nobody finished, in case Stripe's message about it never came. */
+export async function freeVouchers(): Promise<number> {
+  if (!env.giftVouchers) return 0;
+  const old = must(await admin().from("payments").select("id, booking_id").eq("status", "pending").not("voucher_id", "is", null).lt("created_at", new Date(Date.now() - 2 * 3600_000).toISOString()).limit(100));
+  let freed = 0;
+  for (const x of old ?? []) {
+    const card = (await loadBooking({ id: x.booking_id }))?.payments.find((y) => y.voucher_payment_id === x.id);
+    const session = card?.stripe_session_id ? await stripe().checkout.sessions.retrieve(card.stripe_session_id) : null;
+    if (session?.payment_status === "paid") { await onCheckoutCompleted(session); continue; }
+    if (session?.status === "open") continue;
+    await releaseVoucher(x.id); freed++;
+  }
+  return freed;
+}
+
 export async function expireStaleCheckouts(): Promise<number> {
   const { data } = await admin().from("bookings").update({ status: "expired" }).eq("status", "pending_payment")
     .lt("created_at", new Date(Date.now() - 65 * 60_000).toISOString()).select("id");

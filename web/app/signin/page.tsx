@@ -6,6 +6,8 @@ import { signIn, signUp, signInWithGoogle, sendReset, demoSignIn } from "@/app/a
 import { env } from "@/lib/env";
 import { demoRoles } from "@/lib/demo.ts";
 import { COUNTRIES } from "@/lib/countries";
+import { heard } from "@/lib/say.ts";
+import { BotTrap } from "@/components/BotTrap";
 
 export const metadata: Metadata = { title: "Sign in or create an account | FindYogaRetreats", robots: { index: false } };
 
@@ -45,13 +47,14 @@ export default async function SignIn({ searchParams }: Props) {
                 <h1>{mode === "up" ? "Create your account" : "Welcome back"}</h1>
                 <p className="muted" style={{ margin: 0 }}>{mode === "up" ? "Book retreats, message hosts and keep your trips in one place." : "Sign in to see your trips, messages and bookings."}</p>
                 <div className="seg three" role="tablist">{tab("in", "Sign in")}{tab("up", "Create account")}<a role="tab" aria-selected={false} href="/for-hosts#sign-in">Hosts</a></div>
-                {sp.error && <p className="notice error">{sp.error}</p>}
+                {sp.error && <p className="notice error">{heard(sp.error)}</p>}
                 <form action={signInWithGoogle}><input type="hidden" name="next" value={sp.next ?? ""} /><button type="submit" className="btn btn-outline social-btn" style={{ width: "100%" }}>Continue with Google</button></form>
                 <div className="or">or with email</div>
                 <form action={mode === "up" ? signUp : signIn} className="stack">
                   {/* No ?next= given: sign-in sends each person to their own area (admin, host or guest). */}
                   <input type="hidden" name="next" value={mode === "up" ? next : sp.next ?? ""} />
                   {mode === "up" && <>
+                    <BotTrap />
                     <div className="form-grid">
                       <div className="fld"><label htmlFor="fn">First name</label><input id="fn" name="first_name" autoComplete="given-name" required /></div>
                       <div className="fld"><label htmlFor="ln">Last name</label><input id="ln" name="last_name" autoComplete="family-name" required /></div>

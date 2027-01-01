@@ -16,7 +16,7 @@ const FIELDS: Record<PageLayout, string[]> = {
   ad: [], back: ["kicker", "title", "body", "link", "link_label"],
 };
 const LABEL: Record<string, string> = {
-  kicker: "Small heading above the title", title: "Title", standfirst: "Standfirst (intro line)", body: "Text (blank line between paragraphs)", image: "Image link (https://…)",
+  kicker: "Small heading above the title", title: "Title", standfirst: "Standfirst (intro line)", body: "Text (blank line between paragraphs)", image: "Picture on this site",
   caption: "Caption", quote: "Quote", by: "Who said it / signed by", items: "List items (one per line)", link: "Link (e.g. /retreats/… or /journal/…)", link_label: "Link text",
   coverlines: "Cover lines (one per line: Title | text)",
 };
@@ -45,13 +45,15 @@ export default async function EditIssue({ params, searchParams }: { params: Prom
           ? <button className="btn btn-outline btn-sm" name="intent" value="unpublish">Unpublish</button>
           : <button className="btn btn-primary btn-sm" name="intent" value="publish">Publish issue</button>}</form></div>
       {sp.saved && <p className="notice">{NOTE[sp.saved] ?? "Saved."}</p>}
+      {sp.error === "picture" && <p className="notice error">That picture is on another site. Upload it here instead, so it’s small and safe to show.</p>}
       {sp.error === "pdf" && <p className="notice error">Please upload a PDF first.</p>}
       <div className="dash-grid">
         <form action={saveIssue} className="panel stack">
           <h2>Issue details</h2><input type="hidden" name="id" value={issue.id} />
           <div className="fld"><label>Title (season)</label><input name="title" defaultValue={issue.title} /></div>
           <div className="fld"><label>Description (shown on the magazine page and in search)</label><textarea name="description" defaultValue={issue.description ?? ""} /></div>
-          <div className="fld"><label>Cover image link</label><input name="cover_url" defaultValue={issue.cover_url ?? ""} /></div>
+          <div className="fld"><label>Cover picture on this site</label><input name="cover_url" defaultValue={issue.cover_url ?? ""} /></div>
+          <div className="fld"><label>Or upload a new cover</label><MagUpload name="cover_upload" accept="image/*" folder={issue.slug} /></div>
           <button className="btn btn-dark btn-sm" style={{ justifySelf: "start" }}>Save details</button>
         </form>
         <form action={setPdf} className="panel stack">
@@ -74,7 +76,8 @@ export default async function EditIssue({ params, searchParams }: { params: Prom
             <div className="form-grid">
               {FIELDS[layout].map((k) => (
                 <div key={k} className={`fld${LONG.has(k) ? " full" : ""}`}><label>{LABEL[k]}</label>
-                  {LONG.has(k) ? <textarea name={k} defaultValue={value(c, k)} style={{ minHeight: k === "body" ? 160 : 90 }} /> : <input name={k} defaultValue={value(c, k)} />}</div>
+                  {LONG.has(k) ? <textarea name={k} defaultValue={value(c, k)} style={{ minHeight: k === "body" ? 160 : 90 }} /> : <input name={k} defaultValue={value(c, k)} />}
+                  {k === "image" && <MagUpload name="image_upload" accept="image/*" folder={issue.slug} />}</div>
               ))}
               {layout === "ad" ? (
                 <div className="fld full"><label>Advert</label><select name="ad_id" defaultValue={pg.ad_id ?? ""}><option value="">Choose a booked advert</option>{(ads ?? []).map((a) => <option key={a.id} value={a.id}>{a.advertiser} · {a.size} · {a.status}</option>)}</select>

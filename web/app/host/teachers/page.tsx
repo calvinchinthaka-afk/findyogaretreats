@@ -8,6 +8,7 @@ import { admin } from "@/lib/supabase/server";
 import { invitationsFor } from "@/lib/team-teachers";
 import { answerInvitation, leaveRetreat, removeTeamTeacher, saveTeamTeacher } from "@/app/actions/teachers";
 import type { Teacher } from "@/lib/types";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Teachers | FindYogaRetreats", robots: { index: false } };
 const SAVED: Record<string, string> = { "1": "Saved.", yes: "You’re now shown on that retreat, and it’s on your teacher page.", no: "Done. You won’t be shown on that retreat.", left: "You’re no longer shown on that retreat.", removed: "That teacher page has been removed." };
@@ -36,7 +37,7 @@ export default async function HostTeachers({ searchParams }: { searchParams: Pro
         <main>
           <div className="pane-head"><div><h1>{editing ? editing.display_name : form ? "Add a teacher" : "Teachers"}</h1></div>{form ? <a className="btn btn-outline btn-sm" href="/host/teachers">All teachers</a> : <a className="btn btn-primary btn-sm" href="/host/teachers?new=1"><Icon name="plus" /> Add a teacher</a>}</div>
           {sp.saved && <p className="notice" role="status">{SAVED[sp.saved] ?? "Saved."}</p>}
-          {sp.error && <p className="notice error" role="alert">{sp.error}</p>}
+          {sp.error && <p className="notice error" role="alert">{heard(sp.error)}</p>}
           {form ? (<>
             <form action={saveTeamTeacher} className="panel stack" style={{ maxWidth: 720 }}>
               {editing && <input type="hidden" name="id" value={editing.id} />}

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { ReportLink } from "@/components/ReportLink";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { VerifiedTick } from "@/components/VerifiedTick";
@@ -32,7 +33,7 @@ const load = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const h = await load((await params).slug);
-  if (!h) return {};
+  if (!h || h.verification_status === "suspended" || !(h.verification_status === "verified" || h.is_sample)) return {};
   const description = describe([`${h.name} hosts yoga retreats${h.location ? ` in ${h.location}` : ""}`, h.bio && h.bio.length < 110 ? h.bio : null, "See their retreats, dates, prices and refund terms, and follow them for new dates"]);
   return { title: withBrand(`${h.name}: Yoga Retreats`), description, alternates: { canonical: `/hosts/${h.slug}` },
     openGraph: shared({ type: "profile", title: `${h.name}: yoga retreats`, description, images: [h.photo_url] }),
@@ -99,6 +100,7 @@ export default async function HostProfile({ params, searchParams }: Props & { se
         {teachers.length > 0 && <><h2 className="mt-3">{teachers.length === 1 ? "Teacher" : "Teachers"}</h2><div className="teacher-grid">{teachers.map((t) => <TeacherCard key={t.id} t={t} />)}</div></>}
         {reads.length > 0 && <><h2 className="mt-3">In our Journal</h2><div className="cards">{reads.map((a) => <ArticleCard key={a.id} a={a} />)}</div></>}
         {(merch ?? []).length > 0 && <p className="mt-2"><a className="btn btn-outline" href={`/merch/${h.slug}`}><Icon name="gift" /> {h.name} merch</a></p>}
+        <ReportLink page={`/hosts/${h.slug}`} what="host" />
       </main>
     </Shell>
   );

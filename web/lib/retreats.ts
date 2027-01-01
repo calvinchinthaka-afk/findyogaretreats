@@ -7,6 +7,7 @@ import { today } from "./format";
 import { canStillBook, priceOn } from "./booking-options.ts";
 import { levelsOf, TYPE_LABEL } from "./retreat-details.ts";
 import type { Host, Retreat, RetreatDate, RoomOption, Venue } from "./types";
+import { choices, feeds, teaches } from "./find.ts";
 
 export interface RetreatWithParts extends Retreat { host: Host; venue: Venue | null; room_options: RoomOption[]; dates: RetreatDate[] }
 
@@ -19,6 +20,13 @@ export async function searchTypes(current?: string): Promise<[string, string][]>
   const { data } = isConfigured.supabase() ? await admin().from("retreats").select("types").eq("status", "live").limit(500) : { data: null };
   const used = new Set([...ALWAYS, ...(data ?? []).flatMap((r) => (r.types ?? []) as string[]), current ?? ""]);
   return Object.entries(TYPE_LABEL).filter(([k]) => used.has(k));
+}
+
+/** The yoga styles and food that retreats on the site really offer, for the search lists. */
+export async function searchChoices(style?: string, diet?: string): Promise<{ styles: string[]; diets: string[] }> {
+  const { data } = isConfigured.supabase() ? await admin().from("retreats").select("styles, diets:details->diets").eq("status", "live").limit(500) : { data: null };
+  const all = (data ?? []) as unknown as { styles: string[] | null; diets: string[] | null }[];
+  return { styles: choices(all.map((r) => r.styles), style), diets: choices(all.map((r) => r.diets), diet) };
 }
 
 export const LENGTHS: Record<string, [string, number, number]> = { short: ["Up to 4 days", 1, 4], week: ["5 to 7 days", 5, 7], long: ["8 to 14 days", 8, 14], month: ["15 days or more", 15, 60] };
@@ -45,7 +53,7 @@ export function fromPrice(r: RetreatWithParts): number | null {
   return prices.length ? Math.min(...prices) : null;
 }
 
-export interface SearchFilters { q?: string; type?: string; month?: string; maxPrice?: number; level?: string; length?: string; sort?: string; ids?: string[]; hostId?: string; country?: string }
+export interface SearchFilters { q?: string; type?: string; month?: string; maxPrice?: number; level?: string; length?: string; sort?: string; ids?: string[]; hostId?: string; country?: string; style?: string; diet?: string }
 
 export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise<RetreatWithParts[]> {
   if (!isConfigured.supabase()) return [];
@@ -65,6 +73,8 @@ export async function searchRetreats(f: SearchFilters = {}, limit = 60): Promise
   let list = (data as RetreatWithParts[]).filter(isPublic).map((r) => tidy(r));
   if (words) list = list.filter((r) => words!.some((w) => mentions(r, w)));
   if (f.level && f.level !== "all") list = list.filter((r) => levelsOf(r).includes(f.level!));
+  if (f.style) list = list.filter((r) => teaches(r, f.style!));
+  if (f.diet) list = list.filter((r) => feeds(r, f.diet!));
   // The same date has to suit both the month and the budget.
   if (f.month || f.maxPrice) list = list.filter((r) => r.dates.some((d) => (!f.month || d.start_date.startsWith(f.month)) && (!f.maxPrice || d.price_pp_pence <= f.maxPrice * 100)));
   if (f.length && Object.hasOwn(LENGTHS, f.length)) { const [, lo, hi] = LENGTHS[f.length]; list = list.filter((r) => r.days >= lo && r.days <= hi); }

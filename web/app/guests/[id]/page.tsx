@@ -1,4 +1,6 @@
+import { photo, THUMB } from "@/lib/photo.ts";
 import { notFound } from "next/navigation";
+import { ReportLink } from "@/components/ReportLink";
 import { Shell } from "@/components/Shell";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
@@ -27,7 +29,7 @@ export default async function GuestProfile({ params }: { params: Promise<{ id: s
     <Shell>
       <main className="wrap app-page" style={{ maxWidth: 720 }}>
         <div className="ig-head">
-          {p.photo_url && show("photo") ? <img className="ig-avatar" src={p.photo_url} alt="" /> : <span className="ig-avatar">{(p.first_name ?? "G").charAt(0)}</span>}
+          {p.photo_url && show("photo") ? <img className="ig-avatar" {...photo(p.photo_url, THUMB, "1:1")} alt="" /> : <span className="ig-avatar">{(p.first_name ?? "G").charAt(0)}</span>}
           <div className="ig-info">
             <h1 style={{ margin: 0 }}>{p.first_name ?? "Guest"}</h1>
             <div className="ig-stats"><span><b>{count ?? 0}</b> retreats completed</span>{(count ?? 0) > 0 && <span className="badge green">Verified guest</span>}</div>
@@ -41,6 +43,7 @@ export default async function GuestProfile({ params }: { params: Promise<{ id: s
           {show("retreat_goals") && p.retreat_goals && <p><b>What I want from a retreat:</b> {p.retreat_goals}</p>}
         </div>
         {self && <p className="small muted mt-1">This is how your profile looks. <a href="/account/profile">Choose what’s public</a>.</p>}
+        {!self && <ReportLink page={`/guests/${id}`} what="profile" />}
       </main>
     </Shell>
   );

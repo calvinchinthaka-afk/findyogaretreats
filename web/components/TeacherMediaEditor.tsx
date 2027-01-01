@@ -1,4 +1,6 @@
 "use client";
+import { GRID, photo } from "@/lib/photo.ts";
+import { PICTURE_CARE } from "@/lib/picture.ts";
 import { useState } from "react";
 import { PhotoContext, PhotoField } from "./EditorParts";
 import { MAX_SAVED_PHOTOS, MAX_SHOWN_PHOTOS, MAX_VIDEOS, type TeacherMedia } from "@/lib/teacher-media";
@@ -22,7 +24,7 @@ export function TeacherMediaEditor({ userId, gallery, initial }: { userId: strin
         {photos.length > 0 && <ul className="media-list">{photos.map((p, i) => (
           <li key={p.url}>
             <input type="hidden" name="media_photo" value={p.url} />
-            <img src={p.url} alt={`Picture ${i + 1}`} loading="lazy" />
+            <img {...photo(p.url, GRID, "1:1")} alt={`Picture ${i + 1}`} loading="lazy" />
             <label className="check"><input type="checkbox" name="media_photo_show" value={p.url} checked={p.show} disabled={!p.show && full}
               onChange={(e) => setPhotos(photos.map((x) => (x.url === p.url ? { ...x, show: e.target.checked } : x)))} /> Show on my teacher page</label>
             <div className="row">
@@ -32,7 +34,7 @@ export function TeacherMediaEditor({ userId, gallery, initial }: { userId: strin
           </li>
         ))}</ul>}
         {photos.length < MAX_SAVED_PHOTOS && <PhotoField id="media-photos" label="Add pictures" value={[]} onChange={add} max={MAX_SAVED_PHOTOS - photos.length} folder="teacher" minPx={800}
-          hint="Your own pictures, with no contact details or logos in them. At least 800 pixels on the longest side, up to 8 MB each." />}
+          hint={`Your own pictures, at least 800 pixels on the longest side. ${PICTURE_CARE}`} />}
       </fieldset>
       <fieldset className="wiz-plain stack">
         <legend className="media-legend">Videos</legend>

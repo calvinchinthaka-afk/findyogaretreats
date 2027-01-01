@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { saveAndNotify } from "@/app/actions/contact";
+import { saveAndNotify } from "@/lib/contact-save";
 import { admin } from "@/lib/supabase/server";
 
 // Enquiry forms on content pages (group retreats, gift cards, list your retreat) post here via /assets/forms.js.

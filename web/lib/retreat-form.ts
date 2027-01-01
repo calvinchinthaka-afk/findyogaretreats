@@ -1,6 +1,7 @@
 // The host's "Your page" form (listing and details together), read the same way in the browser and on the server.
 import { detailsFromForm, detailsText, isPhotoUrl, LEVEL_NAMES, TYPE_LABEL } from "./retreat-details.ts";
 import { scanFields } from "./scan.ts";
+import { healthClaims } from "./health.ts";
 import type { RetreatContent } from "./types.ts";
 
 export const TYPES = Object.keys(TYPE_LABEL);
@@ -44,8 +45,11 @@ export function submitProblems(c: RetreatContent): Problem[] {
   return out;
 }
 
-export const scanContent = (c: RetreatContent) =>
-  scanFields({ title: c.title, summary: c.summary, description: c.description, inclusions: c.inclusions, location: c.location, styles: c.styles, details: detailsText(c.details ?? {}) });
+/** What a moderator should look at in the words: contact details, links and health claims. */
+export function scanContent(c: RetreatContent): { field: string; kind: string; match: string }[] {
+  const words = { title: c.title, summary: c.summary, description: c.description, inclusions: c.inclusions, location: c.location, styles: c.styles, details: detailsText(c.details ?? {}) };
+  return [...scanFields(words), ...Object.entries(words).flatMap(([field, x]) => healthClaims(Array.isArray(x) ? x.join("\n") : x).map((match) => ({ field, kind: "health", match })))];
+}
 
 /** Guests have seen this retreat (or can now), so edits wait for our team instead of changing the page. */
 export const isPublished = (r: { status: string; published_version_id: string | null }): boolean => !!r.published_version_id || r.status === "live";

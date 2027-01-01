@@ -1,16 +1,14 @@
+import { throttle } from "@/lib/throttle.ts";
 import { emilyReply, type EmilyMsg, type EmilyContext } from "@/lib/emily";
 
 export const maxDuration = 60;
 
 // Simple per-visitor limit so the AI bill can't run away.
-const hits = new Map<string, number[]>();
+const ok = throttle(30, 10 * 60_000);
 
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60_000);
-  if (recent.length >= 30) return Response.json({ reply: "Let’s take a breath: you’ve asked a lot in a short time. Try again in a few minutes.", retreats: [], teachers: [] }, { status: 429 });
-  hits.set(ip, [...recent, now]);
+  if (!ok(ip)) return Response.json({ reply: "Let’s take a breath: you’ve asked a lot in a short time. Try again in a few minutes.", retreats: [], teachers: [] }, { status: 429 });
 
   let body: { messages?: EmilyMsg[]; context?: EmilyContext } = {};
   try { body = await req.json(); } catch {}

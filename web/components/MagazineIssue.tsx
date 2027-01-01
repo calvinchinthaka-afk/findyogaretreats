@@ -61,7 +61,7 @@ export function MagazineIssue({ issue, pages }: { issue: Issue; pages: MagPage[]
               return (
                 <article key={p.id} className="mag-page mag-ad" data-title={pageTitle(p)}>
                   <p className="mag-ad-label">Advertisement</p>
-                  {p.ad?.image_url && <img src={p.ad.image_url} alt="" />}
+                  {p.ad?.image_url && <img {...photo(p.ad.image_url, "(max-width: 700px) 92vw, 640px")} alt="" />}
                   <div className="mag-ad-body">
                     <p className="mag-kicker">{p.ad?.advertiser}</p>
                     {p.ad?.headline && <h3>{p.ad.headline}</h3>}

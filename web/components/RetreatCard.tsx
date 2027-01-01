@@ -4,6 +4,7 @@ import { SaveButton } from "./SaveButton";
 import { fromPrice, TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
 import { money, POLICY_LABEL } from "@/lib/format";
 import { policySummary } from "@/lib/policy.ts";
+import { About } from "./Currency";
 
 export const FALLBACK_IMG = "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=800&q=70";
 
@@ -30,7 +31,7 @@ export function RetreatCard({ r, compare, fits }: { r: RetreatWithParts; compare
           <Icon name={r.cancellation_policy === "flexible" ? "check" : "calendar"} /> {POLICY_LABEL[r.cancellation_policy]} <small>· {policySummary(r.cancellation_policy)}</small>
         </p>
         <div className="card-foot">
-          <div className="price"><small>{r.days} days · from</small><strong>{price ? money(price) : "—"} <span>/ person</span></strong></div>
+          <div className="price"><small>{r.days} days · from</small><strong>{price ? money(price) : "—"} <span>/ person</span></strong><About pence={price} /></div>
           {cheapest && <div className="deposit">Deposit today <b>{money(cheapest.deposit_pp_pence)}</b><br />{r.balance_rule === "on_arrival" ? "rest on arrival" : "rest 30 days before"}</div>}
         </div>
         {compare && <label className="compare-tick"><input type="checkbox" name="ids" value={r.id} form="compareForm" /> Compare</label>}

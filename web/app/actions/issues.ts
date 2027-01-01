@@ -1,4 +1,5 @@
 "use server";
+import { teamPicture } from "@/lib/picture-check.ts";
 import { redirect } from "next/navigation";
 import { admin } from "@/lib/supabase/server";
 import { requireArea } from "@/lib/auth";
@@ -35,8 +36,9 @@ export async function createIssue(f: FormData) {
 
 export async function saveIssue(f: FormData) {
   const v = await requireArea("magazine");
-  const id = s(f, "id");
-  const row = { title: s(f, "title", 80), description: s(f, "description", 400) || null, cover_url: s(f, "cover_url", 500) || null };
+  const id = s(f, "id"), cover = s(f, "cover_upload", 600) || s(f, "cover_url", 500) || null;
+  if (!teamPicture(cover)) redirect(`/moderate/issues/${id}?error=picture`);
+  const row = { title: s(f, "title", 80), description: s(f, "description", 400) || null, cover_url: cover };
   const { data: was } = await admin().from("magazine_issues").select("title, description, cover_url").eq("id", id).maybeSingle();
   await admin().from("magazine_issues").update(row).eq("id", id);
   const changes = compare(was, row, [["title", "Title"], ["description", "Description"], ["cover_url", "Cover picture"]]);
@@ -48,7 +50,7 @@ export async function setPdf(f: FormData) {
   const v = await requireArea("magazine");
   const id = s(f, "id"), url = s(f, "pdf_url", 600);
   const remove = f.get("intent") === "remove";
-  if (!remove && !url.startsWith("https://")) redirect(`/moderate/issues/${id}?error=pdf`);
+  if (!remove && (!url || !teamPicture(url))) redirect(`/moderate/issues/${id}?error=pdf`);
   await admin().from("magazine_issues").update({ pdf_url: remove ? null : url }).eq("id", id);
   await issueDid(v, id, "edit", [{ what: "PDF", from: "", to: remove ? "Taken off" : "New file added" }]);
   redirect(`/moderate/issues/${id}?saved=pdf`);
@@ -90,10 +92,12 @@ export async function savePage(f: FormData) {
     if (data?.[0]) await movePage(issueId, data[0].id, 0);
     redirect(`/moderate/issues/${issueId}?saved=1`);
   }
+  const image = s(f, "image_upload", 600) || s(f, "image", 600) || undefined;
+  if (!teamPicture(image)) redirect(`/moderate/issues/${issueId}?error=picture#p-${id}`);
   const lines = (k: string) => s(f, k).split("\n").map((x) => x.trim()).filter(Boolean);
   const content: PageContent = {
     kicker: s(f, "kicker", 80) || undefined, title: s(f, "title", 160) || undefined, standfirst: s(f, "standfirst", 300) || undefined,
-    body: s(f, "body") || undefined, image: s(f, "image", 600) || undefined, caption: s(f, "caption", 200) || undefined,
+    body: s(f, "body") || undefined, image, caption: s(f, "caption", 200) || undefined,
     quote: s(f, "quote", 600) || undefined, by: s(f, "by", 120) || undefined, items: lines("items").length ? lines("items") : undefined,
     link: s(f, "link", 400) || undefined, link_label: s(f, "link_label", 60) || undefined,
     coverlines: lines("coverlines").length ? lines("coverlines").map((l) => { const [title, ...text] = l.split("|"); return { title: title.trim(), text: text.join("|").trim() }; }) : undefined,
@@ -148,10 +152,11 @@ export async function saveAd(f: FormData) {
   const v = await requireArea("magazine");
   const id = s(f, "id");
   const status = s(f, "status");
-  const price = s(f, "price");
+  const price = s(f, "price"), image = s(f, "image_upload", 600) || s(f, "image_url", 600) || null;
+  if (!teamPicture(image)) redirect(`/moderate/ads?error=picture#ad-${id}`);
   const row = {
     status: ["enquiry", "booked", "ready", "live", "declined"].includes(status) ? status : "enquiry",
-    headline: s(f, "headline", 120) || null, body: s(f, "body", 600) || null, image_url: s(f, "image_upload", 600) || s(f, "image_url", 600) || null,
+    headline: s(f, "headline", 120) || null, body: s(f, "body", 600) || null, image_url: image,
     link_url: s(f, "link_url", 400) || null, issue_id: s(f, "issue_id") || null, notes: s(f, "notes", 2000) || null,
     price_pence: price ? Math.round(Number(price) * 100) : null,
   };

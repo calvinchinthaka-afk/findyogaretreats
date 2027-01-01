@@ -1,8 +1,10 @@
 import { getViewer } from "@/lib/auth";
 import Anthropic from "@anthropic-ai/sdk";
+import { throttle } from "@/lib/throttle.ts";
 import { EMILY_MODEL } from "@/lib/emily";
 
 // Emily's writing help for profile and listing text boxes. Signed-in people only.
+const ok = throttle(20, 60 * 60_000); // each answer costs money
 const FIELDS: Record<string, string> = {
   bio: "a short 'About me' for a yoga retreat guest profile",
   why_yoga: "'Why I practise yoga' for a guest profile",
@@ -13,16 +15,18 @@ const FIELDS: Record<string, string> = {
 };
 
 export async function POST(req: Request) {
-  if (!(await getViewer())) return Response.json({ error: "Please sign in first." }, { status: 401 });
+  const v = await getViewer();
+  if (!v) return Response.json({ error: "Please sign in first." }, { status: 401 });
+  if (!ok(v.id)) return Response.json({ error: "Emily has written a lot for you. Please try again in an hour." }, { status: 429 });
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return Response.json({ error: "Emily’s writing help switches on soon." }, { status: 503 });
   let b: { field?: string; text?: string; hint?: string } = {};
   try { b = await req.json(); } catch {}
   const what = FIELDS[b.field ?? ""] ?? "a short piece of profile text";
-  const text = (b.text ?? "").slice(0, 3000);
+  const text = String(b.text ?? "").slice(0, 3000);
   const prompt = text.trim()
     ? `Improve this text for ${what}. Keep the person's meaning, facts and voice; first person; warm, plain British English; no hype, no emojis, no medical claims; about the same length or a little shorter.\n\nText:\n${text}`
-    : `Write ${what} in first person, 2–3 short sentences, warm and plain British English, no hype or emojis. ${b.hint ? `Notes: ${b.hint}` : "Leave easy gaps like [your city] where you need facts you don't have."}`;
+    : `Write ${what} in first person, 2–3 short sentences, warm and plain British English, no hype or emojis. ${b.hint ? `Notes: ${String(b.hint).slice(0, 300)}` : "Leave easy gaps like [your city] where you need facts you don't have."}`;
   try {
     const res = await new Anthropic({ apiKey: key }).messages.create({
       model: EMILY_MODEL, max_tokens: 4000, output_config: { effort: "low" },

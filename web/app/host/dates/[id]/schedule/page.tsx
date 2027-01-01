@@ -8,6 +8,7 @@ import { saveSchedule } from "@/app/actions/schedule";
 import { draftSchedule } from "@/lib/schedule.ts";
 import { dateRange } from "@/lib/format";
 import type { Schedule } from "@/lib/types";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Schedule builder | FindYogaRetreats", robots: { index: false } };
 
@@ -32,7 +33,7 @@ export default async function ScheduleBuilder({ params, searchParams }: { params
           {s?.draft && sp.saved !== "1" && <p className="notice">You have changes guests can’t see yet. Publish them when you’re ready.</p>}
           {sp.saved === "published" && <p className="notice"><b>Published.</b> Guests have been emailed and see it in their booking.</p>}
           {sp.saved === "1" && <p className="notice">Saved. Guests don’t see changes until you publish.</p>}
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           <div className="row" style={{ marginBottom: 16 }}>
             <span className="small muted">Print or save as PDF:</span>
             <a className="btn btn-outline btn-sm" href={`/schedule/${id}?format=fold2`} target="_blank">A4 folded in half</a>

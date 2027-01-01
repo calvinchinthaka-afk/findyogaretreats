@@ -59,9 +59,9 @@ export const notify = {
     sendEmail(to, `A booking for ${title} was cancelled`, p(`Booking ${ref} for <b>${esc(title)}</b> was cancelled and the place is free again.`) + button(site("/host/bookings?tab=cancelled"), "See bookings")),
   paymentReturned: (to: string, title: string, ref: string, amount: number) =>
     sendEmail(to, `We’ve refunded your payment for ${title}`, p(`We received ${money(amount)} for <b>${esc(title)}</b> (${ref}), but there was no place left to give you, or it was already paid or cancelled. We’ve sent all of it back to your card. Banks usually take 5 to 10 days to show it.`) + button(site(`/booking/${ref}`), "View booking")),
-  guestCancelled: (to: string, title: string, ref: string, refund: number, reason?: string) =>
+  guestCancelled: (to: string, title: string, ref: string, refund: number, reason?: string, toVoucher = 0) =>
     sendEmail(to, `Booking cancelled: ${title}`, p(`Booking <b>${ref}</b> for ${esc(title)} is cancelled.`) +
-      p(refund ? `We’re refunding <b>${money(refund)}</b> to your card. It usually arrives within 5–10 working days.` : "Under the cancellation policy you agreed to, no refund is due.") +
+      p(refund ? [refund > toVoucher && `We’re refunding <b>${money(refund - toVoucher)}</b> to your card. It usually arrives within 5–10 working days.`, toVoucher && `<b>${money(toVoucher)}</b> is back on your gift voucher, ready to use again.`].filter(Boolean).join(" ") : "Under the cancellation policy you agreed to, no refund is due.") +
       (reason ? p(`Reason: ${esc(reason)}`) : "") + button(site(`/booking/${ref}`), "View booking")),
   balancePaid: (to: string, title: string, ref: string) =>
     sendEmail(to, `Fully paid: ${title}`, p(`Thank you. Booking ${ref} is now fully paid.`) + button(site(`/booking/${ref}`), "View booking")),

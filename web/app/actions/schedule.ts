@@ -8,6 +8,7 @@ import { change } from "@/lib/activity.ts";
 import { dateRange } from "@/lib/format";
 import { notify } from "@/lib/emails";
 import { scanText } from "@/lib/scan.ts";
+import { say } from "@/lib/say.ts";
 
 const Day = z.object({ title: z.string().max(120), items: z.array(z.object({ time: z.string().max(5), title: z.string().max(120), kind: z.enum(["yoga", "meal", "activity", "free", "travel"]), note: z.string().max(200).optional() })).max(40) });
 
@@ -20,10 +21,10 @@ export async function saveSchedule(f: FormData) {
   const retreat = d?.retreat as unknown as { host_id: string; title: string } | undefined;
   if (!d || retreat!.host_id !== v.host.id) redirect("/host/bookings");
   let days: z.infer<typeof Day>[];
-  try { days = z.array(Day).max(60).parse(JSON.parse(String(f.get("days") ?? "[]"))); } catch { redirect(`${back}?error=${encodeURIComponent("Couldn’t read the schedule. Please try again.")}`); }
+  try { days = z.array(Day).max(60).parse(JSON.parse(String(f.get("days") ?? "[]"))); } catch { redirect(`${back}?error=${say("Couldn’t read the schedule. Please try again.")}`); }
   const welcome = String(f.get("welcome_note") ?? "").slice(0, 1500) || null;
   const flags = scanText([welcome ?? "", ...days!.flatMap((x) => [x.title, ...x.items.map((i) => `${i.title} ${i.note ?? ""}`)])].join("\n"));
-  if (flags.length) redirect(`${back}?error=${encodeURIComponent(`No contact details on schedules, please remove: ${flags.map((x) => x.match).join(", ")}`)}`);
+  if (flags.length) redirect(`${back}?error=${say(`No contact details on schedules, please remove: ${flags.map((x) => x.match).join(", ")}`)}`);
   const publish = f.get("intent") === "publish";
   const { data: old } = await db.from("schedules").select("version, published_at, draft, days, welcome_note").eq("retreat_date_id", dateId).maybeSingle();
   const template = String(f.get("template") ?? "classic");
@@ -34,7 +35,7 @@ export async function saveSchedule(f: FormData) {
     retreat_date_id: dateId, days: days!, welcome_note: welcome, template, draft: null, updated_at: new Date().toISOString(),
     ...(publish ? { published_at: new Date().toISOString(), version: (old?.version ?? 0) + 1 } : {}),
   }, { onConflict: "retreat_date_id" });
-  if (error) redirect(`${back}?error=${encodeURIComponent("Couldn’t save the schedule. Please try again.")}`);
+  if (error) redirect(`${back}?error=${say("Couldn’t save the schedule. Please try again.")}`);
   type Days = z.infer<typeof Day>[];
   const shown = (old?.draft as { days: Days; welcome_note: string | null } | null) ?? (old as { days: Days; welcome_note: string | null } | null);
   const text = (x?: Days[number]) => (x ? [x.title, ...x.items.map((i) => `${i.time} ${i.title}`)].join("; ") : "");

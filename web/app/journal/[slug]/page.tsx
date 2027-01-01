@@ -27,7 +27,7 @@ async function load(slug: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const a = await load((await params).slug);
-  if (!a) return {};
+  if (!a || a.status !== "published") return {};
   const p = parseArticle(a.body);
   const description = describe([a.excerpt, a.excerpt && a.excerpt.length > 90 ? null : p.answer ? plain(p.answer).split(/(?<=[.!?]) /)[0] : p.text.split(/(?<=[.!?]) /)[0]]);
   return { title: withBrand(a.title), description, openGraph: shared({ type: "article", title: a.title, description, images: [a.cover_url], publishedTime: a.published_at ?? undefined, modifiedTime: p.updated ?? undefined }), alternates: { canonical: `/journal/${a.slug}` },

@@ -43,9 +43,11 @@ export function clampRates(r: Partial<Rates>): Rates {
 export function splitPayment(o: {
   amount: number; refunded?: number; kind: "deposit" | "balance" | "full"; bookingTotal: number;
   balanceRule: "30_days_before" | "on_arrival"; bookingActive: boolean; commissionRate: number; intlCardFee: number; region: CardRegion;
+  /** This payment's part of the deposit, when a voucher and a card paid it together. */
+  share?: number;
 }): { net: number; commission: number; cardFee: number; host: number } {
   const net = Math.max(0, o.amount - (o.refunded ?? 0));
-  const base = o.balanceRule === "on_arrival" && o.kind === "deposit" && o.bookingActive ? o.bookingTotal : net;
+  const base = o.balanceRule === "on_arrival" && o.kind === "deposit" && o.bookingActive ? Math.round(o.bookingTotal * (o.share ?? 1)) : net;
   const cardFee = o.region === "uk" ? 0 : Math.round(net * o.intlCardFee);
   const commission = Math.min(Math.round(base * o.commissionRate), net - cardFee);
   return { net, commission, cardFee, host: net - commission - cardFee };

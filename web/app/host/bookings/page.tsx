@@ -7,6 +7,7 @@ import { ConfirmWord } from "@/components/ConfirmWord";
 import { hostCancel } from "@/app/actions/booking";
 import { bookedLines, type BookedExtra } from "@/lib/booking-options.ts";
 import { dateRange, longDate, money, today } from "@/lib/format";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Bookings & guests | FindYogaRetreats", robots: { index: false } };
 
@@ -38,7 +39,7 @@ export default async function HostBookings({ searchParams }: { searchParams: Pro
         <main>
           <div className="dash-top"><h1>Bookings & guests</h1><div className="chips">{Object.entries(TABS).map(([k, l]) => <a key={k} className={`chip${k === tab ? " on" : ""}`} href={`/host/bookings?tab=${k}`}>{l}</a>)}</div></div>
           {sp.done && <p className="notice">Booking cancelled. The guest gets a full refund and has been emailed.</p>}
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           {tab === "upcoming" && dates.size > 0 && (
             <div className="grid-3" style={{ marginBottom: 20 }}>{[...dates.entries()].sort((a, b) => a[1].start.localeCompare(b[1].start)).map(([id, d]) => (
               <a key={id} className="panel task-card" href={`/host/dates/${id}`}><b>{d.title}</b><small>{dateRange(d.start, d.end)} · {d.n} guest{d.n === 1 ? "" : "s"}</small><span className="small">Open guest board →</span></a>

@@ -12,14 +12,18 @@ import { chosenExtras, chosenNights, moveBlock } from "@/lib/booking-options.ts"
 import { moveOptions } from "@/lib/moves";
 import { addDays, dateRange, today } from "@/lib/format";
 import { BALANCE_DAYS, quote } from "@/lib/pricing.ts";
-import { loadBooking, newRef, startCheckout, cancelBooking, afterMove, releaseOwnHold } from "@/lib/bookings";
+import { loadBooking, newRef, startCheckout, VOUCHER_CHANGED, type FullBooking, cancelBooking, afterMove, releaseOwnHold } from "@/lib/bookings";
+import { say } from "@/lib/say.ts";
+import { mixesExample } from "@/lib/demo.ts";
+import { chosenVoucher } from "@/lib/vouchers";
+import { splitWithVoucher } from "@/lib/voucher.ts";
 
 const Details = z.object({
   slug: z.string(), date: z.string().uuid(), room: z.string().optional(), guests: z.coerce.number().int().min(1).max(8),
   first_name: z.string().trim().min(1).max(80), last_name: z.string().trim().min(1).max(80),
   country: z.string().trim().length(2), phone: z.string().trim().min(6).max(40),
   date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  agree: z.literal("on"), extras: z.string().max(600).optional(), nights: z.string().max(3).optional(), expect: z.coerce.number().int(),
+  agree: z.literal("on"), extras: z.string().max(600).optional(), nights: z.string().max(3).optional(), expect: z.coerce.number().int(), expect_card: z.coerce.number().int().optional(),
 });
 
 /** Checkout step 1: saves the booking-stage details, holds the places and opens Stripe. */
@@ -35,6 +39,15 @@ export async function startBooking(formData: FormData) {
   const r = await getRetreatBySlug(d.slug);
   const date = r?.dates.find((x) => x.id === d.date);
   if (!r || !date || !isBookable(r)) redirect(`${back}&error=unavailable`);
+  // Nobody can book, and later review, their own retreat.
+  if (r.host.user_id === v.id) redirect(`${back}&error=own`);
+  const db = admin();
+  // Anyone can sign in as an example host and read a guest's details, so real people can't book one (or the other way round).
+  const { data: owner } = r.host.user_id ? await db.from("profiles").select("email").eq("id", r.host.user_id).maybeSingle<{ email: string }>() : { data: null };
+  if (mixesExample(v.email, owner?.email ?? "")) redirect(`${back}&error=example`);
+  // Places are kept for a while before they're paid for. Three at once is plenty, and stops one person blocking a whole retreat.
+  const { count: unpaid } = await db.from("bookings").select("id", { count: "exact", head: true }).eq("guest_id", v.id).eq("status", "pending_payment").neq("retreat_date_id", date.id);
+  if ((unpaid ?? 0) >= 3) redirect(`${back}&error=holds`);
   const opt = r.room_options.find((o) => o.id === d.room) ?? r.room_options[0];
   const extras = chosenExtras(d.extras, r.booking_options, d.guests), nights = chosenNights(d.nights, r.booking_options);
   const q = quote({ pricePp: date.price_pp_pence, depositPp: date.deposit_pp_pence, supplementPp: opt?.supplement_pence ?? 0, guests: d.guests, startDate: date.start_date, balanceRule: r.balance_rule,
@@ -46,11 +59,13 @@ export async function startBooking(formData: FormData) {
   const referral = (await cookies()).get("fyr_ref")?.value === r.host_id;
   const rate = referral ? Math.min(r.host.referral_commission_rate ?? env.referralCommissionRate, r.host.commission_rate ?? env.rates.commission) : (r.host.commission_rate ?? env.rates.commission);
 
-  const db = admin();
   await db.from("profiles").update({ first_name: d.first_name, last_name: d.last_name, country_of_residence: d.country.toUpperCase() }).eq("id", v.id);
   await db.from("guest_private_details").upsert({ user_id: v.id, phone: d.phone, date_of_birth: d.date_of_birth, updated_at: new Date().toISOString() });
 
   await releaseOwnHold(v.id, date.id);
+  // Never charge a card more than the page said it would.
+  const gift = await chosenVoucher(v.id), split = splitWithVoucher(gift?.balance ?? 0, q.payNow);
+  if (split.card !== (d.expect_card ?? q.payNow)) redirect(`${back}&error=voucher`);
   const { data: id, error } = await db.rpc("create_booking", { p: {
     ref: newRef(), guest_id: v.id, host_id: r.host_id, retreat_id: r.id, retreat_date_id: date.id,
     room_option_id: opt?.id ?? "", room_choice: opt?.name ?? null, guests_count: d.guests,
@@ -61,7 +76,13 @@ export async function startBooking(formData: FormData) {
   if (error) redirect(`${back}&error=${/not_enough_places/.test(error.message) ? "full" : /not_enough_rooms|room_unavailable/.test(error.message) ? "room" : /date_unavailable/.test(error.message) ? "unavailable" : "server"}`);
 
   const b = (await loadBooking({ id: id as string }))!;
-  redirect(await startCheckout(b, q.payInFull ? "full" : "deposit"));
+  redirect(await pay(b, q.payInFull ? "full" : "deposit", gift && { id: gift.id, pence: split.voucher }, `${back}&error=voucher`));
+}
+
+/** Opens the payment page. If the voucher was spent somewhere else a moment ago, nothing is charged. */
+async function pay(b: FullBooking, kind: "deposit" | "full" | "balance", voucher: { id: string; pence: number } | null, sorry: string): Promise<string> {
+  try { return await startCheckout(b, kind, voucher ?? undefined); }
+  catch (e) { if ((e as Error).message === VOUCHER_CHANGED) return sorry; throw e; }
 }
 
 async function bookingFor(ref: string, who: "guest" | "host") {
@@ -77,13 +98,15 @@ async function bookingFor(ref: string, who: "guest" | "host") {
 export async function payBalance(formData: FormData) {
   const { b } = await bookingFor(String(formData.get("ref")), "guest");
   if (b.status !== "confirmed" || b.amount_paid_pence >= b.total_pence || b.balance_rule === "on_arrival") redirect(`/booking/${b.ref}`);
-  redirect(await startCheckout(b, "balance"));
+  const due = b.total_pence - b.amount_paid_pence, gift = await chosenVoucher(b.guest_id ?? ""), split = splitWithVoucher(gift?.balance ?? 0, due), sorry = `/booking/${b.ref}?error=${say(VOUCHER_CHANGED)}`;
+  if (split.card !== Number(formData.get("expect_card") ?? due)) redirect(sorry);
+  redirect(await pay(b, "balance", gift && { id: gift.id, pence: split.voucher }, sorry));
 }
 
 export async function guestCancel(formData: FormData) {
   const { v, b } = await bookingFor(String(formData.get("ref")), "guest");
   if (formData.get("confirm") !== "yes") redirect(`/booking/${b.ref}?error=confirm`);
-  try { await cancelBooking(b, "guest"); } catch (e) { redirect(`/booking/${b.ref}?error=${encodeURIComponent((e as Error).message)}`); }
+  try { await cancelBooking(b, "guest"); } catch (e) { redirect(`/booking/${b.ref}?error=${say((e as Error).message)}`); }
   // An admin can do this for a guest. What guests do themselves isn't part of the activity log.
   if (b.guest_id !== v.id) await staffDid(v, { entity: "booking", id: b.id, action: "guest_cancel", label: b.ref, hostId: b.host_id });
   redirect(`/booking/${b.ref}?cancelled=1`);
@@ -92,7 +115,7 @@ export async function guestCancel(formData: FormData) {
 /** Moves a booking to another date of the same retreat, once, at the same price. */
 export async function guestMove(formData: FormData) {
   const { v, b } = await bookingFor(String(formData.get("ref")), "guest");
-  const bad = (msg: string): never => redirect(`/booking/${b.ref}?error=${encodeURIComponent(msg)}#move`);
+  const bad = (msg: string): never => redirect(`/booking/${b.ref}?error=${say(msg)}#move`);
   const r = await getRetreatById(b.retreat_id);
   const stop = moveBlock(b, b.date.start_date, r?.booking_options, today());
   if (!r || stop) bad(stop ?? "This booking can’t be moved.");
@@ -110,9 +133,9 @@ export async function guestMove(formData: FormData) {
 export async function hostCancel(formData: FormData) {
   const { v, b } = await bookingFor(String(formData.get("ref")), "host");
   const reason = String(formData.get("reason") || "").trim();
-  if (!reason) redirect(`/host/bookings?error=${encodeURIComponent("Please give the guest a reason.")}`);
-  if (String(formData.get("confirm_word") ?? "").trim().toUpperCase() !== "CANCEL") redirect(`/host/bookings?error=${encodeURIComponent("Nothing was cancelled. Type CANCEL in the box to confirm.")}`);
-  try { await cancelBooking(b, "host", reason); } catch (e) { redirect(`/host/bookings?error=${encodeURIComponent((e as Error).message)}`); }
+  if (!reason) redirect(`/host/bookings?error=${say("Please give the guest a reason.")}`);
+  if (String(formData.get("confirm_word") ?? "").trim().toUpperCase() !== "CANCEL") redirect(`/host/bookings?error=${say("Nothing was cancelled. Type CANCEL in the box to confirm.")}`);
+  try { await cancelBooking(b, "host", reason); } catch (e) { redirect(`/host/bookings?error=${say((e as Error).message)}`); }
   const did = { entity: "booking", id: b.id, action: "host_cancel", label: b.ref, note: reason };
   if (b.host.user_id === v.id) await hostDid({ ...v, host: b.host }, did); else await staffDid(v, { ...did, hostId: b.host_id });
   redirect("/host/bookings?done=cancel");
@@ -134,10 +157,10 @@ export async function savePreArrival(formData: FormData) {
   const raw = Object.fromEntries(formData) as Record<string, string>;
   const { v, b } = await bookingFor(raw.ref, "guest");
   const parsed = PreArrival.safeParse(raw);
-  if (!parsed.success) redirect(`/booking/${b.ref}/pre-arrival?error=${encodeURIComponent(parsed.error.issues[0].path.join(".") + ": " + parsed.error.issues[0].message)}`);
+  if (!parsed.success) redirect(`/booking/${b.ref}/pre-arrival?error=${say(parsed.error.issues[0].path.join(".") + ": " + parsed.error.issues[0].message)}`);
   const d = parsed.data;
   const health = d.health_notes?.trim();
-  if (health && !d.health_consent) redirect(`/booking/${b.ref}/pre-arrival?error=${encodeURIComponent("Please tick the consent box to share health information, or leave it empty.")}`);
+  if (health && !d.health_consent) redirect(`/booking/${b.ref}/pre-arrival?error=${say("Please tick the consent box to share health information, or leave it empty.")}`);
   const db = admin();
   await db.from("guest_private_details").upsert({
     user_id: v.id, emergency_contact_name: d.emergency_contact_name, emergency_contact_relationship: d.emergency_contact_relationship || null,

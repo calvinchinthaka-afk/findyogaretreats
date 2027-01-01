@@ -11,7 +11,7 @@ export const CONTENT_PAGES = [
   "about", "accessibility", "cancellation-policies", "destination", "destinations", "environmental-responsibility", "gift-cards",
   "group-retreats", "help", "how-it-works", "image-and-ai-use", "legal", "list-your-retreat", "match",
   "mission", "partnerships", "policies",
-  "reviews-policy", "teacher-training",
+  "reviews-policy", "teacher-training", "trust-and-safety",
 ] as const;
 
 /** `cards` replaces the sample retreat cards with real ones. */

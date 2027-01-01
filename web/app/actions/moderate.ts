@@ -1,24 +1,34 @@
 "use server";
+import { teamPicture } from "@/lib/picture-check.ts";
 import { redirect } from "next/navigation";
 import { admin } from "@/lib/supabase/server";
-import { isAdmin, requireAdmin, requireArea } from "@/lib/auth";
+import { isAdmin, requireAdmin, requireArea, type Viewer } from "@/lib/auth";
 import { staffDid } from "@/lib/record";
 import { change, compare, type Change } from "@/lib/activity.ts";
-import { accessText, isArea } from "@/lib/staff.ts";
+import { accessText, isArea, ownCase } from "@/lib/staff.ts";
 import { notify } from "@/lib/emails";
 import { p } from "@/lib/email";
 import { esc, slugify } from "@/lib/format";
 import { cancelBooking, loadBooking } from "@/lib/bookings";
 import { recomputeHostStatus } from "@/lib/verification";
 import type { Host, Retreat, RetreatVersion, Role } from "@/lib/types";
+import { REPORT_TOPIC } from "@/lib/report.ts";
+import { unticked } from "@/lib/moderator-rules.ts";
 import { itemsFromForm } from "@/lib/listing-review";
 import { contentOf } from "@/lib/retreat-content.ts";
 import { isDemoEmail } from "@/lib/demo.ts";
+import { say } from "@/lib/say.ts";
 
 const s = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 async function hostEmail(hostId: string) {
   const { data } = await admin().from("hosts").select("user_id, profile:profiles!hosts_user_id_fkey(email)").eq("id", hostId).single();
   return (data?.profile as unknown as { email: string } | null)?.email ?? "";
+}
+
+/** True when this host account belongs to the moderator who is deciding. Someone else on the team has to do it. */
+async function isOwnHost(v: Viewer, hostId: string): Promise<boolean> {
+  const { data } = await admin().from("hosts").select("user_id").eq("id", hostId).maybeSingle<{ user_id: string | null }>();
+  return ownCase(v, data?.user_id);
 }
 
 /** Approve, ask for changes, or reject a listing version. Approval copies it live. */
@@ -30,10 +40,12 @@ export async function reviewVersion(f: FormData) {
   if (!ver) redirect("/moderate");
   const { data: r } = await db.from("retreats").select("*, host:hosts(*)").eq("id", ver.retreat_id).single<Retreat & { host: Host }>();
   const back = `/moderate/retreats/${ver.retreat_id}`;
+  if (ownCase(v, r!.host.user_id)) redirect(`${back}?error=own`);
   // The host may have changed or withdrawn it while this page was open: never publish something nobody has read.
   if (ver.status !== "in_review" || (ver.submitted_at ?? "") !== s(f, "submitted_at")) redirect(`${back}?error=changed`);
   if (decision !== "approve" && !note) redirect(`${back}?error=note`);
   if (decision === "approve" && r!.host.verification_status !== "verified" && !r!.host.is_sample) redirect(`${back}?error=unverified`);
+  if (decision === "approve" && unticked(f, "pictures", "listing").length) redirect(`${back}?error=checks`);
   const now = new Date().toISOString();
   if (decision === "approve") {
     await db.from("retreat_versions").update({ status: "superseded" }).eq("retreat_id", r!.id).eq("status", "approved");
@@ -47,7 +59,7 @@ export async function reviewVersion(f: FormData) {
     await notify.host(await hostEmail(r!.host_id), `Changes needed: ${ver.content.title}`,
       p(r!.status === "live" ? "Your changes weren’t published yet. The current version stays live." : "Before your listing goes live, please make these changes:") + `<blockquote>${esc(note)}</blockquote>`, `/host/retreats/${r!.id}`, "Edit listing");
   }
-  await staffDid(v, { entity: "retreat", id: r!.id, action: decision === "approve" || decision === "reject" ? decision : "changes", label: ver.content.title, hostId: r!.host_id, note });
+  await staffDid(v, { entity: "retreat", id: r!.id, action: decision === "approve" || decision === "reject" ? decision : "changes", label: ver.content.title, hostId: r!.host_id, note, changes: decision === "approve" ? [{ what: "Moderator list", from: "", to: "Every point ticked" }] : [] });
   redirect(`/moderate?done=${decision}`);
 }
 
@@ -59,6 +71,7 @@ export async function manageListing(f: FormData) {
   const { data: r } = await db.from("retreats").select("*, host:hosts(*)").eq("id", id).single<Retreat & { host: Host }>();
   if (!r) redirect("/moderate/retreats");
   const back = `/moderate/retreats/${id}`;
+  if (ownCase(v, r.host.user_id)) redirect(`${back}?error=own`);
   const items = itemsFromForm(f);
   const now = new Date().toISOString();
   const list = items.map((i) => `<li><b>${esc(i.label)}:</b> ${esc(i.note)}</li>`).join("");
@@ -88,6 +101,14 @@ export async function manageListing(f: FormData) {
   redirect(`${back}?done=${decision}`);
 }
 
+/** The certificate on the host's own teacher page is marked as checked, by its exact name. With several listed we can't tell which one it was. */
+async function tickCertificate(hostId: string) {
+  const db = admin(), { data: h } = await db.from("hosts").select("user_id").eq("id", hostId).maybeSingle<{ user_id: string | null }>();
+  if (!h?.user_id) return;
+  const { data: t } = await db.from("teachers").select("id, certifications").eq("host_id", hostId).eq("user_id", h.user_id).maybeSingle<{ id: string; certifications: { name: string }[] | null }>();
+  if (t?.certifications?.length === 1) await db.from("teachers").update({ certifications: [{ ...t.certifications[0], verified: true }] }).eq("id", t.id);
+}
+
 /** Pass or fail one verification check. */
 export async function checkVerification(f: FormData) {
   const v = await requireArea("hosts");
@@ -95,9 +116,11 @@ export async function checkVerification(f: FormData) {
   const db = admin();
   const { data: ver } = await db.from("verifications").select("host_id, type, host:hosts(name)").eq("id", id).single();
   if (!ver) redirect("/moderate/hosts");
+  if (await isOwnHost(v, ver.host_id)) redirect(`/moderate/hosts/${ver.host_id}?error=own`);
   if (decision === "fail" && !note) redirect(`/moderate/hosts/${ver.host_id}?error=note`);
   await db.from("verifications").update({ status: decision === "pass" ? "passed" : "failed", note: note || null, checked_by: v.id, checked_at: new Date().toISOString(), ...(expires ? { expires_at: expires } : {}) }).eq("id", id);
   const status = await recomputeHostStatus(ver.host_id);
+  if (ver.type === "certificate" && decision === "pass") await tickCertificate(ver.host_id);
   await staffDid(v, { entity: "host", id: ver.host_id, action: `${ver.type}_${decision === "pass" ? "pass" : "fail"}`, label: (ver.host as unknown as { name: string } | null)?.name, hostId: ver.host_id, note });
   if (decision === "fail") await notify.host(await hostEmail(ver.host_id), "Please check your verification", p(`We couldn’t pass your ${ver.type.replaceAll("_", " ")} check: ${esc(note)}`), "/host/verification", "Open verification");
   if (status === "verified") await notify.host(await hostEmail(ver.host_id), "You’re verified", p("All checks passed. Your listings can now be approved and go live."), "/host", "Open your dashboard");
@@ -109,6 +132,7 @@ export async function recordVenueCall(f: FormData) {
   const v = await requireArea("hosts");
   const hostId = s(f, "host_id");
   const db = admin();
+  if (await isOwnHost(v, hostId)) redirect(`/moderate/hosts/${hostId}?error=own`);
   const row = { status: "passed", note: s(f, "note", 500) || "Video call done", checked_by: v.id, checked_at: new Date().toISOString() };
   // Close the host's open request, so it leaves the queue.
   const { data: asked } = await db.from("verifications").update(row).eq("host_id", hostId).eq("type", "venue_call").in("status", ["requested", "pending"]).select("id");
@@ -124,8 +148,9 @@ export async function updateHost(f: FormData) {
   const v = await requireArea("hosts");
   const id = s(f, "id"), action = s(f, "action"), note = s(f, "note", 1000);
   const db = admin();
-  const { data: was } = await db.from("hosts").select("name, commission_rate, referral_commission_rate, founding_host, trust_status, verification_status").eq("id", id).maybeSingle<Host>();
+  const { data: was } = await db.from("hosts").select("name, user_id, commission_rate, referral_commission_rate, founding_host, trust_status, verification_status").eq("id", id).maybeSingle<Host>();
   if (!was) redirect("/moderate/hosts");
+  if (ownCase(v, was.user_id)) redirect(`/moderate/hosts/${id}?error=own`);
   let changes: Change[] = [];
   const pct = (k: string) => { const x = s(f, k); return x === "" ? null : Math.min(0.5, Math.max(0, Number(x) / 100)); };
   if (action === "suspend") {
@@ -174,7 +199,7 @@ export async function moderatorCancel(f: FormData) {
   if (s(f, "confirm_word", 20).toUpperCase() !== "CANCEL") redirect("/moderate/bookings?error=word");
   const b = await loadBooking({ id });
   if (!b) redirect("/moderate/bookings");
-  try { await cancelBooking(b, "moderator", reason); } catch (e) { redirect(`/moderate/bookings?error=${encodeURIComponent((e as Error).message)}`); }
+  try { await cancelBooking(b, "moderator", reason); } catch (e) { redirect(`/moderate/bookings?error=${say((e as Error).message)}`); }
   await staffDid(v, { entity: "booking", id, action: "cancel_full_refund", label: b.ref, hostId: b.host_id, note: reason });
   redirect("/moderate/bookings?done=cancelled");
 }
@@ -205,9 +230,10 @@ export async function saveArticle(f: FormData) {
   const id = s(f, "id");
   const title = s(f, "title", 200);
   if (title.length < 5) redirect(`/moderate/magazine${id ? `?edit=${id}` : "?new=1"}&error=1`);
-  const publish = f.get("status") === "published";
+  const publish = f.get("status") === "published", cover = s(f, "cover_upload", 600) || s(f, "cover_url", 500) || null;
+  if (!teamPicture(cover)) redirect(`/moderate/magazine${id ? `?edit=${id}` : "?new=1"}&error=picture`);
   const row = {
-    title, excerpt: s(f, "excerpt", 400) || null, body: s(f, "body", 50000), cover_url: s(f, "cover_url", 500) || null, kind: s(f, "kind") || "story",
+    title, excerpt: s(f, "excerpt", 400) || null, body: s(f, "body", 50000), cover_url: cover, kind: s(f, "kind") || "story",
     author_name: s(f, "author_name", 120) || null, host_id: s(f, "host_id") || null, featured: f.get("featured") === "on", status: publish ? "published" : "draft",
   };
   const db = admin();
@@ -249,8 +275,9 @@ export async function markContact(f: FormData) {
   const status = f.get("status") === "new" ? "new" : "handled";
   const { data: m } = await admin().from("contact_messages").update({ status }).eq("id", s(f, "id")).select("topic").maybeSingle();
   // The topic only: who wrote in stays in the inbox.
-  if (m) await staffDid(v, { entity: "contact", id: s(f, "id"), action: status, note: `Topic: ${m.topic}` });
-  redirect("/moderate/contact");
+  const report = m?.topic === REPORT_TOPIC;
+  if (m) await staffDid(v, { entity: report ? "report" : "contact", id: s(f, "id"), action: status, note: report ? null : `Topic: ${m.topic}` });
+  redirect(report ? "/moderate/reports?done=1" : "/moderate/contact");
 }
 
 /** Give, change or take away staff access. Admins only. */
@@ -276,5 +303,19 @@ export async function setRole(f: FormData) {
   if (error) { console.error(error); redirect(`${back}save`); }
   await staffDid(v, { entity: "profile", id: target.id, action: `role_${role}`, label: [target.first_name, target.last_name].filter(Boolean).join(" ") || target.email, changes: change("Access", before, after) });
   if (role !== "guest" && !(target.roles as Role[]).includes(role as Role)) await notify.host(target.email, `You’re now ${role === "admin" ? "an admin" : "a moderator"} on FindYogaRetreats`, p(`Your access is: ${esc(after)}.`) + p("We keep a record of what staff and hosts change on the site: who, what and when."), "/moderate", "Open the staff pages");
+  redirect("/moderate/team?saved=1");
+}
+
+/** For someone who has lost their phone: they set up two-step login again at their next sign-in. Admins only. */
+export async function resetTwoStep(f: FormData) {
+  const v = await requireAdmin(), id = s(f, "id", 40), db = admin();
+  const { data: t } = await db.from("profiles").select("id, email, first_name, last_name").eq("id", id).maybeSingle<{ id: string; email: string; first_name: string | null; last_name: string | null }>();
+  if (!t) redirect("/moderate/team");
+  if (t.id === v.id) redirect("/moderate/team?error=self");
+  const { data, error } = await db.auth.admin.mfa.listFactors({ userId: t.id });
+  const done = error ? [error] : (await Promise.all(data.factors.map((x) => db.auth.admin.mfa.deleteFactor({ id: x.id, userId: t.id })))).map((r) => r.error).filter(Boolean);
+  if (done.length) { console.error("[two-step]", done); redirect("/moderate/team?error=save"); }
+  await staffDid(v, { entity: "profile", id: t.id, action: "two_step_reset", label: [t.first_name, t.last_name].filter(Boolean).join(" ") || t.email });
+  await notify.host(t.email, "Your two-step login was reset", p("An admin has reset the two-step login on your FindYogaRetreats staff account. You’ll set it up again on your phone the next time you sign in.") + p("If you didn’t ask for this, tell an admin and change your password."), "/signin", "Sign in");
   redirect("/moderate/team?saved=1");
 }

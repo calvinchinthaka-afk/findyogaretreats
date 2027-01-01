@@ -1,6 +1,7 @@
 import { photo, THUMB } from "@/lib/photo.ts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ReportLink } from "@/components/ReportLink";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { BookBox } from "@/components/BookBox";
@@ -25,13 +26,21 @@ import { env } from "@/lib/env";
 import { JsonLd, SITE, breadcrumb, webPage } from "@/components/JsonLd";
 import { describe, shared, withBrand } from "@/lib/seo.ts";
 import { COUNTRIES } from "@/lib/countries";
+import { CurrencyPicker } from "@/components/Currency";
+import { currencyGuide } from "@/lib/rates";
 
 type LinkedTeacher = { id: string; slug: string; display_name: string; photo_url: string | null; styles: string[]; years_teaching: number | null; host_id: string | null; is_sample: boolean };
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> };
 
+/** Why a message to the host wasn't sent. */
+const ASK: Record<string, string> = {
+  empty: "Please write a message.", busy: "You’ve sent a lot of messages in the last hour. Please wait a little, then send this one.",
+  example: "This is an example host, so there’s nobody to read your message.",
+};
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await getRetreatBySlug((await params).slug);
-  if (!r) return {};
+  if (!r || !isPublic(r)) return {};
   const price = fromPrice(r);
   return {
     title: withBrand(r.title),
@@ -239,7 +248,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               {(questions ?? []).length > 0 && <ul className="timeline">{(questions ?? []).map((q) => <li key={q.id}><a href={`/community/${q.id}`}>{q.title}</a><span className="muted small">{(q.answers as unknown as { count: number }[])[0]?.count ?? 0} answers</span></li>)}</ul>}
               <p className="small muted">Public questions help other guests. For anything personal, message the host privately below.</p>
               <div className="row"><a className="btn btn-outline btn-sm" href={`/community/new?retreat=${r.id}`}>Ask a public question</a></div>
-              {sp.ask === "empty" && <p className="notice error mt-1">Please write a message.</p>}
+              {sp.ask && ASK[sp.ask] && <p className="notice error mt-1" role="alert">{ASK[sp.ask]}</p>}
               {viewer ? (
                 <form action={askHost} className="panel stack mt-2">
                   <input type="hidden" name="retreat_id" value={r.id} /><input type="hidden" name="slug" value={r.slug} />
@@ -248,6 +257,7 @@ export default async function RetreatPage({ params, searchParams }: Props) {
                 </form>
               ) : <p className="mt-1"><a className="btn btn-outline" href={`/signin?next=${encodeURIComponent(`/retreats/${r.slug}#ask`)}`}>Sign in to message the host</a></p>}
             </section>
+            <ReportLink page={`/retreats/${r.slug}`} what="retreat" />
           </div>
 
           <aside className="book" id="book" aria-label="Book this retreat">
@@ -255,7 +265,8 @@ export default async function RetreatPage({ params, searchParams }: Props) {
               options={r.room_options.filter((o) => o.active).map((o) => ({ id: o.id, name: o.name, supplement: o.supplement_pence, sleeps: o.sleeps ?? 1, kind: o.kind ?? "shared", bed: o.bed }))}
               request={d.booking === "request"}
               dates={r.dates.map((d) => ({ id: d.id, start: d.start_date, left: d.spots_left, price: d.price_pp_pence, deposit: d.deposit_pp_pence, full: d.full_price_pence, earlyUntil: d.early_until }))}
-              extras={r.booking_options?.extras} night={r.booking_options?.night} rooms={rooms} />
+              extras={r.booking_options?.extras} night={r.booking_options?.night} rooms={rooms} guide={await currencyGuide()} />
+            <CurrencyPicker id="bookCurrency" />
           </aside>
         </div>
       </main>

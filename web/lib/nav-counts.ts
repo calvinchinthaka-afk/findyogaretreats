@@ -2,6 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { admin } from "./supabase/server";
 import { staffCan, type Viewer } from "./auth";
+import { flaggedMessages } from "./flagged-data";
+import { REPORT_TOPIC } from "./report.ts";
+import { changesWaiting } from "./change-data";
+import { picturesWaiting } from "./picture-data";
 import type { Area } from "./staff.ts";
 
 /** Unread messages, by conversation. The filter names the join by its alias, "thread": by table name it would be ignored. */
@@ -27,13 +31,15 @@ export const navCounts = cache(async (v: Viewer, area: "account" | "host" | "mod
   const head = { count: "exact", head: true } as const;
   if (area === "moderate") {
     const n = (area: Area, q: () => PromiseLike<{ count: number | null }>) => (staffCan(v, area) ? count(q()) : 0);
-    const [versions, checks, posts, answers, merch, contact] = await Promise.all([
+    const [versions, checks, pictures, changes, posts, answers, merch, contact, reports, flagged] = await Promise.all([
       n("retreats", () => db.from("retreat_versions").select("id, retreat:retreats!retreat_versions_retreat_id_fkey!inner(status)", head).eq("status", "in_review").neq("retreat.status", "archived")),
       n("hosts", () => db.from("verifications").select("id", head).in("status", ["pending", "requested"]).not("type", "in", "(id,bank)")),
+      staffCan(v, "hosts") ? picturesWaiting() : 0, staffCan(v, "hosts") ? changesWaiting() : 0,
       n("community", () => db.from("community_posts").select("id", head).eq("status", "flagged")), n("community", () => db.from("community_answers").select("id", head).eq("status", "flagged")),
-      n("magazine", () => db.from("merch_designs").select("id", head).eq("status", "approved")), n("messages", () => db.from("contact_messages").select("id", head).eq("status", "new")),
+      n("magazine", () => db.from("merch_designs").select("id", head).eq("status", "approved")), n("messages", () => db.from("contact_messages").select("id", head).eq("status", "new").neq("topic", REPORT_TOPIC)),
+      n("messages", () => db.from("contact_messages").select("id", head).eq("status", "new").eq("topic", REPORT_TOPIC)), staffCan(v, "messages") ? flaggedMessages().then((x) => x.length) : 0,
     ]);
-    return { "/moderate": versions, "/moderate/hosts": checks, "/moderate/community": posts + answers, "/moderate/merch": merch, "/moderate/contact": contact };
+    return { "/moderate": versions, "/moderate/hosts": checks, "/moderate/pictures": pictures, "/moderate/changes": changes, "/moderate/community": posts + answers, "/moderate/merch": merch, "/moderate/contact": contact, "/moderate/reports": reports, "/moderate/flagged": flagged };
   }
   const messages = unreadThreads(v).then((m) => [...m.values()].reduce((a, b) => a + b, 0));
   if (area === "host") {

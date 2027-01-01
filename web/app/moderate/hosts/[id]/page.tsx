@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { RuleGroups } from "@/components/ModRules";
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { isAdmin, requireArea } from "@/lib/auth";
@@ -44,7 +45,7 @@ export default async function HostReview({ params, searchParams }: { params: Pro
     <ModShell viewer={v} current="/moderate/hosts">
       <div className="pane-head"><div><h1>{host.name}</h1><div className="status-line"><StatusBadge status={host.verification_status} /><span>{host.trust_status} host</span><span>{host.payouts_enabled ? "Payouts ready" : "Payouts not set up"}</span><a href={`/hosts/${host.slug}`} style={{ textDecoration: "underline" }}>Public page</a></div></div></div>
       {sp.saved && <p className="notice">Saved.</p>}
-      {sp.error && <p className="notice error">Please add a note explaining the decision.</p>}
+      {sp.error && <p className="notice error">{sp.error === "own" ? "This is your own host account, so someone else on the team has to decide." : "Please add a note explaining the decision."}</p>}
       <div className="dash-grid">
         <div className="panel stack">
           <dl className="kv">
@@ -68,7 +69,7 @@ export default async function HostReview({ params, searchParams }: { params: Pro
           <div className="fld"><label>Commission % (blank = {Math.round(env.rates.commission * 100)}%)</label><input name="commission" type="number" step={0.5} min={0} max={50} defaultValue={pct(host.commission_rate)} /></div>
           <div className="fld"><label>Referral commission % (blank = {Math.round(env.referralCommissionRate * 100)}%)</label><input name="referral" type="number" step={0.5} min={0} max={50} defaultValue={pct(host.referral_commission_rate)} /></div>
           </> : <p className="small muted" style={{ margin: 0 }}>Commission is {pct(host.commission_rate) || Math.round(env.rates.commission * 100)}%. Only admins can change it.</p>}
-          <div className="fld"><label>Trust level</label><select name="trust_status" defaultValue={host.trust_status}><option value="new">New (shows “New” label)</option><option value="standard">Standard</option><option value="trusted">Trusted</option></select></div>
+          <div className="fld"><label>Trust level</label><select name="trust_status" defaultValue={host.trust_status}><option value="new">New (shows “New” label)</option><option value="standard">Standard</option><option value="trusted">Trusted (no waiting for a moderator)</option></select><small className="muted">A trusted host’s Community posts, pictures and changes don’t wait for a check. New listings still need approval, and contact details are always stopped. Guests see a “Trusted host” label.</small></div>
           <label className="check"><input type="checkbox" name="founding" defaultChecked={host.founding_host} /> Founding host</label>
           <div className="fld"><label>Note (needed to suspend; sent to the host)</label><textarea name="note" defaultValue={host.review_note ?? ""} /></div>
           <button className="btn btn-dark" name="action" value="update">Save settings</button>
@@ -84,6 +85,7 @@ export default async function HostReview({ params, searchParams }: { params: Pro
       </div>
       <div className="panel mt-2">
         <h2>Verification checks</h2>
+        <RuleGroups groups={["host", "teacher"]} folded />
         <p className="small muted">A real-looking file isn’t proof. Find the teacher on the register yourself, and confirm insurance with the insurer, using contact details from their own website and not from the document.</p>
         {[...CHECKS, OTHER].map((c) => {
           const items = list.filter((x) => x.type === c.type);

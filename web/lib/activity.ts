@@ -144,14 +144,15 @@ export function mergeChanges(old: Change[] | null | undefined, now: Change[]): C
 const CHECK: Record<string, string> = { certificate: "teaching certificate", insurance: "insurance", other_insurance: "other insurance", venue_call: "venue call", id: "ID", bank: "bank" };
 const SENT: Record<string, string> = { certificate: "Sent a teaching certificate for", insurance: "Sent insurance papers for", other_insurance: "Sent other insurance papers for", venue_call: "Asked for a venue call for" };
 const THING: Record<string, string> = {
-  retreat: "the listing", host: "the host", booking: "booking", article: "the article", merch: "a merch design", contact: "a contact message", profile: "", issue: "", ad: "the advert from",
-  community_post: "a community question", community_answer: "a community answer", community_posts: "a community question", community_answers: "a community answer", teacher: "the teacher page for", venue: "the venue", thread: "", schedule: "the schedule for",
+  retreat: "the listing", host: "the host", booking: "booking", article: "the article", merch: "a merch design", contact: "a contact message", report: "a report", message: "", profile: "", issue: "", ad: "the advert from",
+  picture: "", community_post: "a community question", community_answer: "a community answer", community_posts: "a community question", community_answers: "a community answer", teacher: "the teacher page for", venue: "the venue", thread: "", schedule: "the schedule for",
 };
 const DID: Record<string, string> = {
   // Staff
+  "voucher.voucher_resend": "Sent again the", "voucher.voucher_refund": "Refunded",
   "retreat.approve": "Approved", "retreat.changes": "Asked for changes to", "retreat.reject": "Rejected", "retreat.remarks": "Sent remarks about", "retreat.unpublish": "Unpublished", "retreat.republish": "Put back live", "retreat.delete": "Removed",
-  "host.suspend": "Suspended", "host.reinstate": "Reinstated", "host.update": "Changed settings for", "booking.hold": "Put money on hold for", "booking.release_hold": "Released held money for", "booking.cancel_full_refund": "Cancelled, with a full refund,", "booking.guest_cancel": "Cancelled, for the guest,", "booking.guest_move": "Moved the date, for the guest, of",
-  "article.publish": "Published", "article.save": "Saved a draft of", "article.unpublish": "Unpublished", "merch.live": "Put on sale", "merch.draft": "Sent back", "contact.handled": "Marked as handled", "contact.new": "Marked as new",
+  "host.suspend": "Suspended", "host.reinstate": "Reinstated", "host.update": "Changed settings for", "host.changes_checked": "Checked the latest changes by", "booking.hold": "Put money on hold for", "booking.release_hold": "Released held money for", "booking.cancel_full_refund": "Cancelled, with a full refund,", "booking.guest_cancel": "Cancelled, for the guest,", "booking.guest_move": "Moved the date, for the guest, of",
+  "message.keep_back": "Kept back a message in a conversation with", "message.deliver": "Delivered a message in a conversation with", "message.seen": "Checked a message in a conversation with", "picture.pass": "Checked a picture from", "picture.take_down": "Took down a picture from", "article.publish": "Published", "article.save": "Saved a draft of", "article.unpublish": "Unpublished", "merch.live": "Put on sale", "merch.draft": "Sent back", "contact.handled": "Marked as handled", "contact.new": "Marked as new",
   "issue.create": "Started", "issue.edit": "Edited", "issue.publish": "Published", "issue.unpublish": "Unpublished", "ad.edit": "Updated", "thread.reply": "Replied to", "thread.wrote": "Wrote to",
   live: "Allowed", removed: "Removed", reported: "Reported", accept: "Chose the best answer to",
   // Hosts and teachers
@@ -167,6 +168,8 @@ export function sentence(l: Pick<LogRow, "entity" | "action" | "label">): { did:
   if (check) return { did: check[2] === "sent" ? SENT[check[1]] ?? "Sent papers for" : `${check[2] === "pass" ? "Passed" : "Failed"} the ${CHECK[check[1]]} check for`, name: name || "a host" };
   if (l.entity === "host" && l.action === "payout_setup") return { did: "Started payout setup for", name: name || "a host" };
   if (l.entity === "schedule" && l.action === "download") return { did: "Downloaded the guest list for", name: name || "a retreat" };
+  const phone = l.entity === "profile" && { two_step_add: "Added a phone for two-step login:", two_step_remove: "Removed a phone from two-step login:", two_step_reset: "Reset two-step login for" }[l.action];
+  if (phone) return { did: phone, name: name || "someone" };
   if (l.entity === "profile" && l.action.startsWith("role_")) return { did: "Changed staff access for", name: name || "someone" };
   const verb = DID[`${l.entity}.${l.action}`] ?? DID[l.action] ?? l.action.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
   const thing = THING[l.entity] ?? l.entity.replaceAll("_", " ");
@@ -182,12 +185,14 @@ export function linkFor(l: Pick<LogRow, "entity" | "entity_id" | "label" | "link
     case "venue": return l.host_id ? `/moderate/hosts/${l.host_id}` : null;
     case "schedule": return id && `/schedule/${id}`;
     case "host": return id && `/moderate/hosts/${id}`;
+    case "voucher": return "/moderate/vouchers";
     case "booking": return l.label ? `/moderate/bookings?q=${encodeURIComponent(l.label)}` : "/moderate/bookings";
     case "article": return id && !/^0{8}-/.test(id) ? `/moderate/magazine?edit=${id}` : "/moderate/magazine";
     case "issue": return id && `/moderate/issues/${id}`;
     case "ad": return id && `/moderate/ads#ad-${id}`;
     case "merch": return "/moderate/merch";
     case "contact": return "/moderate/contact";
+    case "report": return "/moderate/reports";
     case "profile": return "/moderate/team";
     case "community_post": case "community_posts": return id && `/community/${id}`;
     case "community_answer": case "community_answers": return "/moderate/community";

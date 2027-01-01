@@ -1,6 +1,9 @@
 "use client";
 import { cloneElement, createContext, useContext, useId, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
+import { GRID, photo, THUMB } from "@/lib/photo.ts";
+import { PICTURE_CARE, PICTURE_RULE, tooBig } from "@/lib/picture.ts";
+import { PictureError, shrinkPicture, uploadPicture } from "@/lib/upload-picture.ts";
 import { BEDS, MEALS, ROOM_FEATURES, ROOM_IDEAS, ROOM_KINDS } from "@/lib/retreat-details";
 import { matching, SuggestBox } from "./Suggest";
 import { AIRPORTS, findAirports } from "@/lib/airports";
@@ -225,24 +228,14 @@ export function AirportFinder({ country, onPick }: { country: string; onPick: (a
   );
 }
 
-/** Uploads straight from the browser to Supabase Storage (public bucket retreat-photos/<user id>/<retreat>/<rooms, food, team…>/…). */
-async function uploadPhotos(files: File[], userId: string, folder: string, minPx: number): Promise<{ urls: string[]; error: string }> {
-  const store = createClient().storage.from("retreat-photos");
-  const urls: string[] = [];
-  let error = "";
+/** Shrinks each photo in the browser, then sends it to Supabase Storage (public bucket retreat-photos/<user id>/<retreat>/<rooms, food, team…>/…). */
+async function uploadPhotos(files: File[], userId: string, folder: string, minPx: number): Promise<{ urls: string[]; errors: string[] }> {
+  const urls: string[] = [], errors: string[] = [];
   for (const f of files) {
-    if (!f.type.startsWith("image/") || f.size > 8 * 1024 * 1024) { error = `${f.name} can’t be used. Photos must be images under 8 MB.`; continue; }
-    const src = URL.createObjectURL(f);
-    const size = await new Promise<number>((res) => { const img = new Image(); img.onload = () => res(Math.max(img.width, img.height)); img.onerror = () => res(0); img.src = src; });
-    URL.revokeObjectURL(src);
-    if (!size) { error = `We couldn’t open ${f.name}. Save it as a JPG and try again.`; continue; }
-    if (size < minPx) { error = `${f.name} is too small. It needs to be at least ${minPx} pixels on its longest side.`; continue; }
-    const path = `${userId}/${folder ? `${folder}/` : ""}${crypto.randomUUID()}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
-    const { error: failed } = await store.upload(path, f, { contentType: f.type });
-    if (failed) { error = `${f.name} didn’t upload. Please try again.`; continue; }
-    urls.push(store.getPublicUrl(path).data.publicUrl);
+    try { urls.push(await uploadPicture("retreat-photos", [userId, folder].filter(Boolean).join("/"), f, { minPx })); }
+    catch (e) { errors.push(e instanceof PictureError ? e.message : `${f.name} didn’t upload. Please try again.`); }
   }
-  return { urls, error };
+  return { urls, errors };
 }
 
 /** Photos kept by the parent: upload, choose from photos already here, reorder and remove. */
@@ -251,15 +244,15 @@ export function PhotoField({ value, onChange, label, hint, max, folder = "", min
   const into = [retreat, folder].filter(Boolean).join("/");
   const auto = useId();
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const [errs, setErrs] = useState<string[]>([]);
   const [pick, setPick] = useState(false);
   const others = gallery.filter((u) => !value.includes(u));
   async function upload(input: HTMLInputElement) {
     const files = Array.from(input.files ?? []).slice(0, Math.max(0, max - value.length));
     if (!files.length) return;
-    setBusy(true); setErr("");
-    try { const r = await uploadPhotos(files, userId, into, minPx); onChange([...value, ...r.urls].slice(0, max)); setErr(r.error); }
-    catch { setErr("The upload stopped. Check your connection and try again."); }
+    setBusy(true); setErrs([]);
+    const r = await uploadPhotos(files, userId, into, minPx);
+    onChange([...value, ...r.urls].slice(0, max)); setErrs(r.errors);
     input.value = "";
     setBusy(false);
   }
@@ -267,15 +260,15 @@ export function PhotoField({ value, onChange, label, hint, max, folder = "", min
   return (
     <div className="stack photo-field">
       {value.length > 0 && <div className={`photo-grid${max > 1 ? (folder === "food" ? " plain" : "") : " one"}`}>{value.map((u, i) => (
-        <figure key={u}><img src={u} alt={`Photo ${i + 1}`} loading="lazy" />
+        <figure key={u}><img {...photo(u, GRID, "4:3")} alt={`Photo ${i + 1}`} loading="lazy" />
           {i > 0 && <button type="button" className="mv" aria-label={`Move photo ${i + 1} earlier`} onClick={() => move(i, i - 1)}>‹</button>}
           <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onChange(value.filter((x) => x !== u))}>×</button></figure>
       ))}</div>}
       {value.length < max && <div className="fld"><label htmlFor={id ?? auto}>{label}</label><input id={id ?? auto} type="file" accept="image/*" multiple={max > 1} disabled={busy} onChange={(e) => upload(e.target)} />
-        <span className="hint" role="status">{busy ? "Uploading…" : hint ?? (max > 1 ? `Up to ${max} photos.` : "")}</span></div>}
+        <span className="hint" role="status">{busy ? "Making your photos smaller and uploading them…" : `${hint ?? (max > 1 ? `Up to ${max} photos.` : "")} ${PICTURE_RULE}`.trim()}</span></div>}
       {value.length < max && others.length > 0 && <button type="button" className="link-btn small" aria-expanded={pick} onClick={() => setPick(!pick)}>{pick ? "Hide your photos" : "Choose from photos you’ve already added"}</button>}
-      {pick && value.length < max && <div className="photo-pick">{others.slice(0, 60).map((u, i) => <button key={u} type="button" aria-label={`Use saved photo ${i + 1}`} onClick={() => { onChange([...value, u].slice(0, max)); if (max === 1) setPick(false); }}><img src={u} alt="" loading="lazy" /></button>)}</div>}
-      {err && <p className="notice error" role="alert">{err}</p>}
+      {pick && value.length < max && <div className="photo-pick">{others.slice(0, 60).map((u, i) => <button key={u} type="button" aria-label={`Use saved photo ${i + 1}`} onClick={() => { onChange([...value, u].slice(0, max)); if (max === 1) setPick(false); }}><img {...photo(u, THUMB, "1:1")} alt="" loading="lazy" /></button>)}</div>}
+      {errs.length > 0 && <div className="notice error" role="alert">{errs.map((e, i) => <p key={i} style={{ margin: 0 }}>{e}</p>)}</div>}
     </div>
   );
 }
@@ -286,7 +279,7 @@ export function PhotosEditor({ initial, name = "images", label = "Add photos", h
   return (<>
     {urls.map((u) => <input key={u} type="hidden" name={name} value={u} />)}
     <PhotoField id={`photos-${name}`} label={label} max={MAX_PHOTOS} folder={folder} value={urls} onChange={setUrls}
-      hint={hint ?? "Real photos of your venue only: no stock photos, logos, watermarks, text, QR codes or contact details. At least 1200 pixels on the longest side, up to 8 MB each. The first photo is the cover."} />
+      hint={hint ?? `Real photos of your venue only, no stock photos. At least 1200 pixels on the longest side. The first photo is the cover. ${PICTURE_CARE}`} />
   </>);
 }
 
@@ -301,7 +294,7 @@ export function FoodPhotos({ initial, meals: saved }: { initial: string[]; meals
     <input type="hidden" name="food_photo_meals" value={JSON.stringify(kept)} />
     <PhotoField id="photos-food_photos" label="Food photos" max={12} folder="food" value={urls} onChange={setUrls} hint="Real photos of the meals you serve. At least 1200 pixels on the longest side." />
     {urls.length > 0 && <fieldset className="det-group"><legend>Which meal does each photo show?</legend>
-      <ul className="meal-list">{urls.map((u, i) => <li key={u}><img src={u} alt={`Food photo ${i + 1}`} loading="lazy" />
+      <ul className="meal-list">{urls.map((u, i) => <li key={u}><img {...photo(u, THUMB, "1:1")} alt={`Food photo ${i + 1}`} loading="lazy" />
         <div className="fld" role="group" aria-label={`Meals in food photo ${i + 1}`}><div className="check-grid">{MEALS.map((m) => <label key={m}><input type="checkbox" checked={!!meals[u]?.includes(m)} onChange={(e) => tick(u, m, e.target.checked)} /> {m}</label>)}</div></div></li>)}</ul>
     </fieldset>}
   </>);
@@ -317,14 +310,17 @@ export function DocumentUpload({ userId, type }: { userId: string; type: string 
     const file = input.files?.[0];
     if (!file) return;
     if (!/^(application\/pdf|image\/)/.test(file.type)) { setMsg({ text: "Use a PDF or a photo.", bad: true }); return; }
-    if (file.size > 10 * 1024 * 1024) { setMsg({ text: "Files must be under 10 MB.", bad: true }); return; }
+    const big = tooBig(file.name, file.size, "files");
+    if (big) { setMsg({ text: big, bad: true }); return; }
     setBusy(true); setMsg({ text: "Uploading…" });
     try {
-      const p = `${userId}/${type}-${Date.now()}.${(file.name.split(".").pop() || "pdf").toLowerCase().replace(/[^a-z0-9]/g, "")}`;
-      const { error } = await createClient().storage.from("host-documents").upload(p, file, { contentType: file.type });
+      const pdf = file.type === "application/pdf", p = `${userId}/${type}-${Date.now()}.${pdf ? "pdf" : "jpg"}`;
+      // A photo of a certificate stays large enough to read, without its hidden details.
+      const send = pdf ? file : (await shrinkPicture(file, { max: 2200, copies: false })).files[0].blob;
+      const { error } = await createClient().storage.from("host-documents").upload(p, send, { contentType: send.type });
       if (error) setMsg({ text: "It didn’t upload. Use a PDF or a JPG photo and try again.", bad: true });
       else { setPath(p); setMsg({ text: `Ready to send: ${file.name}` }); }
-    } catch { setMsg({ text: "The upload stopped. Check your connection and try again.", bad: true }); }
+    } catch (e) { setMsg({ text: e instanceof PictureError ? e.message : "The upload stopped. Check your connection and try again.", bad: true }); }
     setBusy(false); input.value = "";
   }
   return (

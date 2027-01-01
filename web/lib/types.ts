@@ -102,6 +102,10 @@ export interface Payment {
   status: "pending" | "paid" | "failed" | "cancelled" | "refunded" | "partially_refunded";
   stripe_session_id: string | null; stripe_payment_intent: string | null; stripe_charge_id: string | null;
   card_country: string | null; card_region: CardRegion | null; amount_refunded_pence: number; paid_at: string | null; created_at: string;
+  /** Paid by this gift voucher rather than a card. */
+  voucher_id?: string | null;
+  /** On a card payment: the voucher payment that goes with it. */
+  voucher_payment_id?: string | null;
 }
 
 export interface Payout {

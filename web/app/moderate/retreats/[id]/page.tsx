@@ -1,4 +1,6 @@
+import { GRID, photo } from "@/lib/photo.ts";
 import { redirect } from "next/navigation";
+import { RuleTicks } from "@/components/ModRules";
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { requireArea } from "@/lib/auth";
@@ -54,12 +56,14 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
       <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}><a href={`/moderate/hosts/${r.host_id}`}>{r.host.name}</a> · host {r.host.verification_status}</p><h1>{ver?.content.title ?? r.title}</h1>
         <div className="status-line"><StatusBadge status={r.status} />{ver && ver.status !== r.status && <StatusBadge status={ver.status} />}<a href={`/retreats/${r.slug}`} target="_blank" style={{ textDecoration: "underline" }}>Guest page</a><span>Listing score {score}/100</span>{r.price_check_url && <a href={r.price_check_url} target="_blank" rel="noopener noreferrer nofollow" style={{ textDecoration: "underline" }}>Check the host’s own price</a>}</div></div></div>
       {sp.done && <p className="notice">{({ remarks: "Remarks sent to the host. The listing stays live.", unpublish: "Unpublished. The host has the list of changes.", republish: "Live again.", delete: "Listing removed from the site." } as Record<string, string>)[sp.done] ?? "Done."}</p>}
+      {sp.error === "own" && <p className="notice error">This is your own listing, so someone else on the team has to decide.</p>}
       {sp.error === "remarks" && <p className="notice error">Tick at least one thing to fix, or write a note.</p>}
       {sp.error === "confirm" && <p className="notice error">Tick the box to confirm you want to delete this listing.</p>}
       {sp.error === "bookings" && <p className="notice error">This retreat has bookings. Cancel or move them before deleting; you can unpublish it instead.</p>}
       {sp.error === "never" && <p className="notice error">This listing has never been approved, so there’s nothing to republish.</p>}
       {sp.error === "note" && <p className="notice error">Please write a note telling the host what to change.</p>}
       {sp.error === "changed" && <p className="notice error">The host changed this listing after you opened it, so nothing was decided. Please read the latest version below.</p>}
+      {sp.error === "checks" && <p className="notice error">Tick every point on the list before you approve. If one isn’t right, choose “Changes needed”.</p>}
       {sp.error === "unverified" && <p className="notice error">The host isn’t verified yet. Finish their checks first.</p>}
       {ver && ver.scan_flags.length > 0 && <p className="notice warn"><b>Automatic flags:</b> {ver.scan_flags.map((f) => `${f.kind} “${f.match}” in ${f.field}`).join(" · ")}</p>}
       {ver ? (
@@ -78,19 +82,21 @@ export default async function ReviewRetreat({ params, searchParams }: { params: 
                 return <tr key={k} className={live && a !== b ? "changed" : undefined}><th>{k}</th>{live && <td><small style={{ whiteSpace: "pre-line" }}>{a}</small></td>}<td><small style={{ whiteSpace: "pre-line" }}>{b}</small></td></tr>;
               })}</tbody>}
             </table></div>
-            {ver.content.images.length > 0 && <div className="photo-grid mt-1">{ver.content.images.map((u) => <figure key={u}><img src={u} alt="" /></figure>)}</div>}
-            {extraPhotos.length > 0 && <><h3 className="mt-2">Team, food and programme photos</h3><div className="photo-grid mt-1 plain">{extraPhotos.map(([u, what]) => <figure key={u}><img src={u} alt={what} /></figure>)}</div></>}
+            {ver.content.images.length > 0 && <div className="photo-grid mt-1">{ver.content.images.map((u) => <figure key={u}><img {...photo(u, GRID, "4:3")} alt="" /></figure>)}</div>}
+            {extraPhotos.length > 0 && <><h3 className="mt-2">Team, food and programme photos</h3><div className="photo-grid mt-1 plain">{extraPhotos.map(([u, what]) => <figure key={u}><img {...photo(u, GRID, "4:3")} alt={what} /></figure>)}</div></>}
+            {nd.video_url && <p className="mt-2"><a href={nd.video_url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Watch the video on this listing</a></p>}
             {teachers.length > 0 && <><h3 className="mt-2">Teachers linked to this retreat</h3><ul className="link-list">{teachers.map((x) => <li key={x.teacher.slug}><a href={`/teachers/${x.teacher.slug}`} target="_blank">{x.teacher.display_name}</a> <span className="small muted">{x.status === "invited" ? "asked, no answer yet" : x.teacher.user_id ? "their own page" : "page added by the host"}</span></li>)}</ul></>}
-            <p className="small muted mt-1">Check photos: real venue, no stock, logos, watermarks, text, QR codes or contact details.</p>
+            <p className="small muted mt-1">Room photos are on the <a href="/moderate/pictures" style={{ textDecoration: "underline" }}>Pictures</a> page, because hosts can change them at any time.</p>
           </div>
           {ver.status === "in_review" && r.status !== "archived" ? (
             <form action={reviewVersion} className="panel mod-actions">
               <h2>Decision</h2>
               <input type="hidden" name="version_id" value={ver.id} /><input type="hidden" name="submitted_at" value={ver.submitted_at ?? ""} />
+              <RuleTicks groups={["pictures", "listing"]} />
               <div className="fld"><label htmlFor="note">Note to the host</label><textarea id="note" name="note" placeholder="Required for changes or rejection: what to change and why." /></div>
               <button className="btn btn-primary" name="decision" value="approve">Approve and publish</button>
-              <button className="btn btn-outline" name="decision" value="changes">Changes needed</button>
-              <button className="btn btn-outline" name="decision" value="reject" style={{ color: "#a3431f" }}>Reject</button>
+              <button className="btn btn-outline" name="decision" value="changes" formNoValidate>Changes needed</button>
+              <button className="btn btn-outline" name="decision" value="reject" formNoValidate style={{ color: "#a3431f" }}>Reject</button>
             </form>
           ) : <div className="panel"><p className="muted">{r.status === "archived" ? "This listing has been removed." : `This version is ${ver.status.replace("_", " ")}.`}{ver.note ? ` Note: ${ver.note}` : ""}</p></div>}
         </div>

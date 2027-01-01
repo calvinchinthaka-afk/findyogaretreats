@@ -36,6 +36,8 @@ export const env = {
   demoLogins: process.env.DEMO_LOGINS === "true",
   // The demo moderator and admin too. They can read real messages: never on the live site.
   demoStaff: process.env.DEMO_LOGINS === "true" && process.env.DEMO_STAFF_LOGINS === "true",
+  // Gift vouchers: off until the owner has settled the terms. Needs database update 0020 first.
+  giftVouchers: process.env.GIFT_VOUCHERS === "true",
   gaId: process.env.NEXT_PUBLIC_GA_ID || "",
 };
 

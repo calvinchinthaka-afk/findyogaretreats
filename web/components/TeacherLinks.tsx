@@ -1,4 +1,5 @@
 "use client";
+import { photo } from "@/lib/photo.ts";
 import { useState } from "react";
 import { findTeachers, setRetreatTeacher } from "@/app/actions/teachers";
 import type { TeamTeacher } from "@/lib/team-teachers";
@@ -26,7 +27,7 @@ export function TeacherLinks({ retreatId, initial }: { retreatId: string; initia
     try { setFound((await findTeachers(q)).filter((t) => !list.some((x) => x.id === t.id))); } catch { setMsg({ ok: false, text: LOST }); }
     setBusy("");
   }
-  const Who = ({ t }: { t: TeamTeacher }) => <>{t.photo ? <img src={t.photo} alt="" loading="lazy" /> : <span className="av" aria-hidden="true">{t.name.charAt(0)}</span>}<span><b>{t.name}</b>{t.place && <small>{t.place}</small>}</span></>;
+  const Who = ({ t }: { t: TeamTeacher }) => <>{t.photo ? <img {...photo(t.photo, "48px", "1:1")} alt="" loading="lazy" /> : <span className="av" aria-hidden="true">{t.name.charAt(0)}</span>}<span><b>{t.name}</b>{t.place && <small>{t.place}</small>}</span></>;
   return (
     <section className="teacher-links" aria-labelledby="linkTeachers">
       <h2 id="linkTeachers">Who teaches this retreat?</h2>

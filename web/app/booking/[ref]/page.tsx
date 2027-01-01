@@ -16,6 +16,10 @@ import { bookedLines, moveBlock } from "@/lib/booking-options.ts";
 import { addDays, dateRange, longDate, money, POLICY_LABEL, today } from "@/lib/format";
 import { refundFor } from "@/lib/policy.ts";
 import { INTERMEDIARY, INSURANCE_TIP } from "@/lib/emails";
+import { heard } from "@/lib/say.ts";
+import { VoucherBox } from "@/components/VoucherBox";
+import { chosenVoucher } from "@/lib/vouchers";
+import { splitWithVoucher } from "@/lib/voucher.ts";
 
 export const metadata: Metadata = { title: "Your booking | FindYogaRetreats", robots: { index: false } };
 
@@ -41,6 +45,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const held = b.payments.filter((x) => x.status === "paid" || x.status === "partially_refunded").reduce((s, x) => s + x.amount_pence - x.amount_refunded_pence, 0);
   const owed = b.status === "confirmed" && b.balance_rule !== "on_arrival" ? b.total_pence - b.amount_paid_pence : 0;
   const now = refundFor({ policy: b.cancellation_policy, startDate: b.date.start_date, paid: held, coolingOffUntil: b.cooling_off_until });
+  const gift = owed > 0 && isGuest ? await chosenVoucher(v.id) : null, split = splitWithVoucher(gift?.balance ?? 0, owed);
+  const byVoucher = b.payments.filter((x) => x.voucher_id && ["paid", "partially_refunded", "refunded"].includes(x.status)).reduce((s, x) => s + x.amount_pence, 0);
   const inCoolingOff = !!b.cooling_off_until && new Date(b.cooling_off_until) > new Date();
   const started = b.date.start_date <= today();
   const retreat = isGuest && b.status === "confirmed" && !started ? await getRetreatById(b.retreat_id) : null;
@@ -52,10 +58,10 @@ export default async function BookingPage({ params, searchParams }: Props) {
       <main className="wrap app-page" style={{ maxWidth: 900 }}>
         {sp.paid && b.status === "confirmed" && <p className="notice"><b>Payment received.</b> {sp.demo ? "(Demo: simulated payment.) " : ""}We’ve emailed your confirmation.</p>}
         {sp.paid && b.status === "pending_payment" && <p className="notice warn">We’re confirming your payment. Refresh in a moment.</p>}
-        {sp.cancelled && <p className="notice">Your booking is cancelled. Any refund is on its way to your card.</p>}
+        {sp.cancelled && <p className="notice">Your booking is cancelled. Any refund is on its way to your card{byVoucher ? ", and the part you paid by gift voucher is back on the voucher" : ""}.</p>}
         {sp.moved && <p className="notice"><b>Your booking has moved.</b> We’ve told your host. Please fill in the pre-arrival form again with your new travel times.</p>}
         {sp.saved && <p className="notice">Thanks, your pre-arrival details are saved and shared with your host.</p>}
-        {sp.error && <p className="notice error">{sp.error === "confirm" ? "Please tick the box to confirm you want to cancel." : sp.error}</p>}
+        {sp.error && <p className="notice error">{sp.error === "confirm" ? "Please tick the box to confirm you want to cancel." : heard(sp.error)}</p>}
         <p className="eyebrow">Booking {b.ref}</p>
         <h1>{b.retreat.title}</h1>
         <div className="status-line" style={{ marginBottom: 24 }}><StatusBadge status={b.status} />{b.on_hold && <span className="badge red">Under review</span>}{inCoolingOff && b.status !== "cancelled" && <span className="badge green">Cooling-off until {new Date(b.cooling_off_until!).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}</span>}</div>
@@ -76,12 +82,12 @@ export default async function BookingPage({ params, searchParams }: Props) {
             <dt>Guests</dt><dd>{b.guests_count}</dd>
             {added.length > 0 && <><dt>Added</dt><dd>{added.join(", ")} ({money(b.extras_pence ?? 0)})</dd></>}
             <dt>Total</dt><dd>{money(b.total_pence)}</dd>
-            <dt>Paid</dt><dd>{money(b.amount_paid_pence)}{b.amount_refunded_pence ? ` (refunded ${money(b.amount_refunded_pence)})` : ""}</dd>
+            <dt>Paid</dt><dd>{money(b.amount_paid_pence)}{b.amount_refunded_pence ? ` (refunded ${money(b.amount_refunded_pence)})` : ""}{byVoucher ? `, including ${money(byVoucher)} by gift voucher` : ""}</dd>
             {owed > 0 && <><dt>Balance</dt><dd>{money(owed)} due by {longDate(b.balance_due_date ?? b.date.start_date)}</dd></>}
             {b.balance_rule === "on_arrival" && b.total_pence > b.amount_paid_pence && b.status === "confirmed" && <><dt>On arrival</dt><dd>{money(b.total_pence - b.amount_paid_pence)} paid to the host</dd></>}
             <dt>Cancellation</dt><dd>{POLICY_LABEL[b.cancellation_policy]}</dd>
           </dl>
-          {owed > 0 && isGuest && <form action={payBalance}><input type="hidden" name="ref" value={b.ref} /><button className="btn btn-primary" type="submit">Pay balance of {money(owed)}</button></form>}
+          {owed > 0 && isGuest && <><VoucherBox back={`/booking/${b.ref}`} due={owed} voucher={gift} said={sp.voucher} /><form action={payBalance}><input type="hidden" name="ref" value={b.ref} /><input type="hidden" name="expect_card" value={split.card} /><button className="btn btn-primary" type="submit">{split.voucher ? (split.card ? <>Pay the other {money(split.card)}</> : <>Pay the balance with your voucher</>) : <>Pay balance of {money(owed)}</>}</button></form></>}
           {b.status === "confirmed" && <RefundTable policy={b.cancellation_policy} startDate={b.date.start_date} deposit={b.deposit_pence} total={b.balance_rule === "on_arrival" ? b.deposit_pence : b.total_pence} balanceDueDate={b.balance_due_date} bookedOn={(b.booked_at ?? b.created_at).slice(0, 10)} />}
           <div className="secure-note"><Icon name="shield" /> {INTERMEDIARY}</div>
           <p className="small muted" style={{ margin: 0 }}>{INSURANCE_TIP}</p>

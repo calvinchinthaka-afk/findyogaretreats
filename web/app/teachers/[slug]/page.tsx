@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { ReportLink } from "@/components/ReportLink";
 import { Shell } from "@/components/Shell";
 import { RetreatCard } from "@/components/RetreatCard";
 import { admin } from "@/lib/supabase/server";
@@ -36,7 +37,7 @@ const load = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await load((await params).slug);
-  if (!t) return {};
+  if (!t || !(await onlyPublic([t])).length) return {};
   const place = [t.location, t.country].filter(Boolean).join(", ");
   const description = describe([`${t.display_name} teaches ${t.styles.join(", ") || "yoga"}${place ? ` in ${place}` : ""}`, t.tagline, "See their story, languages, certificates and upcoming retreats"]);
   return { title: withBrand(`${t.display_name}, Yoga Teacher`), description, alternates: { canonical: `/teachers/${t.slug}` },
@@ -102,12 +103,13 @@ export default async function TeacherPage({ params }: Props) {
             {QUESTIONS.some(([k]) => t.story[k]) && <h2>About {first}</h2>}
             {QUESTIONS.filter(([k]) => t.story[k]).map(([k, q]) => <section key={k}><h3>{q}</h3><p>{t.story[k]}</p></section>)}
             {programmes.length > 0 && <><h2>Classes and programmes</h2><ul className="programmes">{programmes.map((p, i) => <li key={i}><h3>{p.name}</h3><p className="small muted">{[PROGRAMME_KINDS[p.kind] ?? "Class", p.length].filter(Boolean).join(", ")}</p>{p.about && <p>{p.about}</p>}</li>)}</ul></>}
-            {photos.length > 0 && <><h2>Pictures</h2><div className="t-photos">{photos.map((u, i) => <img key={u} src={u} alt={`${t.display_name}: picture ${i + 1} of ${photos.length}`} loading="lazy" />)}</div></>}
+            {photos.length > 0 && <><h2>Pictures</h2><div className="t-photos">{photos.map((u, i) => <img key={u} {...photo(u, "(max-width: 480px) 46vw, (max-width: 900px) 31vw, 250px", "1:1")} alt={`${t.display_name}: picture ${i + 1} of ${photos.length}`} loading="lazy" />)}</div></>}
             {videos.length > 0 && <><h2>Videos</h2><div className="t-videos">{videos.map((u, i) => <div key={u} className="r-video"><iframe src={u} title={`Video ${i + 1} from ${first}`} loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>)}</div></>}
             <h2 className="mt-3" id="retreats">Retreats with {first}</h2>
             {retreats.length ? <div className="cards cols-2">{retreats.map((r) => <RetreatCard key={r.id} r={r} />)}</div> : <p className="muted">No upcoming retreats right now. Save {first}’s page to find it again, or <a href="/search" style={{ textDecoration: "underline" }}>see every retreat</a>.</p>}
           </div>
         </div>
+        <ReportLink page={`/teachers/${t.slug}`} what="teacher" />
       </main>
     </Shell>
   );

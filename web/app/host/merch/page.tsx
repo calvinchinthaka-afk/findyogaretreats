@@ -7,6 +7,7 @@ import { admin } from "@/lib/supabase/server";
 import { optInMerch, updateDesign } from "@/app/actions/merch";
 import { PRODUCTS, type MerchDesign } from "@/lib/merch";
 import { money } from "@/lib/format";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Merch | FindYogaRetreats", robots: { index: false } };
 
@@ -21,7 +22,7 @@ export default async function HostMerch({ searchParams }: { searchParams: Promis
         <SideNav viewer={v} current="/host/merch" area="host" />
         <main>
           <div className="dash-top"><h1>Your merch line</h1>{designs.length > 0 && <a className="btn btn-outline btn-sm" href={`/merch/${v.host.slug}`}>View shop</a>}</div>
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           {sp.created && <p className="notice">Designs created from your profile. Edit the wording, then approve the ones you like.</p>}
           {sp.saved && <p className="notice">Saved.</p>}
           <p className="muted">Free to set up. Totes, T-shirts, hoodies and bottles with your retreat name, co-branded with a small FindYogaRetreats mark. Printed only when ordered, so no stock. Guests buy from your page, or you order welcome packs. Buyers pay the print cost plus a small margin.</p>

@@ -6,6 +6,7 @@ import { loadBooking } from "@/lib/bookings";
 import { savePreArrival } from "@/app/actions/booking";
 import { dateRange } from "@/lib/format";
 import type { BookingGuestInfo, GuestPrivate } from "@/lib/types";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Pre-arrival form | FindYogaRetreats", robots: { index: false } };
 
@@ -26,7 +27,7 @@ export default async function PreArrival({ params, searchParams }: { params: Pro
         <p className="eyebrow">{b.retreat.title} · {dateRange(b.date.start_date, b.date.end_date)}</p>
         <h1>Pre-arrival form</h1>
         <p className="muted">Your host sees these details so they can collect you, cook for you and keep you safe. Access ends 30 days after the retreat. We save them to your profile so you don’t have to type them again next time.</p>
-        {sp.error && <p className="notice error">{sp.error}</p>}
+        {sp.error && <p className="notice error">{heard(sp.error)}</p>}
         <form action={savePreArrival} className="stack mt-2">
           <input type="hidden" name="ref" value={b.ref} />
           <div className="panel stack">

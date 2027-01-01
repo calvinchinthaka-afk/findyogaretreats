@@ -1,3 +1,4 @@
+import { REPORT_TOPIC } from "@/lib/report.ts";
 import { ModShell } from "@/components/ModShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { requireArea } from "@/lib/auth";
@@ -10,7 +11,7 @@ export default async function ContactInbox({ searchParams }: { searchParams: Pro
   const v = await requireArea("messages");
   const sp = await searchParams;
   const status = sp.status === "handled" ? "handled" : "new";
-  const { data } = await admin().from("contact_messages").select("*").eq("status", status).order("created_at", { ascending: false }).limit(200);
+  const { data } = await admin().from("contact_messages").select("*").eq("status", status).neq("topic", REPORT_TOPIC).order("created_at", { ascending: false }).limit(200);
   return (
     <ModShell viewer={v} current="/moderate/contact">
       <div className="dash-top"><h1>Contact messages</h1><div className="chips"><a className={`chip${status === "new" ? " on" : ""}`} href="/moderate/contact">New</a><a className={`chip${status === "handled" ? " on" : ""}`} href="/moderate/contact?status=handled">Handled</a></div></div>

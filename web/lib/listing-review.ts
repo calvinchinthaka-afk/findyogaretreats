@@ -1,7 +1,8 @@
 // Automatic listing review: finds what a moderator would usually ask a host to fix.
 // Used to pre-fill the moderator's remarks and shown to the host as a to-do list.
-import { scanFields } from "@/lib/scan";
-import type { RetreatContent } from "@/lib/types";
+import { healthClaims } from "./health.ts";
+import { scanFields } from "./scan.ts";
+import type { RetreatContent } from "./types";
 
 export type ReviewItem = { field: string; label: string; note: string; auto?: boolean };
 
@@ -19,12 +20,16 @@ export function autoReview(c: Partial<RetreatContent>): ReviewItem[] {
   for (const f of scanFields({ title: c.title, summary: c.summary, description: c.description, inclusions: c.inclusions })) {
     add(f.field, `Remove ${KIND[f.kind] ?? "contact details"} (“${f.match}”). Guests contact you through FindYogaRetreats messages.`);
   }
+  for (const field of ["title", "summary", "description"] as const) {
+    const claim = healthClaims(c[field])[0];
+    if (claim) add(field, `Remove the health claim (“${claim}”). Say what you do and how it feels, without promising to treat or heal anything.`);
+  }
   if (!c.title || c.title.length < 15) add("title", "Make the title clearer: say how long, what kind of yoga and where, e.g. “7-Day Yin & Surf Retreat in Ericeira”.");
   else if (c.title.length > 80) add("title", "Shorten the title to under 80 characters so it fits on search results.");
   if (!c.summary || c.summary.length < 60) add("summary", "Add a one or two sentence summary: who it’s for and what makes it special.");
   if (!c.description || c.description.length < 400) add("description", "Say more in the description (at least 400 characters): what a day looks like, the venue, the food and who it suits.");
   const photos = c.images?.length ?? 0;
-  if (photos < 5) add("images", `Add at least 5 real photos of the venue, rooms, shala and food (now ${photos}). No stock photos, logos or text on images.`);
+  if (photos < 5) add("images", `Add at least 5 real photos of the venue, rooms, shala and food (now ${photos}). No stock photos, logos, watermarks or text on images.`);
   if (!c.inclusions?.length) add("inclusions", "List what’s included: meals, classes per day, transfers, room type and anything extra.");
   if (!c.location) add("location", "Add the town or area so guests can find it on the map.");
   if (!c.styles?.length) add("styles", "Add the yoga styles you teach on this retreat.");

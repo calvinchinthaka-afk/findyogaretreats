@@ -11,3 +11,9 @@ export const demoRoles = (logins: boolean, staff: boolean): string[] => (!logins
 
 /** The roles an account may use. This also ends moderator access for anyone still signed in as an example moderator. */
 export const usableRoles = <R extends string>(email: string, roles: R[], staffOpen: boolean): R[] => (staffOpen || !isDemoEmail(email) ? roles : roles.filter((r) => !STAFF.includes(r)));
+
+/** Example accounts stop working as soon as example sign-ins are switched off, even for someone already signed in or who set a password. */
+export const exampleShut = (email: string, logins: boolean): boolean => !logins && isDemoEmail(email);
+
+/** Anyone can sign in as an example account and read what it was sent, so real people and examples are kept apart. */
+export const mixesExample = (a: string, b: string): boolean => !!a && !!b && isDemoEmail(a) !== isDemoEmail(b);

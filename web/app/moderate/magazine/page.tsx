@@ -4,6 +4,7 @@ import { KIND_LABEL } from "@/components/Article";
 import { requireArea } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
 import { saveArticle, setArticleStatus } from "@/app/actions/moderate";
+import { MagUpload } from "@/components/MagUpload";
 import { ShareButton } from "@/components/ShareButton";
 
 export const metadata = { title: "Magazine | FindYogaRetreats", robots: { index: false } };
@@ -20,7 +21,7 @@ export default async function ModMagazine({ searchParams }: { searchParams: Prom
     <ModShell viewer={v} current="/moderate/magazine">
       <div className="dash-top"><h1>Journal articles</h1><a className="btn btn-primary btn-sm" href="/moderate/magazine?new=1">New article</a></div>
       {sp.saved && <p className="notice">Saved.</p>}
-      {sp.error && <p className="notice error">Please add a title.</p>}
+      {sp.error && <p className="notice error">{sp.error === "picture" ? "That picture is on another site. Upload it here instead, so it’s small and safe to show." : "Please add a title."}</p>}
       {(sp.new || a) && (
         <form action={saveArticle} className="panel stack" style={{ marginBottom: 20 }}>
           <input type="hidden" name="id" value={a?.id ?? ""} />
@@ -29,7 +30,8 @@ export default async function ModMagazine({ searchParams }: { searchParams: Prom
             <div className="fld"><label>Type</label><select name="kind" defaultValue={a?.kind ?? "story"}>{Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
             <div className="fld"><label>Author</label><input name="author_name" defaultValue={a?.author_name ?? ""} /></div>
             <div className="fld"><label>Featured host (gets the magazine badge)</label><select name="host_id" defaultValue={a?.host_id ?? ""}><option value="">None</option>{(hosts ?? []).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>
-            <div className="fld"><label>Cover image link</label><input name="cover_url" defaultValue={a?.cover_url ?? ""} /></div>
+            <div className="fld"><label>Cover picture on this site</label><input name="cover_url" defaultValue={a?.cover_url ?? ""} /></div>
+            <div className="fld"><label>Or upload a new cover</label><MagUpload name="cover_upload" accept="image/*" folder="journal" /></div>
           </div>
           <div className="fld"><label>Standfirst</label><input name="excerpt" defaultValue={a?.excerpt ?? ""} /></div>
           <div className="fld"><label>Body</label><textarea name="body" style={{ minHeight: 320 }} defaultValue={a?.body ?? ""} /><span className="hint">Leave a blank line between paragraphs. “## ” starts a heading, “&gt; ” a quote, “- ” a list. Links: [words](https://address). At the very top you can add “Photo: what the cover shows” and “Updated: 2026-12-25”. For the short answer, write “Question: …” and on the next line “Answer: …” (40–60 words). For questions at the end, write “Q: …” and on the next line “A: …”. Sponsored pieces are labelled automatically.</span></div>

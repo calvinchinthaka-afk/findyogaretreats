@@ -14,13 +14,13 @@ export function teacherChecks(certs: Cert[], allRows: VerificationRow[], added =
   const rows = added ? [] : allRows;
   const passed = (type: string) => rows.filter((r) => r.type === type && r.status === "passed").sort((a, b) => (b.checked_at ?? "").localeCompare(a.checked_at ?? ""))[0];
   const checks: Check[] = [];
-  const seen = passed("certificate"); // our team has checked a certificate; with several listed we can't say which one
+  const seen = passed("certificate"); // our team has checked a certificate, but only one marked as checked is ticked by name
   for (const c of certs) {
     const body = c.body ?? (/yoga alliance/i.test(c.name) ? "Yoga Alliance" : null);
-    checks.push({ label: c.name.replace(/^Yoga Alliance\s*/i, "") || c.name, ok: !!c.verified || (certs.length === 1 && !!seen),
+    checks.push({ label: c.name.replace(/^Yoga Alliance\s*/i, "") || c.name, ok: !!c.verified,
       detail: body ? `Teaching certificate checked with ${body}` : "Teaching certificate checked with the school that issued it" });
   }
-  if (seen && certs.length !== 1 && !certs.some((c) => c.verified)) checks.push({ label: "Teaching certificate", ok: true, detail: "Our team has checked a teaching certificate for this teacher" });
+  if (seen && !certs.some((c) => c.verified)) checks.push({ label: "Teaching certificate", ok: true, detail: "Our team has checked a teaching certificate for this teacher" });
   const ins = passed("insurance");
   checks.push({ label: "Public liability insurance", ok: !!ins, detail: ins?.expires_at ? `Certificate seen, valid until ${date(ins.expires_at)}` : "Insurance certificate seen" });
   const id = passed("id") ?? passed("bank");

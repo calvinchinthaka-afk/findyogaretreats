@@ -8,6 +8,7 @@ import { env, isConfigured } from "@/lib/env";
 import { startPayoutSetup, openStripeDashboard, refreshPayoutStatus } from "@/app/actions/host";
 import { longDate, money } from "@/lib/format";
 import { hostTakeHome } from "@/lib/money.ts";
+import { heard } from "@/lib/say.ts";
 
 export const metadata = { title: "Payouts | FindYogaRetreats", robots: { index: false } };
 
@@ -34,7 +35,7 @@ export default async function Payouts({ searchParams }: { searchParams: Promise<
         <SideNav viewer={v} current="/host/payouts" area="host" />
         <main>
           <div className="dash-top"><h1>Payouts</h1>{h.payouts_enabled ? <span className="badge green"><Icon name="check" /> Bank account connected</span> : <span className="badge amber">Not set up</span>}</div>
-          {sp.error && <p className="notice error">{sp.error}</p>}
+          {sp.error && <p className="notice error">{heard(sp.error)}</p>}
           {!h.payouts_enabled && (
             <div className="panel stack">
               <h2>{h.stripe_account_id ? "Finish setting up payouts" : "Set up payouts"}</h2>

@@ -218,6 +218,7 @@ def build_page(path: Path, sprite: str, header: str, footer: str, data: dict, si
     meta, body = read_meta(path)
     body = sized_photos(expand_cards(body, data))
     body = re.sub(r'href="journal/[^"]+"', 'href="article.html"', body)  # real articles live only on the app
+    body, footer = (x.replace('href="report.html"', 'href="contact.html"') for x in (body, footer))  # so does the report form
 
     css = ["styles"] + meta.get("css", [])
     styles = "\n".join(f'  <link rel="stylesheet" href="assets/{c}.css">' for c in css)

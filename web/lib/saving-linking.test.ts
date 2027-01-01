@@ -67,7 +67,7 @@ test("country pages have unique addresses and links go to them", () => {
 test("a teacher added by a host never borrows the host's own checks", () => {
   const rows = ["certificate", "id", "insurance"].map((type) => ({ host_id: "h", type, status: "passed", note: null, checked_at: "2026-12-01", expires_at: null }));
   const certs = [{ name: "RYT-200" }];
-  assert.equal(teacherChecks(certs, rows).checks[0].ok, true);
+  assert.equal(teacherChecks(certs, rows).checks.find((c) => c.label === "Teaching certificate")?.ok, true);
   const added = teacherChecks(certs, rows, true);
   assert.ok(added.checks.every((c) => !c.ok), "nothing shows as checked");
   assert.equal(added.checkedOn, null);

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ReportLink } from "@/components/ReportLink";
 import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
 import { requireViewer, staffCan } from "@/lib/auth";
@@ -29,8 +30,8 @@ export default async function Thread({ params, searchParams }: { params: Promise
         <main>
           <div className="pane-head"><div><p className="eyebrow" style={{ marginBottom: 4 }}>{t.subject}</p><h1>{other}</h1></div>{t.retreat && <a className="btn btn-outline btn-sm" href={`/retreats/${(t.retreat as { slug: string }).slug}`}>View retreat</a>}</div>
           {sp.sent && <p className="notice">Message sent. We’ll email you when {other} replies.</p>}
-          {sp.error && <p className="notice error">Please write a message.</p>}
-          {sp.blocked && <p className="notice error"><b>Message not sent.</b> To keep everyone safe, phone numbers, emails, links and social handles can only be shared after a booking is confirmed. Please keep the conversation here.</p>}
+          {sp.error && <p className="notice error">{sp.error === "busy" ? "You’ve sent a lot of messages in the last hour. Please wait a little, then send this one." : sp.error === "example" ? "This is an example conversation, so messages can’t be sent in it." : "Please write a message."}</p>}
+          {sp.blocked && <p className="notice error"><b>Message not sent.</b> To keep everyone safe, phone numbers, emails, links and social handles can only be shared after a booking is confirmed. Please keep the conversation here. A moderator will check it, in case we got it wrong.</p>}
           <div className="msgs-box">
             {(msgs ?? []).filter((m) => !m.blocked_content || m.sender_id === v.id || staffCan(v, "messages")).map((m) => (
               <div key={m.id} className={`msg ${m.sender_id === v.id ? "me" : "them"}${m.blocked_content ? " blocked" : ""}`}>
@@ -43,7 +44,8 @@ export default async function Thread({ params, searchParams }: { params: Promise
             <div className="fld"><label htmlFor="message">Reply</label><textarea id="message" name="message" required maxLength={5000} /></div>
             <button className="btn btn-dark" type="submit">Send</button>
           </form>
-          <p className="small muted mt-1">For your safety, keep payments and bookings on FindYogaRetreats. We never ask you to pay by bank transfer.</p>
+          <p className="small muted mt-1">For your safety, keep payments and bookings on FindYogaRetreats. We never ask you to pay by bank transfer. Messages are checked automatically for contact details, and a moderator can read any that are flagged.</p>
+          <ReportLink page={`/messages/${id}`} what="conversation" />
         </main>
       </div>
     </Shell>

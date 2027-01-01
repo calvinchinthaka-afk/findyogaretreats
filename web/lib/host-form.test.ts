@@ -34,9 +34,9 @@ test("at least 25 retreat types, all kept when saved, and unknown ones dropped",
   assert.deepEqual(contentFromForm(f).types, ["couples", "family"]);
 });
 test("food photos remember their meals, and only for photos on the listing", () => {
-  const f = new FormData(), u = "https://x.test/a.jpg";
-  f.append("food_photos", u); f.append("food_photos", "https://x.test/b.jpg");
-  f.set("food_photo_meals", JSON.stringify({ [u]: [MEALS[0], "Midnight feast"], "https://x.test/gone.jpg": [MEALS[0]] }));
+  const f = new FormData(), u = "https://images.unsplash.com/a.jpg";
+  f.append("food_photos", u); f.append("food_photos", "https://images.unsplash.com/b.jpg");
+  f.set("food_photo_meals", JSON.stringify({ [u]: [MEALS[0], "Midnight feast"], "https://images.unsplash.com/gone.jpg": [MEALS[0]] }));
   assert.deepEqual(contentFromForm(f).details?.food_photo_meals, { [u]: [MEALS[0]] });
   f.set("food_photo_meals", "not json");
   assert.equal(contentFromForm(f).details?.food_photo_meals, undefined);

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { JsonLd, SITE, breadcrumb, webPage, itemList } from "@/components/JsonLd";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { ReportLink } from "@/components/ReportLink";
+import { heldBecause } from "@/lib/held.ts";
 import { Shell } from "@/components/Shell";
 import { admin } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/env";
@@ -23,7 +25,7 @@ const load = cache(async (id: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load((await params).id);
-  return p ? { title: withBrand(p.title), description: describe([p.body || p.title, "Read answers from guests, hosts and teachers, or add your own"]), alternates: { canonical: `/community/${p.id}` } } : {};
+  return p?.status === "live" ? { title: withBrand(p.title), description: describe([p.body || p.title, "Read answers from guests, hosts and teachers, or add your own"]), alternates: { canonical: `/community/${p.id}` } } : {};
 }
 
 /** Each answered question is its own indexable page (QAPage structured data). */
@@ -48,6 +50,7 @@ export default async function PostPage({ params, searchParams }: Props) {
     .filter((a) => a.status === "live" || a.author_id === v?.id || staffCan(v, "community"))
     .map((a) => ({ ...a, score: a.votes.reduce((s, x) => s + x.value, 0), mine: a.votes.some((x) => x.user_id === v?.id) }))
     .sort((a, b) => Number(b.id === p.accepted_answer_id) - Number(a.id === p.accepted_answer_id) || b.score - a.score);
+  const waits = heldBecause("", v?.host, staffCan(v, "community"));
   const canAccept = v && (v.id === p.author_id || staffCan(v, "community"));
   const jsonLd = list.length ? {
     "@type": "QAPage", "@id": `${SITE}/community/${p.id}#webpage`, url: `${SITE}/community/${p.id}`, isPartOf: { "@id": `${SITE}/#website` }, breadcrumb: { "@id": `${SITE}/community/${p.id}#breadcrumb` }, mainEntity: { "@type": "Question", name: p.title, text: p.body || p.title, answerCount: list.length, dateCreated: p.created_at,
@@ -60,7 +63,7 @@ export default async function PostPage({ params, searchParams }: Props) {
         ...(jsonLd ? [jsonLd] : [webPage(`/community/${p.id}`, { name: p.title })])]} />
       <main className="wrap app-page" style={{ maxWidth: 820 }}>
         <a className="link-arrow" href={`/community?topic=${p.topic}`}>← All {TOPICS[p.topic].toLowerCase()} questions</a>
-        {sp.held && <p className="notice warn mt-1">Your post looks like it contains contact details, so a moderator will check it before it’s public.</p>}
+        {sp.held && <p className="notice warn mt-1" role="status">{sp.held === "host" ? "Thank you. A moderator reads posts from hosts before they go live, so only you can see this one for now." : sp.held === "example" ? "Example accounts are shared, so a moderator reads what they post first." : "Your post looks like it contains contact details, so a moderator will check it before it’s public."}</p>}
         {sp.thanks && <p className="notice mt-1" role="status">Thank you. Your answer is live{v && p.author_id !== v.id ? ", and we’ve told the person who asked" : ""}.</p>}
         {sp.reported && <p className="notice mt-1">Thanks, our team will take a look.</p>}
         <h1 className="mt-1">{p.title}</h1>
@@ -76,20 +79,20 @@ export default async function PostPage({ params, searchParams }: Props) {
             <div className="row">
               <form action={vote}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className={`btn btn-sm ${a.mine ? "btn-dark" : "btn-outline"}`}>▲ Helpful · {a.score}</button></form>
               {canAccept && a.id !== p.accepted_answer_id && <form action={accept}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className="btn btn-outline btn-sm">Accept answer</button></form>}
-              <form action={report}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className="link-btn small">Report</button></form>
+              {v ? <form action={report}><input type="hidden" name="post_id" value={p.id} /><input type="hidden" name="answer_id" value={a.id} /><button className="link-btn small">Report</button></form> : <a className="link-btn small" href={`/report?page=/community/${p.id}`} rel="nofollow">Report</a>}
             </div>
           </div>
         ))}
         {v ? (
           <form action={answer} className="panel stack mt-2">
             <input type="hidden" name="post_id" value={p.id} />
-            {sp.error && <p className="notice error">Please write an answer.</p>}
+            {sp.error && <p className="notice error">{sp.error === "busy" ? "You’ve written a lot of answers in the last hour. Please wait a little before you write another." : "Please write an answer."}</p>}
             <div className="fld"><label htmlFor="ans">Your answer</label><textarea id="ans" name="body" required /></div>
-            <p className="small muted" style={{ margin: 0 }}>No contact details or links to other booking sites.</p>
+            <p className="small muted" style={{ margin: 0 }}>No contact details or links to other booking sites.{waits ? " A moderator reads posts from hosts before they go live." : ""}</p>
             <button className="btn btn-dark" type="submit" style={{ justifySelf: "start" }}>Post answer</button>
           </form>
         ) : <p className="mt-2"><a className="btn btn-outline" href={`/signin?next=/community/${p.id}`}>Sign in to answer</a></p>}
-        <form action={report} className="mt-2"><input type="hidden" name="post_id" value={p.id} /><button className="link-btn small">Report this question</button></form>
+        {v ? <form action={report} className="mt-2"><input type="hidden" name="post_id" value={p.id} /><button className="link-btn small">Report this question</button></form> : <ReportLink page={`/community/${p.id}`} what="question" />}
       </main>
     </Shell>
   );

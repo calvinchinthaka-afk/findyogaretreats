@@ -56,7 +56,7 @@ export default async function Advertise({ searchParams }: { searchParams: Promis
             <form action={sendAdEnquiry} className="panel stack" id="enquire">
               <h2>Ask about advertising</h2>
               {sp.sent && <p className="notice"><b>Thank you.</b> We’ll send our media pack and rates within two working days.</p>}
-              {sp.error && <p className="notice error">Please fill in your company name and a valid email.</p>}
+              {sp.error && <p className="notice error">{sp.error === "busy" ? "We’ve had a few messages from that email in the last hour. We’ll reply to those first." : "Please fill in your company name and a valid email."}</p>}
               <div className="form-grid">
                 <div className="fld"><label htmlFor="adCo">Company or brand</label><input id="adCo" name="advertiser" required /></div>
                 <div className="fld"><label htmlFor="adName">Your name</label><input id="adName" name="contact_name" autoComplete="name" /></div>

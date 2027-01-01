@@ -1,6 +1,6 @@
 // Emily, the digital yogi: a chat guide that finds retreats and teachers from our own listings.
 // Uses Claude (Anthropic API) when ANTHROPIC_API_KEY is set; without it, Emily falls back to a simple keyword search.
-import { searchRetreats, getRetreatBySlug, TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
+import { searchRetreats, getRetreatBySlug, isPublic, TYPE_LABEL, type RetreatWithParts } from "@/lib/retreats";
 import { POLICY_LABEL } from "@/lib/format";
 import { ageText, levelText, GUESTS } from "@/lib/retreat-details";
 import { listTeachers, langName } from "@/lib/teachers";
@@ -48,7 +48,7 @@ async function findRetreats(a: { where?: string; type?: string; month?: string; 
 /** Everything a guest might ask about one retreat: venue, rooms, food, dates, prices, refund terms. */
 async function retreatDetails(slug: string) {
   const r = await getRetreatBySlug(slug);
-  if (!r || r.status !== "live") return null;
+  if (!r || !isPublic(r)) return null;
   const gbp = (p: number) => `£${(p / 100).toLocaleString("en-GB")}`;
   return {
     title: r.title, place: [r.location, r.country].filter(Boolean).join(", "), days: r.days, level: levelText(r), styles: r.styles,
@@ -57,7 +57,7 @@ async function retreatDetails(slug: string) {
     special: r.details?.special, surroundings: r.details?.surroundings, diets: r.details?.diets,
     extras_when_booking: (r.booking_options?.extras ?? []).map((x) => ({ name: x.name, price: `${gbp(x.price_pence)} per ${x.per}` })),
     extra_nights: r.booking_options?.night ? `${gbp(r.booking_options.night.price_pence)} per person per night, up to ${r.booking_options.night.max}` : undefined,
-    host: r.host?.name, venue: r.venue ? { name: r.venue.name, region: r.venue.region, wifi: r.venue.wifi, house_rules: r.venue.house_rules } : null,
+    host: r.host?.name, venue: r.venue ? { name: r.venue.name, region: r.venue.region, house_rules: r.venue.house_rules } : null,
     rooms: r.room_options.filter((o) => o.active).map((o) => ({ name: o.name, about: o.description, extra_per_person: o.supplement_pence ? gbp(o.supplement_pence) : "included" })),
     dates: r.dates.filter((d) => d.status === "open").slice(0, 6).map((d) => ({ start: d.start_date, end: d.end_date, price_pp: gbp(d.price_pp_pence), deposit_pp: gbp(d.deposit_pp_pence), places_left: d.spots_left })),
     cancellation_policy: POLICY_LABEL[r.cancellation_policy], balance_due: r.balance_rule === "on_arrival" ? "on arrival" : "30 days before the start",
@@ -113,7 +113,7 @@ export async function emilyReply(history: EmilyMsg[], ctx: EmilyContext = {}): P
         const bits = [
           /room|stay|sleep/i.test(last) && d.rooms.length ? `Rooms: ${d.rooms.map((o) => `${o.name} (${o.extra_per_person === "included" ? "included" : `+${o.extra_per_person} pp`})`).join(", ")}.` : "",
           /food|meal|vegan|included|include/i.test(last) && d.included.length ? `Included: ${d.included.join(", ")}.` : "",
-          /venue|wifi/i.test(last) && d.venue ? `You’ll stay at ${d.venue.name}${d.venue.region ? ` in ${d.venue.region}` : ""}.${d.venue.wifi ? ` Wi-fi: ${d.venue.wifi}.` : ""}` : "",
+          /venue|wifi/i.test(last) && d.venue ? `You’ll stay at ${d.venue.name}${d.venue.region ? ` in ${d.venue.region}` : ""}. Ask the host about the wi-fi.` : "",
           /price|cost|deposit|date|when/i.test(last) && d.dates.length ? `Next dates: ${d.dates.slice(0, 3).map((x) => `${x.start} from ${x.price_pp} (deposit ${x.deposit_pp})`).join("; ")}.` : "",
           /refund|cancel/i.test(last) ? `Cancellation policy: ${d.cancellation_policy}. The refund table on this page shows what you’d get back by date.` : "",
         ].filter(Boolean);

@@ -1,7 +1,7 @@
 import { ModShell } from "@/components/ModShell";
 import { requireAdmin } from "@/lib/auth";
 import { admin } from "@/lib/supabase/server";
-import { setRole } from "@/app/actions/moderate";
+import { resetTwoStep, setRole } from "@/app/actions/moderate";
 import { env } from "@/lib/env";
 import { usableRoles } from "@/lib/demo.ts";
 import { AREAS, accessText, areasOf } from "@/lib/staff.ts";
@@ -45,7 +45,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
       <div className="dash-top"><h1>Team and access</h1></div>
       {sp.saved && <p className="notice">Saved.</p>}
       {sp.error && ERR[sp.error] && <p className="notice error">{ERR[sp.error]}</p>}
-      <p className="muted">Admins can use everything. Moderators only see the areas you tick, and only get emails about those areas{env.moderatorEmails.length ? `. ${env.moderatorEmails.join(", ")} also gets every staff email` : ""}.</p>
+      <p className="muted">Everyone on the team signs in with a password and a code from their phone. Admins can use everything. Moderators only see the areas you tick, and only get emails about those areas{env.moderatorEmails.length ? `. ${env.moderatorEmails.join(", ")} also gets every staff email` : ""}.</p>
       <div className="team-list">
         {team.map((p) => (
           <section key={p.id} className="panel">
@@ -65,6 +65,11 @@ export default async function Team({ searchParams }: { searchParams: Promise<Rec
                   <input type="hidden" name="email" value={p.email} />
                   <Access id={p.id} role={p.roles.includes("admin") ? "admin" : "moderator"} areas={areasOf(p.roles, p.staff_areas)} />
                   <div><button className="btn btn-dark" type="submit">Save access</button></div>
+                </form>
+                <form action={resetTwoStep} className="stack mt-2">
+                  <input type="hidden" name="id" value={p.id} />
+                  <p className="small muted" style={{ margin: 0 }}>Lost their phone? Check it’s really them first, by calling them. They’ll set up two-step login again when they next sign in.</p>
+                  <div><button className="btn btn-outline btn-sm" type="submit">Reset two-step login</button></div>
                 </form>
               </details>
             )}

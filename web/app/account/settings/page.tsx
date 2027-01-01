@@ -1,6 +1,6 @@
 import { Shell } from "@/components/Shell";
 import { SideNav } from "@/components/SideNav";
-import { requireViewer } from "@/lib/auth";
+import { isModerator, requireViewer } from "@/lib/auth";
 import { saveSettings, deleteHealthInfo } from "@/app/actions/account";
 import { COUNTRIES } from "@/lib/countries";
 
@@ -29,6 +29,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <label className="check"><input type="checkbox" name="marketing" defaultChecked={p.marketing_opt_in} /> Send me the newsletter and magazine (twice a month)</label>
             <div className="row"><button className="btn btn-dark" type="submit">Save</button><a className="btn btn-outline" href="/reset-password">Change password</a></div>
           </form>
+          {(isModerator(v) || v.needsCode) && (
+            <div className="panel mt-2" style={{ maxWidth: 640 }}>
+              <h2>Two-step login</h2>
+              <p className="muted">Our team uses a code from their phone as well as a password. Add a spare phone, so losing one doesn’t lock you out.</p>
+              <a className="btn btn-outline btn-sm" href="/signin/code?manage=1&next=/account/settings">Manage my phones</a>
+            </div>
+          )}
           <form action={deleteHealthInfo} className="panel mt-2" style={{ maxWidth: 640 }}>
             <h2>Your data</h2>
             <p className="muted">We keep only what your bookings need. Health notes are optional and you can delete them any time.</p>
